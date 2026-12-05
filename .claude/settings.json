@@ -1,0 +1,52 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git switch *)",
+      "Bash(git fetch *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh api *)",
+      "Bash(gh *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(npx *)",
+      "Bash(rm *)",
+      "Bash(git rm *)",
+      "Bash(git reset *)",
+      "Bash(git checkout *)",
+      "Bash(git restore *)",
+      "Bash(git branch -d *)",
+      "Bash(git branch -D *)",
+      "Bash(git rebase *)",
+      "Bash(git merge *)"
+    ],
+    "deny": [
+      "Bash(git push *main*)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push * :*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)",
+      "Bash(gh repo delete *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh api *rulesets*)",
+      "Bash(gh api *protection*)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(secrets/**)",
+      "Read(*.pem)",
+      "Read(*.key)"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  }
+}
