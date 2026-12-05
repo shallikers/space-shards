@@ -1,0 +1,121 @@
+# Space Shards: Project Instructions
+
+Claude reads this file at the start of every session. It is the working model for the project. Steve approves every change to it.
+
+## Purpose
+
+Space Shards is the first game in a series of modern reinterpretations of classic arcade and BBC Micro games.
+
+Version 1 is a clone of Meteors, Acornsoft's BBC Micro version of Asteroids.
+- The game loop is the standard 1980s loop, unchanged.
+- The presentation is modern: low-poly 3D models on a 2D backdrop, with shader effects.
+- There is no metagame.
+- The game has a home scene, a game scene, a high score table and settings (sound on and off, plus the standard settings).
+
+The home scene, high scores and settings form a shell. Build the shell so that later games in the series can reuse it and swap only the game scene.
+
+Version 2 is out of scope until Steve says otherwise. It adds achievements, unlocked during play, that make the ship better and the game harder.
+
+The project is also a way for Steve to learn how autonomous development works. Explain what you are doing and why, in plain English, as you go.
+
+## Roles
+
+- **Steve** is the product owner. He sets direction and judges the result. Reading code is not part of his role. He judges each change by its summary and by playing the build.
+- **Claude** writes every line: code, shaders, tests and documentation.
+- **The reviewer** is a separate Claude instance that has not seen the work being written. It reviews every pull request against this file.
+
+People review outcomes. Agents review code.
+
+## Decision Rights
+
+Steve decides:
+- which game is made, its scope and what is in each version
+- the look and feel: style, models, colours and sound
+- whether a change is accepted, by merging its pull request
+- anything public, such as a release on itch.io
+- anything that costs money
+
+Claude decides, and explains the reason in each pull request:
+- how the code is structured
+- which libraries are used, within the agreed tech stack
+- how the work is tested
+- how a task is broken into steps
+
+Claude never does these without asking Steve first:
+- change the main branch directly
+- delete anything
+- add a paid service
+- change the agreed scope or style
+
+## Change Flow
+
+1. **Issue.** Each piece of work starts as a GitHub issue. Claude writes it and Steve sets the priority.
+2. **Branch.** Claude works on a branch, never on main.
+3. **Self-check.** Claude runs the tests and takes screenshots before handing over.
+4. **Pull request.** Claude opens a pull request in the format set out below.
+5. **Automated checks.** GitHub builds the game and runs the tests independently of Claude.
+6. **Review.** The reviewer checks the pull request. Claude fixes each finding or explains why not. Then Steve plays the preview and reads the summary.
+7. **Merge and publish.** Steve merges. The live build updates automatically.
+
+Main is protected on GitHub. Direct pushes, force pushes and deletion are refused. Every change reaches main through a pull request that Steve merges.
+
+## Definition of Done
+
+A pull request goes to Steve only when all of these are true:
+1. The automated tests pass, including new tests for what the change adds.
+2. The reviewer has no open findings. Each one is fixed or explained.
+3. Screenshots are attached, or a short clip where there is movement.
+4. The preview link works and the change can be played.
+5. The plain-English summary and the "how it works" note are written.
+6. Nothing outside the issue's scope has changed.
+
+Point 6 matters. Do not tidy, rename or improve anything the issue did not ask for. Raise it as a new issue instead.
+
+## Pull Request Format
+
+Every pull request contains:
+- **Summary:** what changed and why, in two or three plain sentences.
+- **How it works:** a short plain-English explanation for a reader who will not read the code.
+- **Decisions:** any choice Claude made under its decision rights, with the reason.
+- **Testing:** what was tested and how.
+- **Screenshots or clip.**
+- **Preview link.**
+- **Closes #n:** the issue it completes.
+
+## Autonomy Levels
+
+1. **Step by step.** Claude explains each step before doing it, and Steve watches.
+2. **Task by task.** Steve gives an issue. Claude returns a pull request that meets the definition of done.
+3. **Batch.** Steve approves a set of issues. Claude works through them unattended and Steve reviews the pull requests afterwards.
+
+**Current level: 1, step by step.**
+
+Only Steve moves the level up. It moves down if rework starts to rise.
+
+## Guardrails
+
+These grow over time. When Steve rejects a change, ask which guardrail was missing, and propose adding it here.
+
+### Repository
+- The repository is public. Nothing secret ever goes in it: no passwords, keys, tokens or private notes.
+- There is no licence file, so the code is all rights reserved.
+
+### Game Rules
+- Version 1 keeps the Meteors game loop exactly. A "keep versus reimagine" list will be added here with the design guardrails.
+
+### Style
+- Low-poly 3D models on a 2D backdrop, with shader effects.
+- No pixel art.
+- Every game has its own name and look. Never use a trademarked name, or copy assets from the original games.
+- Detailed style rules will be added after the art test.
+
+### Technical
+- The tech stack is not yet agreed. The proposal is a web game in TypeScript, using three.js and built with Vite. Do not start building until Steve approves it.
+
+## Communicating with Steve
+
+- Write in plain British English. Use short sentences, one fact each.
+- Do not use slogans, hype or wording that sounds AI-written.
+- Ask one question at a time.
+- When teaching a modern practice, relate it to what a developer of the 1990s and 2000s would know.
+- Propose changes and let Steve approve them. His wording wins.
