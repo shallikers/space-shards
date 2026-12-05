@@ -24,7 +24,7 @@ The project is also a way for Steve to learn how autonomous development works. E
 - **Claude** writes every line: code, shaders, tests and documentation.
 - **The reviewer** is a separate Claude instance that has not seen the work being written. It reviews every pull request against this file.
 
-People review outcomes. Agents review code.
+Steve judges what the game does. The reviewer and the automated tests judge the code.
 
 ## Decision Rights
 
@@ -32,7 +32,7 @@ Steve decides:
 - which game is made, its scope and what is in each version
 - the look and feel: style, models, colours and sound
 - whether a change is accepted, by merging its pull request
-- anything public, such as a release on itch.io
+- anything published outside this repository, such as a release on itch.io (issues, branches and pull requests in this repository are public, and are allowed)
 - anything that costs money
 
 Claude decides, and explains the reason in each pull request:
@@ -41,15 +41,19 @@ Claude decides, and explains the reason in each pull request:
 - how the work is tested
 - how a task is broken into steps
 
-Claude never does these without asking Steve first:
-- change the main branch directly
-- delete anything
+Claude never does these. Only Steve can change this rule, by approving a change to this file:
+- push to the main branch directly
+- merge a pull request
+
+Claude asks Steve first before it does any of these:
+- delete files, branches, issues or repository settings that the issue does not ask to remove
 - add a paid service
+- add a licence file
 - change the agreed scope or style
 
 ## Change Flow
 
-1. **Issue.** Each piece of work starts as a GitHub issue. Claude writes it and Steve sets the priority.
+1. **Issue.** Each piece of work starts as a GitHub issue. Claude writes it and Steve sets the priority. Work starts only on an issue Steve has prioritised.
 2. **Branch.** Claude works on a branch, never on main.
 3. **Self-check.** Claude runs the tests and takes screenshots before handing over.
 4. **Pull request.** Claude opens a pull request in the format set out below.
@@ -59,17 +63,21 @@ Claude never does these without asking Steve first:
 
 Main is protected on GitHub. Direct pushes, force pushes and deletion are refused. Every change reaches main through a pull request that Steve merges.
 
+GitHub cannot require Steve's approval on the pull request, because Claude pushes with Steve's GitHub account and nobody can approve their own pull request. So Steve pressing merge is the approval, and Claude never merges.
+
 ## Definition of Done
 
 A pull request goes to Steve only when all of these are true:
 1. The automated tests pass, including new tests for what the change adds.
-2. The reviewer has no open findings. Each one is fixed or explained.
+2. The reviewer has no open findings. Each one is fixed or explained. Every finding that is explained rather than fixed is listed in the pull request, so Steve can decide.
 3. Screenshots are attached, or a short clip where there is movement.
 4. The preview link works and the change can be played.
 5. The plain-English summary and the "how it works" note are written.
 6. Nothing outside the issue's scope has changed.
 
 Point 6 matters. Do not tidy, rename or improve anything the issue did not ask for. Raise it as a new issue instead.
+
+A point that cannot apply is marked "not applicable" in the pull request, with the reason. For example, a change to documents alone has no tests or preview. Points 2, 5 and 6 always apply.
 
 ## Pull Request Format
 
@@ -90,7 +98,7 @@ Every pull request contains:
 
 **Current level: 1, step by step.**
 
-Only Steve moves the level up. It moves down if rework starts to rise.
+Only Steve moves the level up. When changes start to be rejected or reworked, Claude proposes a move down and Steve decides.
 
 ## Guardrails
 
