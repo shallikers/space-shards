@@ -7,12 +7,14 @@ export interface GameSounds {
   shot(): void;
   /** A rock of this size was hit. If it broke, the rumble is louder and longer. */
   rockHit(size: RockSize, broken: boolean): void;
+  /** Two rocks bumped together. Size is the bigger rock's; strength is how fast they closed, in units per second. */
+  rockBump(size: RockSize, strength: number): void;
   /** The ship was destroyed. */
   shipExploded(): void;
 }
 
 /** Sounds that play nothing, for tests and for scenes with no sound. */
-export const SILENT: GameSounds = { shot() {}, rockHit() {}, shipExploded() {} };
+export const SILENT: GameSounds = { shot() {}, rockHit() {}, rockBump() {}, shipExploded() {} };
 
 /** A rumble: a low thump with filtered noise over it. */
 interface Rumble {
@@ -37,6 +39,13 @@ export interface ShardsSoundSettings {
     readonly breakLouder: number;
     readonly breakLonger: number;
   };
+  /** Rocks bumping together: a short, soft knock at the rock-hit pitches, louder the harder they meet. */
+  readonly rockBump: {
+    readonly seconds: number;
+    readonly volume: number;
+    /** Rocks closing this fast, in units per second, or faster, knock at full volume. */
+    readonly fullAt: number;
+  };
   readonly shipExplosion: Rumble;
 }
 
@@ -51,6 +60,7 @@ const SILENCE = 0.0001;
  * - The shot is a square wave whose pitch falls fast: the classic "pew".
  * - A rock hit is a rumble: a low thump with deep noise over it. Bigger rocks
  *   thump and rumble lower.
+ * - Rocks bumping together knock softly, at the same pitches.
  * - The ship's explosion is a longer, deeper rumble.
  */
 export class ShardsSounds implements GameSounds {
@@ -93,13 +103,23 @@ export class ShardsSounds implements GameSounds {
     });
   }
 
+  rockBump(size: RockSize, strength: number): void {
+    const { rockHit, rockBump } = this.#settings;
+    this.#rumble({
+      thumpHz: rockHit.thumpHz[size] ?? 80,
+      cutoffHz: rockHit.cutoffHz[size] ?? 400,
+      seconds: rockBump.seconds,
+      volume: rockBump.volume * Math.min(1, strength / rockBump.fullAt),
+    });
+  }
+
   shipExploded(): void {
     this.#rumble(this.#settings.shipExplosion);
   }
 
   #rumble({ thumpHz, cutoffHz, seconds, volume }: Rumble): void {
     const out = this.#audio.output;
-    if (!out) return;
+    if (!out || volume <= SILENCE) return;
     const { context, destination } = out;
     const now = context.currentTime;
     const end = now + seconds;

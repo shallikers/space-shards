@@ -140,6 +140,8 @@ export class Round {
   readonly rockBurst = new Signal<Rock>();
   /** A rock broke, and some of its pieces were too small to keep and crumbled to dust: see rock.crumbs. */
   readonly rockCrumbled = new Signal<Rock>();
+  /** Two rocks bumped into each other and bounced apart. Strength is how fast they were closing, in units per second. */
+  readonly rocksBumped = new Signal<{ readonly a: Rock; readonly b: Rock; readonly strength: number }>();
   readonly shipFired = new Signal();
   readonly shipDestroyed = new Signal<ShipLoss>();
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
@@ -227,6 +229,7 @@ export class Round {
     this.bullets.update(seconds);
     for (const rock of this.rocks) rock.update(seconds);
     if (this.state === 'exploding' || this.state === 'launching' || this.state === 'arriving') this.#clearTheMiddle(seconds);
+    this.#rocksMeetRocks();
     this.#bulletsMeetRocks();
     if (this.state === 'playing' && this.invulnerableLeft === 0) this.#shipMeetsRocks();
     this.#advance(seconds);
@@ -491,6 +494,42 @@ export class Round {
     }
   }
 
+  /**
+   * Rocks that bump into each other bounce apart, as snooker balls do, with
+   * heavier rocks pushed less. A rock's weight goes with its volume. Rocks
+   * still drifting in from outside pass through, so a new level's rocks can
+   * all find their way onto the screen.
+   */
+  #rocksMeetRocks(): void {
+    const rocks = this.rocks;
+    const bounce = this.#options.rocks.bounce;
+    for (let i = 0; i < rocks.length; i++) {
+      const a = rocks[i];
+      if (!a || a.entering) continue;
+      for (let j = i + 1; j < rocks.length; j++) {
+        const b = rocks[j];
+        if (!b || b.entering) continue;
+        const offset = a.offsetTo(b.x, b.y);
+        const distance = Math.hypot(offset.x, offset.y);
+        if (distance === 0 || distance > a.reach + b.reach) continue;
+        const nx = offset.x / distance;
+        const ny = offset.y / distance;
+        if (distance >= a.outlineReach(nx, ny) + b.outlineReach(-nx, -ny)) continue;
+        // Only rocks moving together bounce. Rocks already moving apart, such as fresh pieces, are left alone.
+        const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+        if (closing <= 0) continue;
+        const massA = a.radius ** 3;
+        const massB = b.radius ** 3;
+        const push = ((1 + bounce) * closing) / (massA + massB);
+        a.vx -= push * massB * nx;
+        a.vy -= push * massB * ny;
+        b.vx += push * massA * nx;
+        b.vy += push * massA * ny;
+        this.rocksBumped.emit({ a, b, strength: closing });
+      }
+    }
+  }
+
   #shipMeetsRocks(): void {
     const ship = this.ship;
     // Any point round the ship's outline touching a rock's outline is a crash.
@@ -542,6 +581,7 @@ export class Round {
     this.rockHit.clear();
     this.rockBurst.clear();
     this.rockCrumbled.clear();
+    this.rocksBumped.clear();
     this.shipFired.clear();
     this.shipDestroyed.clear();
     this.gameOver.clear();

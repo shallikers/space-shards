@@ -13,7 +13,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock sizes | Large, medium and small | Kept: three size bands, each easy to recognise |
 | Hits to split a rock | One | Large 3, medium 2, small 1 |
 | Splitting | A rock is replaced by two smaller rocks | The rock physically breaks along its fault lines. The number of pieces varies |
-| Rock motion | Constant drift | Each hit knocks the rock away. It then eases back to its drift speed |
+| Rock motion | Constant drift. Rocks pass through each other | Each hit knocks the rock away. It then eases back to its drift speed. Rocks that meet bounce apart, the smaller pushed harder, with a soft knock |
 | Rock spin | Flat, or none | Full 3D tumble, sped up by each hit, easing back to a gentle rest spin |
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |

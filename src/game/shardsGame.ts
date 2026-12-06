@@ -10,7 +10,7 @@ import { AsteroidView, rockColour, type AsteroidLook } from './asteroid/asteroid
 import { BulletsView } from './play/bulletsView';
 import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
-import type { Rock, RockMaterial } from './play/rock';
+import type { Rock, RockMaterial, RockSize } from './play/rock';
 import { RockView } from './play/rockView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
@@ -137,6 +137,7 @@ export class ShardsGame implements GameScene {
       });
     });
     round.shipFired.connect(() => this.#sounds.shot());
+    round.rocksBumped.connect(({ a, b, strength }) => this.#sounds.rockBump(Math.min(a.size, b.size) as RockSize, strength));
     round.rockHit.connect((hit) => {
       // A rumble, deeper for a bigger rock, and louder if the hit breaks it.
       this.#sounds.rockHit(hit.rock.size, hit.broken);

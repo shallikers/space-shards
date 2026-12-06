@@ -497,3 +497,58 @@ describe('Round', () => {
     expect(round.lives).toBe(4);
   });
 });
+
+describe('Rocks bumping into each other', () => {
+  /** A round with just these rocks, far from the ship. */
+  function withRocks(...rocks: Rock[]): Round {
+    const round = startPlaying(9);
+    round.rocks.splice(0, round.rocks.length, ...rocks);
+    round.ship.x = -12;
+    round.ship.y = -9;
+    round.invulnerableLeft = 100;
+    return round;
+  }
+
+  it('bounces two rocks of the same size apart when they meet head on', () => {
+    const a = rockAt(2, 3, { x: -3, y: 5, vx: 2.6, vy: 0 });
+    const b = rockAt(2, 4, { x: 3, y: 5, vx: -2.6, vy: 0 });
+    const round = withRocks(a, b);
+    let bumps = 0;
+    round.rocksBumped.connect(() => bumps++);
+    run(2.5, (dt) => round.update(dt, still));
+    expect(bumps).toBe(1);
+    expect(a.vx).toBeLessThan(0);
+    expect(b.vx).toBeGreaterThan(0);
+    expect(b.x - a.x).toBeGreaterThan(0);
+  });
+
+  it('pushes a small rock away hard and a large one only a little', () => {
+    const large = rockAt(0, 3, { x: -3, y: 5, vx: 1, vy: 0 });
+    const small = rockAt(3, 4, { x: 3, y: 5, vx: -3, vy: 0 });
+    const round = withRocks(large, small);
+    let bumped = false;
+    round.rocksBumped.connect(() => {
+      bumped = true;
+      // Read the speeds straight after the bump, before they ease back to the drift speeds.
+      expect(large.vx).toBeGreaterThan(0.5);
+      expect(small.vx).toBeGreaterThan(0);
+    });
+    run(3, (dt) => round.update(dt, still));
+    expect(bumped).toBe(true);
+  });
+
+  it('leaves rocks still drifting in, and rocks already moving apart, to pass through', () => {
+    // Still partly outside the right-hand edge, so still drifting in.
+    const edge = bounds.halfWidth;
+    const entering = rockAt(2, 3, { x: edge + 0.5, y: 5, vx: -2, vy: 0 });
+    entering.entering = true;
+    const parting = [rockAt(2, 4, { x: 0.3, y: 5, vx: 2, vy: 0 }), rockAt(2, 5, { x: -0.3, y: 5, vx: -2, vy: 0 })];
+    for (const rocks of [[entering, rockAt(2, 6, { x: edge - 0.5, y: 5, vx: 2, vy: 0 })], parting]) {
+      const round = withRocks(...rocks);
+      let bumps = 0;
+      round.rocksBumped.connect(() => bumps++);
+      round.update(STEP, still);
+      expect(bumps).toBe(0);
+    }
+  });
+});

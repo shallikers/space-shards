@@ -45,6 +45,8 @@ export interface RockSettings {
   readonly breakSurface: BreakSettings;
   /** How many faces round the one struck glow too: 0 for that face alone, up to 1 for every face turned that way. */
   readonly hitGlowSpread: number;
+  /** How bouncy rocks are when they bump into each other: 1 keeps all their speed, 0 none. */
+  readonly bounce: number;
 }
 
 /** A piece of a broken rock too small to keep, which crumbles to dust: where it was and how big. */
@@ -185,15 +187,27 @@ export class Rock {
     const distance = Math.hypot(offset.x, offset.y);
     if (distance > this.#reach()) return false;
     if (distance === 0) return true;
-    const ux = offset.x / distance;
-    const uy = offset.y / distance;
+    return distance < this.outlineReach(offset.x / distance, offset.y / distance);
+  }
+
+  /**
+   * How far the rock's outline reaches from its centre in a direction of
+   * length 1, as it faces now: as far as its farthest corner that way, shrunk
+   * a little so a graze at a jagged corner is forgiven.
+   */
+  outlineReach(ux: number, uy: number): number {
     let farthest = 0;
     const turn = this.asteroid.orientation;
     for (const corner of this.asteroid.shape.vertices) {
       local.set(...corner).applyQuaternion(turn);
       farthest = Math.max(farthest, local.x * ux + local.y * uy);
     }
-    return distance < farthest * this.#settings.outlineShare;
+    return farthest * this.#settings.outlineShare;
+  }
+
+  /** How far the farthest corner is from the centre, any way: nothing farther can touch the rock. */
+  get reach(): number {
+    return this.#reach();
   }
 
   /** How far the farthest corner is from the centre, any way: nothing farther can touch the rock. */

@@ -418,6 +418,8 @@ export const tuning = {
       breakLouder: 1.6,
       breakLonger: 1.7,
     },
+    /** Rocks bumping together: a short, soft knock, louder the harder they meet. */
+    rockBump: { seconds: 0.16, volume: 0.3, fullAt: 5 },
     /** The ship's explosion: the longest, deepest rumble. */
     shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
   },
@@ -525,6 +527,8 @@ export const tuning = {
       breakSurface: { spacing: 1, roughness: 0.3 },
       /** How many faces round the one a shot strikes glow too: 0 for that face alone, up to 1 for every face turned that way. */
       hitGlowSpread: 0.25,
+      /** How bouncy rocks are when they bump into each other: 1 keeps all their speed along the bump, 0 none. */
+      bounce: 0.9,
     },
 
     /** How the rocks in play are coloured. */

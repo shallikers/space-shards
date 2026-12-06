@@ -94,6 +94,16 @@ describe('ShardsSounds', () => {
     expect(loudest(true)).toBeGreaterThan(loudest(false));
   });
 
+  it('knocks louder when rocks meet harder, and not at all when they barely touch', () => {
+    const loudest = (strength: number): number => {
+      const { fake, sounds } = makeSounds();
+      sounds.rockBump(1, strength);
+      return fake.volumes.length > 0 ? Math.max(...fake.volumes) : 0;
+    };
+    expect(loudest(4)).toBeGreaterThan(loudest(1));
+    expect(loudest(0)).toBe(0);
+  });
+
   it('plays nothing while sound is off', () => {
     const fake = fakeContext();
     const audio = new AudioOut(false, 1, () => fake.context);
