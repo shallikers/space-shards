@@ -24,6 +24,143 @@ export const tuning = {
     bandHeight: 0.08,
   },
 
+  /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */
+  frame: {
+    letters: {
+      /** Height of each letter. */
+      height: 0.95,
+      /** How far the letters lean forward: sideways shift per unit of height. */
+      slant: 0.22,
+      /** Depth of each letter, as a share of its height. */
+      depth: 0.22,
+      /** Colour of the letters' faces: gold. */
+      faceColour: 0xffc21f,
+      /** Colour of the letters' sides and bevelled edges: dark amber. */
+      edgeColour: 0x7a2e0c,
+      /** How far each letter turns to face the play area, in radians, so its bevelled side shows. */
+      turn: 0.38,
+      /** How far each letter tips back, in radians, so its bevelled top edge shows. */
+      tip: 0.22,
+      /** How far the bevel cuts in from each letter's outline, as a share of its height. */
+      bevelSize: 0.038,
+      /** How far the bevel cuts back from each letter's face, as a share of its height. */
+      bevelDepth: 0.046,
+
+      /** How long a letter takes to fly in, in seconds. */
+      flyInSeconds: 0.7,
+      /** The pause between one letter starting to fly in and the next, in seconds. */
+      flyInStagger: 0.09,
+      /** Strength of the bounce as a letter lands. 0 means none. 0.17 overshoots by about a tenth. */
+      flyInOvershoot: 0.17,
+      /** How long the letters shake, in seconds. */
+      shakeSeconds: 0.6,
+      /** How far a letter moves at the start of a shake. */
+      shakeDistance: 0.12,
+      /** How far a letter tilts at the start of a shake, in radians. */
+      shakeTilt: 0.15,
+      /** How long a letter takes to shrink into the distance and come back, in seconds. */
+      recedeSeconds: 1.6,
+      /** The pause between one letter starting to recede and the next, in seconds. */
+      recedeStagger: 0.12,
+      /** How small a letter gets at its furthest, as a share of its size. */
+      recedeSmallest: 0.05,
+      /** How much a letter swells and shrinks while pulsing, as a share of its size. */
+      pulseAmount: 0.06,
+      /** How long one slow pulse takes, from large to small and back, in seconds. */
+      pulseSeconds: 4,
+      /** How far each letter's pulse lags the one before, as a share of a pulse. Makes a slow wave down each word. */
+      pulseLag: 0.12,
+    },
+
+    /** The cabinet's plastic, and the light falling on it. */
+    plastic: {
+      /** Where the light comes from, in degrees, anticlockwise from the right: 135 is the upper left. */
+      lightAngle: 135,
+      /** How much brighter the plastic is towards the light, and darker away from it. 0 means even. */
+      sheen: 0.22,
+      /** Width of the bevelled edge round the play area. */
+      bevelWidth: 0.16,
+      /** Colour of the bevel where it faces away from the light. */
+      bevelShadow: 0x0d0618,
+      /** Colour of the bevel where it faces the light. */
+      bevelHighlight: 0x8f78c4,
+    },
+
+    background: {
+      /** Colour at the top of the starfield: deep purple. */
+      topColour: 0x2a0f4a,
+      /** Colour at the bottom of the starfield: midnight blue. */
+      bottomColour: 0x0a0b2e,
+      /** Roughly how many stars across the screen's height. */
+      starDensity: 26,
+      /** How quickly the stars twinkle. 0 means they stay still. */
+      twinkleSpeed: 1.6,
+      /** How much a star dims as it twinkles, from 0 (steady) to 1 (fades out completely). */
+      twinkleDepth: 0.35,
+      /** The share of places in the starfield that hold a star, from 0 to 1. */
+      starShare: 0.28,
+      /** The smallest and largest star, as a share of the space between stars. */
+      starSize: { smallest: 0.04, largest: 0.12 },
+    },
+
+    /** The light falling on the letters and the frame's rocks. */
+    lights: {
+      /** Strength of the main light, from above and in front. */
+      key: 3,
+      /** Strength of the soft light from every side, so the shadowed faces are not black. */
+      ambient: 0.45,
+    },
+
+    /**
+     * The sweeping rings, like a planet's rings seen at an angle. Frame units
+     * are measured from the middle of the screen, with y up.
+     */
+    rings: {
+      /** The rings' shared centre. */
+      centre: { x: 0, y: 0 },
+      /** Tilt, in degrees, anticlockwise. Negative sweeps from upper left to lower right. */
+      tilt: -27,
+      /** How flat the rings are: height divided by width. 1 is a circle. */
+      flatness: 0.3,
+      /** The width of each ring, from its centre to its edge. Up to 8 rings, in any order: rocks refer to rings by their place in this list. */
+      radii: [6.9, 7.35, 7.9, 8.6, 6.45, 9.35, 6.1, 10.2],
+      /** Thickness of each ring's line. */
+      lineWidth: 0.025,
+      /** Colour of the rings: pale blue. */
+      colour: 0xbfd4ff,
+      /** How bright the rings are, from 0 (hidden) to 1. */
+      brightness: 0.7,
+      /** Width of the soft glow round each ring, as a multiple of its line's thickness. */
+      glowWidth: 6,
+      /** How bright the glow is, compared with the line. */
+      glowStrength: 0.35,
+      /** Where round the rings they glow brightest, in degrees. */
+      streakAngle: -34,
+      /** How bright the rings are away from their brightest stretch, from 0 (hidden) to 1 (even all round). */
+      streakFloor: 0.35,
+    },
+
+    /**
+     * Our own rocks, riding the rings. Each sits on a ring, a given angle round
+     * it, in degrees. Each tumbles at its rest spin.
+     */
+    rocks: [
+      { seed: 3, radius: 0.4, ring: 2, angle: 225 },
+      { seed: 100, radius: 0.36, ring: 0, angle: 192 },
+      { seed: 2024, radius: 0.4, ring: 3, angle: 163 },
+      { seed: 9, radius: 0.42, ring: 1, angle: 42 },
+      { seed: 42, radius: 0.34, ring: 3, angle: 12 },
+      { seed: 7, radius: 0.38, ring: 2, angle: 333 },
+    ],
+
+    /** How fast the rocks drift round the innermost ring, in degrees per second. Outer rings drift more slowly. */
+    rockDriftSpeed: 3,
+
+    /** Colour of the rocks in the frame: dusky violet, so they sit back behind the game. */
+    rockColour: 0x55477a,
+  },
+
+
   rock: {
     /** Radius of a large rock, in world units. */
     largeRadius: 2.2,
