@@ -15,6 +15,10 @@ export interface RoundSettings {
   /** One extra rock at the start of every this many levels. */
   readonly levelsPerExtraRock: number;
   readonly mostRocks: number;
+  /** How fast rocks drift on the first level, as a share of their full speed. */
+  readonly firstLevelPace: number;
+  /** The level on which rocks reach full speed. The pace grows evenly until then. */
+  readonly fullPaceLevel: number;
   readonly levelPauseSeconds: number;
   readonly launchSeconds: number;
   readonly arriveSeconds: number;
@@ -468,8 +472,27 @@ export class Round {
     return [...first, ...Array.from({ length: count - first.length }, pick)];
   }
 
+  /**
+   * How fast rocks drift on a level, as a share of their full speed: gentle
+   * on the first level, growing evenly to full by the full-pace level.
+   */
+  levelPace(level: number): number {
+    const { firstLevelPace, fullPaceLevel } = this.#options.round;
+    if (level >= fullPaceLevel) return 1;
+    const grown = (level - 1) / Math.max(1, fullPaceLevel - 1);
+    return firstLevelPace + (1 - firstLevelPace) * Math.max(0, grown);
+  }
+
+  /** The rocks' settings for this level: their drift speeds scaled by the level's pace. Their pieces inherit them. */
+  #levelRockSettings(): RockSettings {
+    const rocks = this.#options.rocks;
+    const pace = this.levelPace(this.level);
+    return pace === 1 ? rocks : { ...rocks, driftSpeed: rocks.driftSpeed.map((speed) => speed * pace) };
+  }
+
   #newLargeRock(material: RockMaterial): Rock {
-    const { bounds, rocks, shape } = this.#options;
+    const { bounds, shape } = this.#options;
+    const rocks = this.#levelRockSettings();
     const random = this.#random;
     const radius = rocks.radius[0] ?? 2;
     let outside = radius * 1.8;
@@ -634,11 +657,19 @@ export class Round {
     this.#addScore(this.#options.saucers.score);
   }
 
-  /** The ship ramming the saucer destroys both, and the saucer still scores. */
+  /**
+   * The ship ramming the saucer destroys both, and the saucer still scores.
+   * It counts as ramming only when the ship flies towards the saucer fast
+   * enough: the saucer's own loops never knock the ship out. So the player
+   * only loses a ship to it by choosing to.
+   */
   #shipMeetsSaucer(): void {
     const saucer = this.saucer;
     if (!saucer) return;
     const ship = this.ship;
+    const apart = Math.hypot(saucer.x - ship.x, saucer.y - ship.y);
+    const towards = apart === 0 ? ship.speed : (ship.vx * (saucer.x - ship.x) + ship.vy * (saucer.y - ship.y)) / apart;
+    if (towards < this.#options.saucers.ramSpeed) return;
     const cos = Math.cos(ship.angle);
     const sin = Math.sin(ship.angle);
     const hit = this.#options.ship.hitPoints.some(([x, y]) => saucer.touches(ship.x + x * cos - y * sin, ship.y + x * sin + y * cos));

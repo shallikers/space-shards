@@ -23,7 +23,8 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and shows a faceted shell round it while it cannot be hurt |
 | Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
 | Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
-| Flying saucers | Saucers cross the screen in straight lines and shoot | Saucers spin and fly smooth circles as they drift across, beeping a morse message as their lights blink. They do not shoot. They are worth a lot, and leave if not hit |
+| Flying saucers | Saucers cross the screen in straight lines and shoot | Saucers spin and fly smooth circles as they drift across, beeping a morse message as their lights blink. They do not shoot, and only hurt the ship if the player rams them. They are worth a lot, and leave if not hit |
+| The first levels | Four rocks at full speed from the start | Three rocks on the first level, drifting slower, reaching full speed on level 4 |
 | Hyperspace | A button jumps the ship to a random place | Left out. The player keeps control of where the ship is |
 | Sound | Simple chip sounds | Kept in spirit: every sound is made live in the browser, as the old sound chips made them. A rock's rumble is deeper the bigger it is |
 
@@ -186,14 +187,15 @@ The shell is the menu and its screens, round the game. It is built so later game
 - **Behind the menu.** The game's own rocks drift slowly behind the menu, in every size and all three materials, wrapping round the edges just as in play. Now and then a saucer passes, blinking its morse silently.
 
 - **Lettering.** All text uses the same chunky gold 3D letters as SPACE and SHARDS, with our own digits and symbols.
-- **Menu:** START, HIGH SCORES, OPTIONS, CREDITS and EXIT. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
-- **Controls.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
+- **Menu:** START, HIGH SCORES, OPTIONS, CONTROLS and CREDITS. There is no EXIT: a browser game is left by closing its tab. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
+- **Using the menus.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
 - **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends with the third letter or the END item.
 - **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game pauses it.
 - **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
-- **Options:** SOUND ON or OFF, and BACK. The setting is saved in the browser.
+- **Options:** SOUND ON or OFF, MUSIC ON or OFF, VOLUME from 0 to 10, and BACK. Left and right change the volume; choosing it steps it up, round to 0 after 10. The settings are saved in the browser.
+- **Controls screen:** the keys and what each does, in two columns, then two tips: shoot every rock to clear the level, and what a saucer is worth.
 - **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
-- **Exit** goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
+- **Attract mode.** A menu left untouched for 40 seconds goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
 
 Timings, sizes and colours are tuning values.
 
@@ -204,7 +206,7 @@ Timings, sizes and colours are tuning values.
 - The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
 - It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
 - Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape pauses.
-- **Pause.** Escape pauses the game. Nothing moves, PAUSED shows in the frame's lettering in place of the level, and the play area says how to carry on or quit. Escape carries on. Enter quits, so a single stray key never ends a game.
+- **Pause.** Escape pauses the game. Nothing moves, PAUSED shows in the frame's lettering in place of the level, and a pause menu shows in full-size lettering: CARRY ON, SOUND, MUSIC, VOLUME and QUIT. CARRY ON comes first, so a stray Return or Space carries on rather than quitting. Escape also carries on. The pause belongs to the shell, so later games get it too. A ship still flying in cannot be paused.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.
 - The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
@@ -232,7 +234,7 @@ Every sound is made in the browser as it plays, from tones and noise, as the sou
 - **Rock hit:** a rumble, made of a low thump with deep noise over it. The bigger the rock, the deeper and longer the rumble. A hit that breaks the rock rumbles louder and longer than one that does not.
 - **Ship explosion:** the longest and deepest rumble.
 - **Music:** slow, mellow space music, made as it plays, so it is original and needs no licence. Soft pads drift through four chords in D minor, each swelling in as the last fades. Now and then a high chime rings out, like a distant star. Everything sits in a long echo, like open space. It plays quietly under the sound effects, on every screen.
-- The SOUND ON/OFF setting turns every sound, and the music, on or off at once.
+- SOUND turns the sound effects on or off, and MUSIC the music. VOLUME sets how loud both are. All three can be changed from the options screen or the pause menu.
 - Browsers allow sound only after the player presses a key or clicks, so sound starts with the first press.
 
 Pitches, lengths and volumes are tuning values, confirmed by play-testing.
@@ -242,21 +244,22 @@ Pitches, lengths and volumes are tuning values, confirmed by play-testing.
 Each level brings something new, slowly, so the player learns one thing at a time.
 
 - Each level starts with large rocks drifting in from beyond the edges.
+- **A gentle start.** The first level has three rocks, one fewer than the classic game. Rocks drift at 70% of their full speed on level 1, 80% on level 2 and 90% on level 3, reaching full speed on level 4. A rock's pieces keep its pace.
 - Rock materials arrive as the levels go up. Each new material's share grows over a few levels.
 - A material always appears at least once on the level it arrives, so the player meets it.
 - One extra rock comes every other level, up to a most.
 
 | Level | Rocks | What arrives |
 | --- | --- | --- |
-| 1 | 4 | Grey rock only, as in the classic game |
-| 2 | 4 | |
-| 3 | 5 | Slate: brittle, takes one hit fewer, shatters straight into small pieces, half points |
-| 4 | 5 | Slate grows more common |
-| 5 | 6 | Iron: hard, takes one hit more, splits into two big pieces, so it takes an extra break, double points |
-| 6 to 8 | 6 to 7 | Iron grows more common |
-| 15 on | 11 | The most rocks a level starts with |
+| 1 | 3 | Grey rock only, as in the classic game. Rocks at 70% speed |
+| 2 | 3 | Saucers. Rocks at 80% speed |
+| 3 | 4 | Slate: brittle, takes one hit fewer, shatters straight into small pieces, half points. Rocks at 90% speed |
+| 4 | 4 | Slate grows more common. Rocks at full speed |
+| 5 | 5 | Iron: hard, takes one hit more, splits into two big pieces, so it takes an extra break, double points |
+| 6 to 8 | 5 to 6 | Iron grows more common |
+| 17 on | 11 | The most rocks a level starts with |
 
-At full strength, about two in three rocks are grey, and slate and iron share the rest. The arrival levels, shares and rock counts are tuning values, confirmed by play-testing.
+At full strength, about two in three rocks are grey, and slate and iron share the rest. The arrival levels, shares, rock counts and paces are tuning values, confirmed by play-testing.
 
 ## 8. Flying Saucers
 
@@ -266,7 +269,7 @@ A flying saucer is a rare, valuable visitor.
 - A saucer comes in past the left or right edge. It spins and flies smooth circles as it drifts across the screen, then leaves past the other edge if nobody shoots it. It takes about 12 seconds to cross.
 - It does not wrap round, and it passes over the rocks.
 - Shooting it scores 1000 points, ten small rocks' worth. The points show where it was hit.
-- The ship ramming it destroys both, and the saucer still scores.
+- The saucer never knocks out the ship by itself. Only ramming counts: the ship flying towards it at 3 units a second or faster. Then both are destroyed, and the saucer still scores. Slower, or when the saucer loops into the ship, it passes over harmlessly. The player only loses a ship to it by choosing to.
 - It beeps a morse message, SHARDS, as its rim lights blink in time. The beep comes from its side of the screen.
 - It does not shoot. Whether it should is a decision for later.
 

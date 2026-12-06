@@ -345,14 +345,36 @@ describe('Round', () => {
   });
 
   it('starts each level with the number of rocks in the design table', () => {
-    // docs/design.md section 7: four rocks, one more every two levels, up to eleven.
-    const table = [4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11];
+    // docs/design.md section 7: three rocks, one more every two levels, up to eleven.
+    const table = [3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 11];
     table.forEach((rocks, i) => {
       const round = new Round(5, roundOptions());
       round.level = i + 1;
       round.start();
       expect(round.rocks, `level ${i + 1}`).toHaveLength(rocks);
     });
+  });
+
+  it('starts gently: rocks drift slower on the first levels, and their pieces keep that pace', () => {
+    const round = new Round(5, roundOptions());
+    expect(round.levelPace(1)).toBeCloseTo(play.round.firstLevelPace);
+    expect(round.levelPace(2)).toBeGreaterThan(round.levelPace(1));
+    expect(round.levelPace(play.round.fullPaceLevel)).toBe(1);
+    expect(round.levelPace(play.round.fullPaceLevel + 5)).toBe(1);
+    // A level 1 rock drifts at the gentle pace, and so do its pieces.
+    round.start();
+    const rock = round.rocks[0]!;
+    const full = play.rocks.driftSpeed[0]!;
+    expect(rock.speed).toBeCloseTo(full * play.round.firstLevelPace);
+    // Break it in the middle, once it is fully on screen, so its pieces settle to their drift speed.
+    rock.entering = false;
+    rock.x = 0;
+    rock.y = 0;
+    const pieces = rock.breakUp(1, 0);
+    for (const piece of pieces) {
+      for (let i = 0; i < 600; i++) piece.update(1 / 60);
+      expect(piece.speed).toBeCloseTo((play.rocks.driftSpeed[piece.size] ?? 1) * play.round.firstLevelPace, 1);
+    }
   });
 
   it('has no slate before slate arrives, nor iron before iron', () => {
@@ -731,15 +753,36 @@ describe('Saucers in a round', () => {
     expect(round.score).toBe(before + play.saucers.score);
   });
 
-  it('destroys the ship, and itself, if they collide', () => {
+  /** Put the ship just left of the saucer, moving right at this speed: towards it. */
+  function shipBeside(round: Round, speed: number): void {
+    round.ship.x = round.saucer!.x - play.saucers.radius * 0.5;
+    round.ship.y = round.saucer!.y;
+    round.ship.vx = speed;
+    round.ship.vy = 0;
+  }
+
+  it('destroys the ship, and itself, when the ship rams it', () => {
     const round = withSaucer();
     let lost = 0;
     round.shipDestroyed.connect(() => lost++);
-    round.ship.x = round.saucer!.x;
-    round.ship.y = round.saucer!.y;
+    const before = round.score;
+    shipBeside(round, play.saucers.ramSpeed + 1);
     round.update(STEP, still);
     expect(lost).toBe(1);
     expect(round.saucer).toBeUndefined();
+    expect(round.score).toBe(before + play.saucers.score);
+  });
+
+  it('passes harmlessly over a ship that is not ramming it', () => {
+    for (const speed of [0, play.saucers.ramSpeed * 0.5, -(play.saucers.ramSpeed + 1)]) {
+      const round = withSaucer();
+      let lost = 0;
+      round.shipDestroyed.connect(() => lost++);
+      shipBeside(round, speed);
+      round.update(STEP, still);
+      expect(lost).toBe(0);
+      expect(round.saucer).toBeDefined();
+    }
   });
 
   it('leaves at once when the last rock goes, so it does not fly over the lap', () => {

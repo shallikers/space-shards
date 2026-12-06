@@ -709,6 +709,12 @@ export const tuning = {
       spinSpeed: 0.8,
       /** How far above or below the middle its path may run, as a share of half the play area's height. */
       pathHeight: 0.55,
+      /**
+       * The ship only crashes into it when the player rams it: flying
+       * towards it at this speed or faster, in units per second. Slower, or
+       * when the saucer loops into the ship, it passes over harmlessly.
+       */
+      ramSpeed: 3,
       /** Its morse message, in dots and dashes: SHARDS. Its lights blink and it beeps in time. */
       morse: '... .... .- .-. -.. ...',
       /** How long one morse dot lasts, in seconds. */
@@ -722,14 +728,18 @@ export const tuning = {
     },
 
     round: {
-      /** Rocks at the start of the first level. */
-      firstLevelRocks: 4,
+      /** Rocks at the start of the first level: one fewer than the classic game, for a gentler start. */
+      firstLevelRocks: 3,
       /** For play-testing: every level starts with at least one rock of each material. */
       everyMaterial: false,
-      /** One extra rock at the start of every this many levels: 4 rocks on levels 1 and 2, 5 on levels 3 and 4, and so on. */
+      /** One extra rock at the start of every this many levels: 3 rocks on levels 1 and 2, 4 on levels 3 and 4, and so on. */
       levelsPerExtraRock: 2,
       /** The most rocks a level starts with. */
       mostRocks: 11,
+      /** A gentle start: rocks drift at this share of their full speed on level 1... */
+      firstLevelPace: 0.7,
+      /** ...growing evenly to full speed on this level: 70%, 80%, 90%, then full from level 4. */
+      fullPaceLevel: 4,
       /** The pause after the last rock goes, before the ship flies home, in seconds. */
       levelPauseSeconds: 1,
       /** How long a ship takes to fly from the lives counter to the edge of the play area, in seconds. The frame draws this part. */

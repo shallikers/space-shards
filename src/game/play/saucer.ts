@@ -21,6 +21,8 @@ export interface SaucerSettings {
   readonly spinSpeed: number;
   /** How far above or below the middle its path may run, as a share of half the play area's height. */
   readonly pathHeight: number;
+  /** The least speed, in units per second, at which the ship must fly towards it to ram it. Slower, they pass harmlessly. */
+  readonly ramSpeed: number;
 }
 
 /**
