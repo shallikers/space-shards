@@ -118,12 +118,29 @@ New tuning values are added to the same file as the game grows.
 
 The tuning file is `src/tuning.ts`. It is a TypeScript file that holds only named values, each with a comment giving its meaning and unit. The compiler checks it, so a misspelt or missing value stops the build instead of failing during play. Steve chose this format on 6 Dec 2026.
 
-## 3. Open Questions
+## 3. The Screen
+
+The screen is framed to look like an arcade machine. The aim is 1980s arcade nostalgia: the frame is part of the art, as much as the game inside it.
+
+- The play area is a fixed 4:3 shape, the shape of classic arcade and BBC Micro monitors. Everything in play stays inside it: rocks, the ship and bullets wrap around at its edges.
+- A frame surrounds the play area on all four sides. The whole screen, frame included, is 16:9.
+- The bands above and below the play area are each 8% of the screen's height. The bands at the sides take the remaining width, so their width follows from the other proportions.
+- The left side reads S P A C E and the right side reads S H A R D S, each from top to bottom. The lettering spans the height of the play area, not the full height of the screen.
+- The lives and the level sit in the top band, within the width of the play area.
+- The frame is a coloured pattern, possibly purple. It shows pictures of our own rocks and of a ship firing a laser, made from the game's own models. Its design is worked out later, in the art test.
+- The screen scales to fit any window, keeping its shape. Any space left over is black.
+- The game is always shown in landscape. On a phone, it locks the screen to landscape where the browser allows. Where it does not, the game draws itself sideways along the phone's long edge, so the player turns the phone to play.
+
+The 4:3 play area, the 16:9 screen and the 8% bands are tuning values.
+
+## 4. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 
 - How the fault lines look when they are hidden: invisible, or faint cracks from the start.
 - Whether three hits on a large rock feels good in play.
 - Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
+- Where the scores go, and what the bottom band holds.
+- The frame's pattern, colours and lettering style, to be settled in the art test.
 
 Each answer is recorded in this document when it is decided.
