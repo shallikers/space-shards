@@ -1,0 +1,40 @@
+import { Timer } from 'three';
+import { randomSeed } from './core/random';
+import { Stage } from './core/stage';
+import { Asteroid } from './game/asteroid/asteroid';
+import { AsteroidView } from './game/asteroid/asteroidView';
+import { tuning } from './tuning';
+
+/** The longest step the game takes in one frame, so a paused tab does not jump on return. */
+const MAX_FRAME_SECONDS = 0.1;
+
+/** Use ?seed=42 in the address to see a particular rock. Otherwise each visit gets a new one. */
+function seedFromAddress(): number {
+  const text = new URLSearchParams(window.location.search).get('seed');
+  if (text !== null && /^\d+$/.test(text)) return Number(text) >>> 0;
+  return randomSeed();
+}
+
+const canvas = document.querySelector<HTMLCanvasElement>('#game');
+if (!canvas) throw new Error('The page has no #game canvas');
+
+const stage = new Stage(canvas);
+const asteroid = new Asteroid(seedFromAddress(), {
+  radius: tuning.rock.largeRadius,
+  roughness: tuning.rock.roughness,
+  restSpinSpeed: tuning.rock.restSpinSpeed,
+});
+const view = new AsteroidView(asteroid);
+stage.scene.add(view.object);
+
+// Recorded on the page so tests and play-testers can see which rock is showing.
+canvas.dataset['seed'] = String(asteroid.seed);
+
+const timer = new Timer();
+stage.renderer.setAnimationLoop((time) => {
+  timer.update(time);
+  asteroid.update(Math.min(timer.getDelta(), MAX_FRAME_SECONDS));
+  view.update();
+  stage.render();
+  canvas.dataset['frames'] = String(Number(canvas.dataset['frames'] ?? 0) + 1);
+});
