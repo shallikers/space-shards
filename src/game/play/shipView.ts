@@ -1,6 +1,9 @@
-import { Group } from 'three';
+import { Group, IcosahedronGeometry, Mesh, MeshStandardMaterial } from 'three';
 import type { ShipModel } from '../ship/shipModel';
 import type { Ship } from './ship';
+
+/** How the ship shows that it cannot be hurt: blinking, a shield bubble, or a gold glow. */
+export type InvulnerableLook = 'flash' | 'shield' | 'glow';
 
 export interface ShipViewSettings {
   /** The ship's length, in play-area units. The model is one unit long. */
@@ -9,18 +12,24 @@ export interface ShipViewSettings {
   readonly bank: number;
   /** How quickly it rolls into and out of a lean. */
   readonly bankRate: number;
+  readonly invulnerable: { readonly look: InvulnerableLook; readonly colour: number };
 }
+
+/** In the last second of invulnerability, the effect flickers to warn that it is ending. */
+const WARNING_SECONDS = 1;
 
 /**
  * Draws the ship. It copies the ship's place and heading each frame, leans
  * the model into turns, rolling about its long axis, and lights the engines
- * while it thrusts.
+ * while it thrusts. While the ship cannot be hurt, it shows it in one of
+ * three ways, chosen in the tuning file.
  */
 export class ShipView {
   readonly object = new Group();
   readonly #ship: Ship;
   readonly #model: ShipModel;
   readonly #settings: ShipViewSettings;
+  readonly #shield: Mesh<IcosahedronGeometry, MeshStandardMaterial>;
   #lean = 0;
   #thrust = 0;
   #time = 0;
@@ -30,10 +39,22 @@ export class ShipView {
     this.#model = model;
     this.#settings = settings;
     model.object.scale.setScalar(settings.length);
-    this.object.add(model.object);
+    const colour = settings.invulnerable.colour;
+    // A faceted bubble round the ship, in keeping with the low-poly look.
+    this.#shield = new Mesh(
+      new IcosahedronGeometry(settings.length * 0.72, 1),
+      new MeshStandardMaterial({
+        color: colour, emissive: colour, emissiveIntensity: 0.5, transparent: true, opacity: 0.22, flatShading: true, depthWrite: false,
+      }),
+    );
+    this.#shield.visible = false;
+    this.object.add(model.object, this.#shield);
   }
 
-  update(seconds: number): void {
+  /**
+   * @param invulnerableLeft Seconds before the ship can be hurt, or 0.
+   */
+  update(seconds: number, invulnerableLeft: number): void {
     const ship = this.#ship;
     const settings = this.#settings;
     this.#time += seconds;
@@ -45,9 +66,30 @@ export class ShipView {
     this.#model.object.rotation.y = this.#lean;
     this.#thrust += ((ship.thrusting ? 1 : 0) - this.#thrust) * (1 - Math.exp(-12 * seconds));
     this.#model.setThrust(this.#thrust, 0.85 + 0.15 * Math.sin(this.#time * 47));
+    this.#showInvulnerable(invulnerableLeft);
+  }
+
+  #showInvulnerable(left: number): void {
+    const { look, colour } = this.#settings.invulnerable;
+    const on = left > 0;
+    // Steady at first, then flickering faster in the last second.
+    const rate = left < WARNING_SECONDS ? 16 : 7;
+    const blink = Math.sin(this.#time * rate * Math.PI) > 0;
+    const pulse = 0.5 + 0.5 * Math.sin(this.#time * 6);
+    this.#model.object.visible = !(on && look === 'flash' && !blink);
+    this.#shield.visible = on && look === 'shield' && (left >= WARNING_SECONDS || blink);
+    if (this.#shield.visible) {
+      this.#shield.scale.setScalar(1 + 0.05 * pulse);
+      this.#shield.rotation.z = this.#time * 0.6;
+      this.#shield.material.opacity = 0.16 + 0.12 * pulse;
+    }
+    const glowing = on && look === 'glow' && (left >= WARNING_SECONDS || blink);
+    this.#model.setHighlight(glowing ? 0.35 + 0.35 * pulse : 0, colour);
   }
 
   dispose(): void {
     this.#model.dispose();
+    this.#shield.geometry.dispose();
+    this.#shield.material.dispose();
   }
 }

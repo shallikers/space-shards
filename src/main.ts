@@ -6,6 +6,7 @@ import { randomSeed } from './core/random';
 import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
 import { makeFrameRocks } from './game/asteroid/frameRocks';
 import { MenuRocks } from './game/asteroid/menuRocks';
+import type { InvulnerableLook } from './game/play/shipView';
 import { ShardsGame } from './game/shardsGame';
 import { ShipModel } from './game/ship/shipModel';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
@@ -27,6 +28,21 @@ function seedFromAddress(): number {
   return randomSeed();
 }
 
+/** Use ?shield=flash, ?shield=shield or ?shield=glow in the address to try each way of showing the ship cannot be hurt. */
+function invulnerableLook(): InvulnerableLook {
+  const text = new URLSearchParams(window.location.search).get('shield');
+  return text === 'flash' || text === 'shield' || text === 'glow' ? text : tuning.play.invulnerable.look;
+}
+
+/**
+ * The level celebration lasts as long as the frame's letters take to recede
+ * and come back: one letter's recede, plus the stagger down the longer word.
+ */
+const LEFT_WORD = 'SPACE';
+const RIGHT_WORD = 'SHARDS';
+const LONGER_WORD = Math.max(LEFT_WORD.length, RIGHT_WORD.length);
+const CELEBRATE_SECONDS = tuning.frame.letters.recedeSeconds + tuning.frame.letters.recedeStagger * (LONGER_WORD - 1);
+
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
@@ -36,8 +52,8 @@ const { rocks, rockColour, rockDriftSpeed, ...frameLook } = tuning.frame;
 const frameUnitsPerPlayUnit = (FRAME_HEIGHT * (1 - 2 * tuning.screen.bandHeight)) / PLAYFIELD_HEIGHT;
 const lifeSize = tuning.ship.length * frameUnitsPerPlayUnit;
 const frame = new ArcadeFrame(document.body, canvas, {
-  leftWord: 'SPACE',
-  rightWord: 'SHARDS',
+  leftWord: LEFT_WORD,
+  rightWord: RIGHT_WORD,
   screen: tuning.screen,
   ...frameLook,
   riders: makeFrameRocks(rocks, tuning.rock, rockColour),
@@ -86,15 +102,23 @@ const shell = new Shell({
       rocks,
       shape,
       round,
+      invulnerableSeconds: tuning.play.invulnerable.seconds,
+      celebrateSeconds: CELEBRATE_SECONDS,
       startingLives: tuning.lives.count,
       bounds: { halfWidth: width / 2, halfHeight: PLAYFIELD_HEIGHT / 2 },
       noseDistance: tuning.ship.length * 0.5,
     }, {
-      ship: { length: tuning.ship.length, bank: ship.bank, bankRate: ship.bankRate },
+      ship: {
+        length: tuning.ship.length,
+        bank: ship.bank,
+        bankRate: ship.bankRate,
+        invulnerable: { look: invulnerableLook(), colour: tuning.play.invulnerable.colour },
+      },
       shipColours: tuning.ship,
       bullets,
       rockColour: rocks.colour,
       debris,
+      explosion: tuning.play.explosion,
       headingHeight: tuning.shell.headingHeight,
     });
   },

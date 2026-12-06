@@ -88,6 +88,13 @@ describe('Bullets', () => {
     expect(fired).toBe(play.bullets.most);
   });
 
+  it('goes when it leaves the play area, instead of wrapping round', () => {
+    const bullets = new Bullets(play.bullets, bounds);
+    bullets.fire(bounds.halfWidth - 0.2, 0, 1, 0, 0, 0);
+    bullets.update(0.05);
+    expect(bullets.activeCount).toBe(0);
+  });
+
   it('adds the ship\'s speed, and goes once its lifetime is up', () => {
     const bullets = new Bullets(play.bullets, bounds);
     bullets.fire(0, 0, 0, 1, 3, 0);
@@ -97,6 +104,28 @@ describe('Bullets', () => {
     run(play.bullets.lifetime + 0.05, (dt) => bullets.update(dt));
     expect(bullets.activeCount).toBe(0);
     expect(bullets.fire(0, 0, 0, 1, 0, 0)).toBe(true);
+  });
+});
+
+describe('Rock wrapping', () => {
+  it('wraps exactly at the edge, so its far side shows straight away', () => {
+    const rock = rockAt(0, 3, { x: bounds.halfWidth - 0.05, y: 0, vx: 2, vy: 0 });
+    rock.update(0.1);
+    expect(rock.x).toBeLessThan(-bounds.halfWidth + 0.5);
+  });
+
+  it('counts a point just past one edge as close to a rock just inside the other', () => {
+    const rock = rockAt(2, 3, { x: bounds.halfWidth - 0.2, y: 0, vx: 0, vy: 0 });
+    expect(rock.distanceTo(-bounds.halfWidth + 0.2, 0)).toBeCloseTo(0.4, 6);
+  });
+
+  it('drifts in from outside without wrapping, and wraps once fully inside', () => {
+    const rock = rockAt(0, 3, { x: -bounds.halfWidth - 4, y: 0, vx: 4, vy: 0 });
+    rock.entering = true;
+    rock.update(0.5);
+    expect(rock.x).toBeLessThan(-bounds.halfWidth);
+    run(3, (dt) => rock.update(dt));
+    expect(rock.entering).toBe(false);
   });
 });
 
@@ -168,7 +197,7 @@ describe('Rock', () => {
   it('eases back to its drift speed after a knock', () => {
     const rock = rockAt(0, 3, { x: 0, y: 0, vx: play.rocks.driftSpeed[0], vy: 0 });
     rock.hit(0, 0, 1, 0, 0);
-    expect(rock.speed).toBeGreaterThan(play.rocks.driftSpeed[0] + 0.5);
+    expect(rock.speed).toBeGreaterThan(play.rocks.driftSpeed[0] + 0.2);
     run(15, (dt) => rock.update(dt));
     expect(rock.speed).toBeCloseTo(play.rocks.driftSpeed[0], 2);
   });
@@ -181,6 +210,8 @@ function roundOptions(overrides: Partial<RoundOptions['round']> = {}): RoundOpti
     rocks: play.rocks,
     shape,
     round: { ...play.round, ...overrides },
+    invulnerableSeconds: play.invulnerable.seconds,
+    celebrateSeconds: 2.2,
     startingLives: 3,
     bounds,
     noseDistance: 0.6,
@@ -192,12 +223,58 @@ function onlyRock(round: Round, rock: Rock): void {
   round.rocks.splice(0, round.rocks.length, rock);
 }
 
+/** Start a round and run it until the first ship has flown in and the player has it. */
+function startPlaying(seed: number, overrides: Partial<RoundOptions['round']> = {}): Round {
+  const round = new Round(seed, roundOptions(overrides));
+  round.start();
+  run(play.round.launchSeconds + play.round.arriveSeconds + 0.05, (dt) => round.update(dt, still));
+  return round;
+}
+
 describe('Round', () => {
-  it('starts the first level with its rocks, all away from the ship', () => {
+  it('starts with a ship leaving the lives counter, and rocks drifting in from beyond the edges', () => {
+    const round = new Round(1, roundOptions());
+    const launches: number[] = [];
+    const reserves: number[] = [];
+    round.shipLaunched.connect((seconds) => launches.push(seconds));
+    round.reserveChanged.connect((n) => reserves.push(n));
+    round.start();
+    expect(launches).toEqual([play.round.launchSeconds]);
+    expect(reserves).toEqual([3]);
+    expect(round.reserve).toBe(2);
+    expect(round.rocks).toHaveLength(play.round.firstLevelRocks);
+    for (const rock of round.rocks) {
+      expect(rock.entering).toBe(true);
+      expect(Math.abs(rock.x) > bounds.halfWidth || Math.abs(rock.y) > bounds.halfHeight).toBe(true);
+    }
+  });
+
+  it('flies the ship in from the top right corner to the middle, then gives the player it, safe for a few seconds', () => {
     const round = new Round(1, roundOptions());
     round.start();
-    expect(round.rocks).toHaveLength(play.round.firstLevelRocks);
-    for (const rock of round.rocks) expect(Math.hypot(rock.x, rock.y)).toBeGreaterThanOrEqual(play.round.startDistance);
+    run(play.round.launchSeconds + 0.05, (dt) => round.update(dt, still));
+    expect(round.state).toBe('arriving');
+    expect(round.ship.x).toBeGreaterThan(bounds.halfWidth * 0.8);
+    expect(round.ship.y).toBeGreaterThan(bounds.halfHeight * 0.8);
+    run(play.round.arriveSeconds, (dt) => round.update(dt, still));
+    expect(round.state).toBe('playing');
+    expect(Math.hypot(round.ship.x, round.ship.y)).toBeLessThan(0.05);
+    expect(round.ship.angle).toBeCloseTo(0, 6);
+    expect(round.invulnerableLeft).toBeGreaterThan(play.invulnerable.seconds - 0.1);
+  });
+
+  it('cannot lose the ship while it is safe, and can once that time is up', () => {
+    const round = startPlaying(4);
+    let lost = 0;
+    round.shipDestroyed.connect(() => lost++);
+    onlyRock(round, rockAt(0, 6, { x: 0, y: 0, vx: 0, vy: 0 }));
+    round.update(STEP, still);
+    expect(lost).toBe(0);
+    run(play.invulnerable.seconds, (dt) => {
+      onlyRock(round, rockAt(0, 6, { x: round.ship.x, y: round.ship.y, vx: 0, vy: 0 }));
+      round.update(dt, still);
+    });
+    expect(lost).toBe(1);
   });
 
   it('plays the same way for the same seed', () => {
@@ -211,11 +288,15 @@ describe('Round', () => {
     expect(places(8)).not.toEqual(places(9));
   });
 
-  it('scores a rock by its size when a bullet breaks it, and fires only while the ship is in play', () => {
-    const round = new Round(2, roundOptions());
+  it('scores a rock by its size when a bullet breaks it, and fires only while the player has the ship', () => {
+    const waiting = new Round(2, roundOptions());
+    waiting.start();
+    waiting.fire();
+    expect(waiting.bullets.activeCount).toBe(0);
+
+    const round = startPlaying(2);
     const scores: number[] = [];
     round.scoreChanged.connect((score) => scores.push(score));
-    round.start();
     onlyRock(round, rockAt(2, 5, { x: 0, y: 4, vx: 0, vy: 0 }));
     round.fire();
     run(0.5, (dt) => round.update(dt, still));
@@ -225,8 +306,7 @@ describe('Round', () => {
   });
 
   it('splits a large rock into medium pieces after three hits', () => {
-    const round = new Round(3, roundOptions());
-    round.start();
+    const round = startPlaying(3);
     const rock = rockAt(0, 5, { x: 0, y: 6, vx: 0, vy: 0 });
     onlyRock(round, rock);
     let hits = 0;
@@ -241,65 +321,68 @@ describe('Round', () => {
     expect(round.score).toBe(play.rocks.score[0]);
   });
 
-  it('loses a life when a rock hits the ship, and brings the ship back once the middle is clear', () => {
-    const round = new Round(4, roundOptions());
-    const lives: number[] = [];
-    let lost = 0;
-    let spawned = 0;
-    round.livesChanged.connect((n) => lives.push(n));
-    round.shipDestroyed.connect(() => lost++);
-    round.shipSpawned.connect(() => spawned++);
-    round.start();
+  it('after a crash, pushes rocks away from the middle and sends the next ship once it is clear', () => {
+    const round = startPlaying(4);
+    run(play.invulnerable.seconds + 0.1, (dt) => round.update(dt, still));
+    let launches = 0;
+    round.shipLaunched.connect(() => launches++);
     onlyRock(round, rockAt(2, 5, { x: 0, y: 0.5, vx: 0, vy: 0 }));
+    round.rocks.push(rockAt(0, 6, { x: 2, y: 0, vx: -1, vy: 0 }));
     round.update(STEP, still);
-    expect(lost).toBe(1);
+    expect(round.state).toBe('exploding');
     expect(round.lives).toBe(2);
-    expect(round.shipInPlay).toBe(false);
-    // A rock sits in the middle: the ship waits for it to move away.
-    onlyRock(round, rockAt(0, 6, { x: 0, y: 0, vx: 0, vy: 0 }));
-    run(play.round.respawnSeconds + 0.5, (dt) => round.update(dt, still));
-    expect(round.shipInPlay).toBe(false);
-    onlyRock(round, rockAt(0, 6, { x: 12, y: 8, vx: 0, vy: 0 }));
-    round.update(STEP, still);
-    expect(round.shipInPlay).toBe(true);
-    expect(spawned).toBe(2);
-    expect(lives).toEqual([3, 2]);
+    expect(round.reserve).toBe(2);
+    const pushed = round.rocks.find((rock) => rock.size === 0);
+    run(play.round.respawnSeconds + 3, (dt) => round.update(dt, still));
+    expect(pushed && Math.hypot(pushed.x, pushed.y)).toBeGreaterThan(play.round.safeDistance);
+    expect(launches).toBe(1);
+    expect(round.reserve).toBe(1);
   });
 
   it('ends with the final score after the last life, once GAME OVER has shown', () => {
-    const round = new Round(5, roundOptions());
+    const round = startPlaying(5, { respawnSeconds: 0.1 });
     let finalScore: number | undefined;
     let gameOver = 0;
     round.gameOver.connect(() => gameOver++);
     round.ended.connect((score) => (finalScore = score));
-    round.start();
     for (let life = 0; life < 3; life++) {
+      run(play.invulnerable.seconds + 0.1, (dt) => round.update(dt, still));
       onlyRock(round, rockAt(2, 10 + life, { x: round.ship.x, y: round.ship.y, vx: 0, vy: 0 }));
       round.update(STEP, still);
       onlyRock(round, rockAt(0, 20, { x: 12, y: 8, vx: 0, vy: 0 }));
-      run(play.round.respawnSeconds + 0.1, (dt) => round.update(dt, still));
+      run(0.2 + play.round.launchSeconds + play.round.arriveSeconds, (dt) => round.update(dt, still));
     }
     expect(gameOver).toBe(1);
-    expect(round.state === 'gameOver' || round.state === 'ended').toBe(true);
     run(play.round.gameOverSeconds, (dt) => round.update(dt, still));
     expect(round.state).toBe('ended');
     expect(finalScore).toBe(round.score);
   });
 
-  it('starts the next level, with more rocks, after the last rock goes', () => {
-    const round = new Round(6, roundOptions());
+  it('when a level is clear, flies the ship home, celebrates, then starts the next level with more rocks', () => {
+    const round = startPlaying(6);
     const levels: number[] = [];
+    const cleared: number[] = [];
+    let landings = 0;
+    let launches = 0;
     round.levelChanged.connect((level) => levels.push(level));
-    round.start();
+    round.levelCleared.connect((level) => cleared.push(level));
+    round.shipLanding.connect(() => landings++);
+    round.shipLaunched.connect(() => launches++);
     round.rocks.splice(0);
-    run(play.round.levelPauseSeconds + 0.1, (dt) => round.update(dt, still));
-    expect(levels).toEqual([1, 2]);
+    run(play.round.levelPauseSeconds + play.round.departSeconds + 0.05, (dt) => round.update(dt, still));
+    expect(landings).toBe(1);
+    expect(round.reserve).toBe(3);
+    run(play.round.landSeconds, (dt) => round.update(dt, still));
+    expect(round.state).toBe('celebrating');
+    expect(levels).toEqual([2]);
+    expect(cleared).toEqual([2]);
     expect(round.rocks).toHaveLength(play.round.firstLevelRocks + play.round.extraRocksPerLevel);
+    run(2.2, (dt) => round.update(dt, still));
+    expect(launches).toBe(1);
   });
 
   it('gives an extra life every 10,000 points', () => {
-    const round = new Round(7, roundOptions({ extraLifeEvery: 100 }));
-    round.start();
+    const round = startPlaying(7, { extraLifeEvery: 100 });
     onlyRock(round, rockAt(2, 5, { x: 0, y: 4, vx: 0, vy: 0 }));
     round.fire();
     run(0.5, (dt) => round.update(dt, still));

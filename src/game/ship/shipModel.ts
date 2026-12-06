@@ -92,6 +92,8 @@ export class ShipModel {
   /** The two thrust flames, each stretched back from its engine's glow while the ship thrusts. */
   readonly #flames: Group[] = [];
   readonly #glow: MeshStandardMaterial;
+  /** The materials that light up when the ship is highlighted. */
+  readonly #lit: MeshStandardMaterial[];
 
   constructor(colours: ShipColours, place: EnginePlace = { x: -0.12, z: 0.035, radius: 0.075, front: -0.17, back: -0.43 }) {
     const LEFT_ENGINE = leftEngine(place);
@@ -108,6 +110,7 @@ export class ShipModel {
     });
     this.#materials = [hull, engine, skid, cockpit, glow, flame];
     this.#glow = glow;
+    this.#lit = [hull, engine];
 
     const parts: [Vec3[], MeshStandardMaterial][] = [
       [LEFT_HALF, hull], [mirror(LEFT_HALF), hull],
@@ -135,6 +138,14 @@ export class ShipModel {
       holder.visible = false;
       this.#flames.push(holder);
       this.object.add(holder);
+    }
+  }
+
+  /** Light the whole ship in a colour, from 0 (not lit) to 1 (glowing brightly), for example while it cannot be hurt. */
+  setHighlight(amount: number, colour: number): void {
+    for (const material of this.#lit) {
+      material.emissive.setHex(colour);
+      material.emissiveIntensity = amount;
     }
   }
 

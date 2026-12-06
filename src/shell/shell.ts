@@ -23,10 +23,16 @@ export interface GameScene extends Screen {
   readonly scoreChanged: Signal<number>;
   /** The player reached a new level. */
   readonly levelChanged: Signal<number>;
-  /** How many lives the player has changed. */
+  /** How many ships wait in the lives counter changed. */
   readonly livesChanged: Signal<number>;
   /** The player's ship was destroyed. */
   readonly shipLost: Signal;
+  /** A ship leaves the lives counter for the play area, taking this many seconds. */
+  readonly shipLaunched: Signal<number>;
+  /** The ship leaves the play area for the lives counter, taking this many seconds. */
+  readonly shipLanding: Signal<number>;
+  /** A level was cleared. The payload is the new level's number. */
+  readonly levelCleared: Signal<number>;
   /** The game is over, with its final score. */
   readonly ended: Signal<number>;
 }
@@ -50,7 +56,10 @@ export interface ShellFrame {
   setLevel(level: number): void;
   resetLevel(level?: number): void;
   setLives(count: number): void;
+  launchLife(seconds: number): void;
+  landLife(seconds: number): void;
   shake(): void;
+  recede(): void;
 }
 
 /** The shell's look and timing. Set from the tuning file. */
@@ -135,6 +144,11 @@ export class Shell {
   /** The name of the screen showing, for tests and play-testers. */
   get screenName(): string {
     return this.#screenName;
+  }
+
+  /** The screen showing, for tests and play-testers. */
+  get screen(): Screen {
+    return this.#screen;
   }
 
   update(seconds: number): void {
@@ -246,6 +260,10 @@ export class Shell {
     game.livesChanged.connect((lives) => this.#options.frame.setLives(lives));
     // The frame's letters shake when the ship is destroyed.
     game.shipLost.connect(() => this.#options.frame.shake());
+    game.shipLaunched.connect((seconds) => this.#options.frame.launchLife(seconds));
+    game.shipLanding.connect((seconds) => this.#options.frame.landLife(seconds));
+    // The frame's letters recede into the distance and come back to celebrate a cleared level.
+    game.levelCleared.connect(() => this.#options.frame.recede());
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));
     this.#options.frame.setPulsing(true);
     this.#show(game, 'game');

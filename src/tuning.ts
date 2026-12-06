@@ -444,10 +444,10 @@ export const tuning = {
       driftSpeed: [1.6, 2.6, 3.8],
       /** How many pieces each size breaks into: large into medium, medium into small. Small rocks burst into debris. */
       pieces: [{ fewest: 2, most: 3 }, { fewest: 2, most: 4 }],
-      /** How hard a hit knocks a rock of each size, as a change in its speed. A large rock is knocked less than a small one. */
-      knock: [1.2, 2.4, 0],
+      /** How hard a hit knocks a rock of each size, as a change in its speed. A large rock is knocked less than a medium one. Kept small, so a hit does not push a rock far out of the way. */
+      knock: [0.3, 0.6, 0],
       /** How hard a hit spins a rock of each size up, in radians per second. Hits off-centre spin it more. */
-      spinKick: [2.5, 4, 0],
+      spinKick: [1.6, 2.6, 0],
       /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
       settle: 0.6,
       /** How fast pieces fly apart when a rock splits, on top of the rock's own movement. */
@@ -475,7 +475,40 @@ export const tuning = {
       /** Colour of the sparks: hot orange. */
       sparkColour: 0xffa640,
       /** How many pieces the ship breaks into when it is hit. */
-      shipPieces: 14,
+      shipPieces: 42,
+      /** How long the ship's pieces take to fade out, in seconds. Longer than rock debris, for a more dramatic end. */
+      shipFadeSeconds: 2.6,
+    },
+
+    /** The flash and shock ring when the ship is destroyed. */
+    explosion: {
+      /** How long the flash lasts, in seconds. */
+      flashSeconds: 0.6,
+      /** How large the flash grows, as a radius. */
+      flashSize: 4.2,
+      /** How long the shock ring takes to spread and fade, in seconds. */
+      ringSeconds: 1.6,
+      /** How far the shock ring spreads, as a radius. */
+      ringSize: 9,
+      /** Colour of the flash and the ring: white-hot gold. */
+      colour: 0xffe08a,
+      /** Extra bursts of sparks after the first, and the gap between them, in seconds. */
+      afterBursts: 4,
+      afterBurstGap: 0.3,
+    },
+
+    /** The ship cannot be hurt for a few seconds each time it arrives. */
+    invulnerable: {
+      /** How long, in seconds. */
+      seconds: 3,
+      /**
+       * How it shows: 'flash' blinks the ship as in the classic game, 'shield'
+       * puts a faceted bubble round it, and 'glow' lights the ship gold. Add
+       * ?shield=flash (or shield or glow) to the address to try each.
+       */
+      look: 'shield' as 'flash' | 'shield' | 'glow',
+      /** Colour of the shield and the glow. */
+      colour: 0xffd24a,
     },
 
     round: {
@@ -485,14 +518,22 @@ export const tuning = {
       extraRocksPerLevel: 1,
       /** The most rocks a level starts with. */
       mostRocks: 11,
-      /** New rocks never start closer than this to the ship. */
-      startDistance: 7,
-      /** The pause after the last rock goes, before the next level starts, in seconds. */
-      levelPauseSeconds: 2,
-      /** The pause after the ship is hit, before it comes back, in seconds. */
-      respawnSeconds: 2,
-      /** The ship comes back in the middle only once no rock is closer than this to it. */
+      /** The pause after the last rock goes, before the ship flies home, in seconds. */
+      levelPauseSeconds: 1,
+      /** How long a ship takes to fly from the lives counter to the edge of the play area, in seconds. The frame draws this part. */
+      launchSeconds: 0.7,
+      /** How long the ship then takes to fly from the edge into the middle, in seconds. */
+      arriveSeconds: 1.3,
+      /** How long the ship takes to fly from where it is to the edge, when a level is cleared, in seconds. */
+      departSeconds: 1.2,
+      /** How long it then takes to fly from the edge back to its place in the lives counter, in seconds. The frame draws this part. */
+      landSeconds: 0.7,
+      /** The pause after the ship is destroyed, while it explodes, before the next ship sets off, in seconds. */
+      respawnSeconds: 2.6,
+      /** The next ship flies in only once no rock is closer than this to the middle. */
       safeDistance: 4.5,
+      /** While the ship is away after a crash, rocks near the middle are pushed away by this much, in units per second, every second. */
+      clearPush: 5,
       /** An extra life every this many points. */
       extraLifeEvery: 10000,
       /** How long GAME OVER shows before the shell takes over, in seconds. */

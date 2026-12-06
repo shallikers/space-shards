@@ -1,4 +1,4 @@
-import { type PlayBounds, wrap } from './wrap';
+import { isInside, type PlayBounds } from './wrap';
 
 export interface BulletSettings {
   /** How fast a bullet flies, on top of the ship's own speed. */
@@ -24,8 +24,8 @@ export interface Bullet {
  * The bullets in flight: their rules, with no drawing.
  *
  * They are a fixed pool, as large as the most bullets allowed in flight, so
- * firing never creates new objects. A bullet flies straight, wraps round the
- * edges, and goes once its lifetime is up.
+ * firing never creates new objects. A bullet flies straight, and goes once
+ * its lifetime is up or it leaves the play area. Bullets do not wrap round.
  */
 export class Bullets {
   /** Every bullet, active or not. Views draw the active ones. */
@@ -68,8 +68,9 @@ export class Bullets {
         bullet.active = false;
         continue;
       }
-      bullet.x = wrap(bullet.x + bullet.vx * seconds, this.#bounds.halfWidth);
-      bullet.y = wrap(bullet.y + bullet.vy * seconds, this.#bounds.halfHeight);
+      bullet.x += bullet.vx * seconds;
+      bullet.y += bullet.vy * seconds;
+      if (!isInside(bullet.x, bullet.y, this.#bounds)) bullet.active = false;
     }
   }
 

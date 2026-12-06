@@ -92,6 +92,16 @@ export class ArcadeFrame {
     this.#art.setLives(count);
   }
 
+  /** Send a ship from the lives counter flying into the play area's top right corner. */
+  launchLife(seconds: number): void {
+    this.#art.launchLife(seconds);
+  }
+
+  /** Bring a ship flying from the play area's top right corner back into the lives counter. */
+  landLife(seconds: number): void {
+    this.#art.landLife(seconds);
+  }
+
   /** Roll the level on to a new number. */
   setLevel(level: number): void {
     this.#art.setLevel(level);

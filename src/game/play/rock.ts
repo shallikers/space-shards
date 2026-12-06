@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { SeededRandom } from '../../core/random';
 import { Asteroid, type AsteroidSettings } from '../asteroid/asteroid';
-import { type PlayBounds, wrap } from './wrap';
+import { type PlayBounds, wrap, wrapDelta } from './wrap';
 
 /** A rock's size band: 0 is large, 1 medium and 2 small. */
 export type RockSize = 0 | 1 | 2;
@@ -30,7 +30,10 @@ const spinChange = new Vector3();
 /**
  * A rock in play: its rules, with no drawing.
  *
- * It drifts across the play area and wraps round the edges. A hit knocks it
+ * It drifts across the play area and wraps round the edges: the part past
+ * one edge shows at the other, so it slides smoothly across. A new rock can
+ * start outside the play area and drift in: it wraps only once it is fully
+ * inside. A hit knocks it
  * and changes its tumble, and both then settle back: its speed to its size's
  * drift speed, and its spin to its rest spin. After enough hits it breaks.
  *
@@ -50,6 +53,8 @@ export class Rock {
   vy: number;
   /** Hits taken so far. */
   hits = 0;
+  /** True while the rock is still drifting in from outside the play area. It wraps only once fully inside. */
+  entering = false;
 
   readonly #settings: RockSettings;
   readonly #shape: RockShapeSettings;
@@ -98,6 +103,22 @@ export class Rock {
     return this.#settings.hits[this.size] ?? 1;
   }
 
+  /**
+   * The way from the rock's centre to a point, taking the shortest way round
+   * the edges, so a point just past one edge counts as close to a rock just
+   * inside the other. A rock still drifting in does not wrap.
+   */
+  offsetTo(x: number, y: number): { x: number; y: number } {
+    if (this.entering) return { x: x - this.x, y: y - this.y };
+    return { x: wrapDelta(x - this.x, this.#bounds.halfWidth), y: wrapDelta(y - this.y, this.#bounds.halfHeight) };
+  }
+
+  /** The distance from the rock's centre to a point, the shortest way round the edges. */
+  distanceTo(x: number, y: number): number {
+    const offset = this.offsetTo(x, y);
+    return Math.hypot(offset.x, offset.y);
+  }
+
   /** How many pieces it breaks into: none for a small rock, which bursts. */
   get pieceCount(): number {
     return this.#pieces.length;
@@ -119,9 +140,15 @@ export class Rock {
     }
     this.asteroid.settleSpin(seconds, settings.settle);
     this.asteroid.update(seconds);
-    // Rocks slide fully off one edge before they come back on the other.
-    this.x = wrap(this.x + this.vx * seconds, this.#bounds.halfWidth + this.radius);
-    this.y = wrap(this.y + this.vy * seconds, this.#bounds.halfHeight + this.radius);
+    this.x += this.vx * seconds;
+    this.y += this.vy * seconds;
+    const { halfWidth, halfHeight } = this.#bounds;
+    if (this.entering) {
+      if (Math.abs(this.x) + this.radius <= halfWidth && Math.abs(this.y) + this.radius <= halfHeight) this.entering = false;
+      return;
+    }
+    this.x = wrap(this.x, halfWidth);
+    this.y = wrap(this.y, halfHeight);
   }
 
   /**
@@ -140,8 +167,9 @@ export class Rock {
 
     // The spin a push gives, as from the turning force of a push off-centre:
     // the offset from the centre crossed with the push.
-    const rx = (x - this.x) / this.radius;
-    const ry = (y - this.y) / this.radius;
+    const offset = this.offsetTo(x, y);
+    const rx = offset.x / this.radius;
+    const ry = offset.y / this.radius;
     const rz = tilt * 0.6;
     spinChange.set(-rz * dy, rz * dx, rx * dy - ry * dx).multiplyScalar(settings.spinKick[this.size] ?? 0);
     this.asteroid.kickSpin(spinChange);
@@ -165,12 +193,16 @@ export class Rock {
       const oy = Math.sin(angle);
       const spread = this.radius * 0.45;
       const speed = settings.splitSpeed;
+      // Pieces of a rock still drifting in are still drifting in too, so they do not jump to the far side.
+      const x = this.x + ox * spread;
+      const y = this.y + oy * spread;
       const rock = new Rock(piece.seed, size, settings, this.#shape, this.#bounds, {
-        x: this.x + ox * spread,
-        y: this.y + oy * spread,
+        x: this.entering ? x : wrap(x, this.#bounds.halfWidth),
+        y: this.entering ? y : wrap(y, this.#bounds.halfHeight),
         vx: this.vx * 0.5 + ox * speed + dx * speed * 0.5,
         vy: this.vy * 0.5 + oy * speed + dy * speed * 0.5,
       }, piece);
+      rock.entering = this.entering;
       return rock;
     });
   }
