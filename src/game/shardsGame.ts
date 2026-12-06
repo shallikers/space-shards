@@ -153,6 +153,15 @@ export class ShardsGame implements GameScene {
         size: debris.size, seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
       });
     });
+    round.rockCrumbled.connect((rock) => {
+      // Each piece too small to keep crumbles into a puff of dust where it was.
+      for (const crumb of rock.crumbs) {
+        this.#debris.spray({
+          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(3 + crumb.radius * 5), speed: debris.speed * 0.7,
+          size: debris.size * (0.6 + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
+        });
+      }
+    });
     round.shipDestroyed.connect((loss) => this.#explodeShip(loss.x, loss.y, loss.vx, loss.vy));
     round.gameOver.connect(() => this.#showMessage('GAME OVER'));
     round.ended.connect((score) => this.ended.emit(score));

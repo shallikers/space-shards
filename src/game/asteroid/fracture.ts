@@ -429,18 +429,27 @@ function averageEdge(shape: RockShape): number {
  * a clean cut cannot be found, it returns fewer pieces, possibly just the
  * shape itself.
  *
+ * It cuts at least `count` pieces. With a target size, it carries on cutting
+ * the biggest piece until every piece is near that size, up to `most`
+ * pieces, so the caller can keep the biggest and crumble the rest.
+ *
  * @param view The direction towards the viewer, in the shape's own frame.
  * @param along The direction of the blow, in the shape's own frame.
+ * @param target The size wanted, as the radius of a ball of the same bulk.
  */
 export function breakShape(
   shape: RockShape, count: number, random: SeededRandom, settings: BreakSettings, at: number, view: Vec3, along: Vec3,
+  target = Infinity, most = count,
 ): RockShape[] {
   const pieces = [shape];
-  const smallest = volumeOf(shape) * 0.12;
-  while (pieces.length < count) {
+  for (;;) {
     const biggest = pieces.reduce((best, piece, i) => (volumeOf(piece) > volumeOf(pieces[best] ?? piece) ? i : best), 0);
     const piece = pieces[biggest];
     if (!piece) break;
+    const tooBig = equalRadius(piece) > target * 1.1 && pieces.length < most;
+    if (pieces.length >= count && !tooBig) break;
+    // Neither half may be a sliver.
+    const smallest = volumeOf(piece) * 0.2;
     const middle = centreOf(piece);
     const size = equalRadius(piece);
     const spacing = averageEdge(shape) * settings.spacing;

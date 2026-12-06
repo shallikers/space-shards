@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { SeededRandom } from '../../core/random';
 import { Asteroid, type AsteroidSettings } from '../asteroid/asteroid';
-import { breakShape, centreOf, equalRadius, heatFaces, moveShape, type BreakSettings } from '../asteroid/fracture';
+import { breakShape, centreOf, equalRadius, heatFaces, moveShape, volumeOf, type BreakSettings } from '../asteroid/fracture';
 import type { RockShape, Vec3 } from '../asteroid/rockShape';
 import { type PlayBounds, wrap, wrapDelta } from './wrap';
 
@@ -21,11 +21,23 @@ export interface RockSettings {
   readonly settle: number;
   readonly splitSpeed: number;
   readonly hitShare: number;
+  /** A hit counts at the rock's drawn outline, shrunk to this share. */
+  readonly outlineShare: number;
   /** How the broken faces of pieces look. */
   readonly breakSurface: BreakSettings;
   /** How many faces round the one struck glow too: 0 for that face alone, up to 1 for every face turned that way. */
   readonly hitGlowSpread: number;
 }
+
+/** A piece of a broken rock too small to keep, which crumbles to dust: where it was and how big. */
+export interface Crumb {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
+/** The most pieces a rock is cracked into before the smallest crumble away. */
+const MOST_CRACKS = 8;
 
 /** The shape settings every rock shares. Each size sets its own radius. */
 export type RockShapeSettings = Omit<AsteroidSettings, 'radius'>;
@@ -69,6 +81,9 @@ export class Rock {
   readonly #bounds: PlayBounds;
   readonly #pieceCount: number;
   readonly #random: SeededRandom;
+  #crumbs: Crumb[] = [];
+  #reachVersion = -1;
+  #reachLength = 0;
 
   constructor(
     seed: number,
@@ -119,6 +134,42 @@ export class Rock {
   distanceTo(x: number, y: number): number {
     const offset = this.offsetTo(x, y);
     return Math.hypot(offset.x, offset.y);
+  }
+
+  /** The pieces that crumbled to dust when the rock broke. */
+  get crumbs(): readonly Crumb[] {
+    return this.#crumbs;
+  }
+
+  /**
+   * Whether a point touches the rock as it is drawn now, turned the way it
+   * faces. Seen from above, the rock's outline in any direction reaches as
+   * far as its farthest corner that way; the point touches if it is within
+   * that reach, shrunk a little so a graze at a jagged corner is forgiven.
+   */
+  touches(x: number, y: number): boolean {
+    const offset = this.offsetTo(x, y);
+    const distance = Math.hypot(offset.x, offset.y);
+    if (distance > this.#reach()) return false;
+    if (distance === 0) return true;
+    const ux = offset.x / distance;
+    const uy = offset.y / distance;
+    let farthest = 0;
+    const turn = this.asteroid.orientation;
+    for (const corner of this.asteroid.shape.vertices) {
+      local.set(...corner).applyQuaternion(turn);
+      farthest = Math.max(farthest, local.x * ux + local.y * uy);
+    }
+    return distance < farthest * this.#settings.outlineShare;
+  }
+
+  /** How far the farthest corner is from the centre, any way: nothing farther can touch the rock. */
+  #reach(): number {
+    if (this.#reachVersion !== this.asteroid.shapeVersion) {
+      this.#reachVersion = this.asteroid.shapeVersion;
+      this.#reachLength = Math.max(...this.asteroid.shape.vertices.map((v) => Math.hypot(...v)));
+    }
+    return this.#reachLength;
   }
 
   /** How many pieces it breaks into: none for a small rock, which bursts. */
@@ -206,19 +257,25 @@ export class Rock {
 
   /**
    * Break the rock into pieces, one size down, cut from its own shape. The
-   * crack runs along the direction of the push that broke it. The pieces
-   * start where they were in the rock and fly apart, carried on by its
-   * movement and by the push. A small rock has no pieces and returns none:
-   * it bursts into debris.
+   * rock cracks into pieces about the next size's radius. The biggest few
+   * are kept, and the rest crumble to dust: see crumbs. The first crack runs
+   * across the push that broke it. The pieces start where they were in the
+   * rock and fly apart, carried on by its movement and by the push. A small
+   * rock has no pieces and returns none: it bursts into debris.
    */
   breakUp(dx: number, dy: number): Rock[] {
     if (this.#pieceCount === 0) return [];
     const size = (this.size + 1) as RockSize;
     const settings = this.#settings;
-    const shapes = breakShape(
+    const cracked = breakShape(
       this.asteroid.shape, this.#pieceCount, this.#random, settings.breakSurface, this.asteroid.age,
-      this.#toLocal(0, 0, 1), this.#toLocal(dx, dy, 0),
-    );
+      this.#toLocal(0, 0, 1), this.#toLocal(dx, dy, 0), settings.radius[size] ?? Infinity, MOST_CRACKS,
+    ).sort((a, b) => volumeOf(b) - volumeOf(a));
+    const shapes = cracked.slice(0, this.#pieceCount);
+    this.#crumbs = cracked.slice(this.#pieceCount).map((shape) => {
+      local.set(...centreOf(shape)).applyQuaternion(this.asteroid.orientation);
+      return { x: this.x + local.x, y: this.y + local.y, radius: equalRadius(shape) };
+    });
     return shapes.map((shape) => {
       const piece = this.#makePiece(shape);
       const out = Math.hypot(piece.ox, piece.oy) || 1;

@@ -104,7 +104,7 @@ const shell = new Shell({
     const { ship, bullets, rocks, debris, round } = tuning.play;
     const { largeRadius: _large, ...shape } = tuning.rock;
     return new ShardsGame(kit, input, seedFromAddress(), {
-      ship: { ...ship, hitRadius: ship.hitRadius * tuning.ship.length },
+      ship: { ...ship, hitPoints: ship.hitPoints.map(([x, y]): [number, number] => [x * tuning.ship.length, y * tuning.ship.length]) },
       bullets,
       rocks,
       shape,

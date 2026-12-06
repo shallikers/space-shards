@@ -26,7 +26,8 @@ export interface RoundSettings {
 
 /** Everything a round needs. The game passes in the values from the tuning file. */
 export interface RoundOptions {
-  readonly ship: ShipSettings & { readonly hitRadius: number };
+  /** The ship's settings, and the points round its outline that can hit a rock, in units, nose up. */
+  readonly ship: ShipSettings & { readonly hitPoints: readonly (readonly [number, number])[] };
   readonly bullets: BulletSettings;
   readonly rocks: RockSettings;
   readonly shape: RockShapeSettings;
@@ -131,6 +132,8 @@ export class Round {
   readonly rockHit = new Signal<RockHit>();
   /** A small rock burst into debris. */
   readonly rockBurst = new Signal<Rock>();
+  /** A rock broke, and some of its pieces were too small to keep and crumbled to dust: see rock.crumbs. */
+  readonly rockCrumbled = new Signal<Rock>();
   readonly shipFired = new Signal();
   readonly shipDestroyed = new Signal<ShipLoss>();
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
@@ -431,6 +434,7 @@ export class Round {
     this.#removeRock(rock);
     const pieces = rock.breakUp(dx, dy);
     if (pieces.length === 0) this.rockBurst.emit(rock);
+    if (rock.crumbs.length > 0) this.rockCrumbled.emit(rock);
     for (const piece of pieces) this.#addRock(piece);
     this.#addScore(this.#options.rocks.score[rock.size] ?? 0);
   }
@@ -451,7 +455,7 @@ export class Round {
     for (const bullet of this.bullets.all) {
       if (!bullet.active) continue;
       // The first rock the bullet is inside takes the hit, counting the shortest way round the edges.
-      const rock = this.rocks.find((r) => r.distanceTo(bullet.x, bullet.y) < r.hitRadius);
+      const rock = this.rocks.find((r) => r.touches(bullet.x, bullet.y));
       if (!rock) continue;
       bullet.active = false;
       const speed = Math.hypot(bullet.vx, bullet.vy) || 1;
@@ -466,8 +470,11 @@ export class Round {
 
   #shipMeetsRocks(): void {
     const ship = this.ship;
-    const reach = this.#options.ship.hitRadius;
-    const rock = this.rocks.find((r) => r.distanceTo(ship.x, ship.y) < r.hitRadius + reach);
+    // Any point round the ship's outline touching a rock's outline is a crash.
+    const cos = Math.cos(ship.angle);
+    const sin = Math.sin(ship.angle);
+    const points = this.#options.ship.hitPoints.map(([x, y]) => [ship.x + x * cos - y * sin, ship.y + x * sin + y * cos] as const);
+    const rock = this.rocks.find((r) => points.some(([x, y]) => r.touches(x, y)));
     if (!rock) return;
     // The rock breaks as the ship strikes it, as in the classic game, and still scores.
     const offset = rock.offsetTo(ship.x, ship.y);
@@ -511,6 +518,7 @@ export class Round {
     this.rockRemoved.clear();
     this.rockHit.clear();
     this.rockBurst.clear();
+    this.rockCrumbled.clear();
     this.shipFired.clear();
     this.shipDestroyed.clear();
     this.gameOver.clear();

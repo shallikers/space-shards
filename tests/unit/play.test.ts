@@ -141,6 +141,22 @@ describe('Asteroid spin after a hit', () => {
 });
 
 describe('Rock', () => {
+  it('breaks into pieces about the next size down, crumbling the rest to dust', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const large = rockAt(0, seed);
+      const pieces = large.breakUp(0, 1);
+      expect(large.crumbs.length).toBeGreaterThan(0);
+      for (const piece of pieces) {
+        expect(piece.radius).toBeGreaterThan(play.rocks.radius[1] * 0.8);
+        expect(piece.radius).toBeLessThan(play.rocks.radius[1] * 1.2);
+        for (const small of piece.breakUp(1, 0)) {
+          expect(small.radius).toBeGreaterThan(play.rocks.radius[2] * 0.75);
+          expect(small.radius).toBeLessThan(play.rocks.radius[2] * 1.25);
+        }
+      }
+    }
+  });
+
   it('takes 3 hits when large, 2 when medium and 1 when small', () => {
     for (const size of [0, 1, 2] as const) {
       const rock = rockAt(size);
@@ -205,7 +221,7 @@ describe('Rock', () => {
 
 function roundOptions(overrides: Partial<RoundOptions['round']> = {}): RoundOptions {
   return {
-    ship: { ...play.ship, hitRadius: play.ship.hitRadius * tuning.ship.length },
+    ship: { ...play.ship, hitPoints: play.ship.hitPoints.map(([x, y]): [number, number] => [x * tuning.ship.length, y * tuning.ship.length]) },
     bullets: play.bullets,
     rocks: play.rocks,
     shape,
@@ -319,6 +335,27 @@ describe('Round', () => {
     expect(round.rocks.length).toBe(rock.pieceCount);
     expect(round.rocks.every((piece) => piece.size === 1)).toBe(true);
     expect(round.score).toBe(play.rocks.score[0]);
+  });
+
+  it('crashes when any part of the ship touches a rock as drawn, such as the nose, and not before', () => {
+    for (const [share, crashes] of [[0.9, true], [1.1, false]] as const) {
+      const round = startPlaying(4);
+      round.invulnerableLeft = 0;
+      const rock = rockAt(1, 5);
+      // How far the rock's outline reaches straight down, as it faces now.
+      let reach = 0;
+      while (rock.touches(0, -reach - 0.01)) reach += 0.01;
+      const nose = 0.55 * tuning.ship.length;
+      rock.x = round.ship.x;
+      rock.y = round.ship.y + nose + reach * share;
+      rock.vx = 0;
+      rock.vy = 0;
+      onlyRock(round, rock);
+      let lost = 0;
+      round.shipDestroyed.connect(() => lost++);
+      round.update(1 / 600, still);
+      expect(lost).toBe(crashes ? 1 : 0);
+    }
   });
 
   it('after a crash, pushes rocks away from the middle and sends the next ship once it is clear', () => {

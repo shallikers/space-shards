@@ -415,8 +415,15 @@ export const tuning = {
       drag: 0.25,
       /** The brake's extra drag, on top of space's own, while the brake is held. A slow brake, not a sudden stop. */
       brake: 0.9,
-      /** The ship's size for hitting rocks: the radius of a circle round it, as a share of its length. */
-      hitRadius: 0.38,
+      /**
+       * The points round the ship's outline that can hit a rock, in ship
+       * lengths, nose up: the nose, along both arms, the wingtips, the notch
+       * at the back and the middle.
+       */
+      hitPoints: [
+        [0, 0.55], [0.13, 0.2], [-0.13, 0.2], [0.27, -0.13], [-0.27, -0.13],
+        [0.4, -0.45], [-0.4, -0.45], [0.18, -0.31], [-0.18, -0.31], [0, -0.2], [0, 0],
+      ] as [number, number][],
       /** How far the ship leans into a turn, in degrees, rolling about its long axis. */
       bank: 35,
       /** How quickly the ship rolls into and out of a lean: the share of the gap closed about this much per second. */
@@ -458,6 +465,11 @@ export const tuning = {
       splitSpeed: 3,
       /** A rock's size for hitting things, as a share of its radius. Rocks are lumpy, so a little less than the radius. */
       hitShare: 0.85,
+      /**
+       * A ship or bullet hits a rock when it touches the rock's outline as
+       * drawn, shrunk to this share, so a graze at a jagged corner is forgiven.
+       */
+      outlineShare: 0.95,
       /**
        * The broken faces left when a rock breaks: rough surfaces of
        * triangles. spacing is the distance between their corners, as a share
