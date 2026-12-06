@@ -1,4 +1,4 @@
-import type { HeldActions } from '../core/input';
+import type { GameControls } from '../core/input';
 import type { ScreenKit } from '../shell/screens/screen';
 import { tuning } from '../tuning';
 import type { InvulnerableLook } from './play/shipView';
@@ -38,7 +38,7 @@ export { ROCK_SHAPE };
  * Build a Space Shards game from the tuning file: the rules' numbers and the
  * look. Kept out of the page's start-up code so tests can build a real game.
  */
-export function makeShardsGame(kit: ScreenKit, controls: HeldActions, setup: ShardsSetup): ShardsGame {
+export function makeShardsGame(kit: ScreenKit, controls: GameControls, setup: ShardsSetup): ShardsGame {
   const { ship, bullets, rocks, debris, round, saucers } = tuning.play;
   const shape = ROCK_SHAPE;
   return new ShardsGame(kit, controls, setup.seed, {
@@ -53,6 +53,7 @@ export function makeShardsGame(kit: ScreenKit, controls: HeldActions, setup: Sha
     startingLives: tuning.lives.count,
     bounds: { halfWidth: kit.width / 2, halfHeight: kit.height / 2 },
     noseDistance: tuning.ship.length * 0.5,
+    steering: tuning.phone.stick,
   }, {
     ship: {
       length: tuning.ship.length,

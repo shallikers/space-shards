@@ -1,6 +1,7 @@
 import { cueSounds } from './sound/soundCues';
 import { Group } from 'three';
-import type { Action, HeldActions } from '../core/input';
+import type { Action, GameControls } from '../core/input';
+import { steerByAim, type AimSteering } from './play/aimSteering';
 import { SeededRandom } from '../core/random';
 import { Signal } from '../core/signal';
 import type { GameScene, GateFlight } from '../shell/shell';
@@ -87,7 +88,8 @@ export class ShardsGame implements GameScene {
   readonly round: Round;
 
   readonly #kit: ScreenKit;
-  readonly #controls: HeldActions;
+  readonly #controls: GameControls;
+  readonly #steering: AimSteering;
   readonly #look: ShardsLook;
   readonly #sounds: GameSounds;
   readonly #shipView: ShipView;
@@ -109,9 +111,10 @@ export class ShardsGame implements GameScene {
   /** While paused, nothing moves. The shell shows the pause menu. */
   #paused = false;
 
-  constructor(kit: ScreenKit, controls: HeldActions, seed: number, options: RoundOptions, look: ShardsLook, sounds: GameSounds = SILENT) {
+  constructor(kit: ScreenKit, controls: GameControls, seed: number, options: RoundOptions & { readonly steering: AimSteering }, look: ShardsLook, sounds: GameSounds = SILENT) {
     this.#kit = kit;
     this.#controls = controls;
+    this.#steering = options.steering;
     this.#look = look;
     this.#sounds = sounds;
     this.#halfWidth = options.bounds.halfWidth;
@@ -274,9 +277,12 @@ export class ShardsGame implements GameScene {
     this.#clock += seconds;
     const held = this.#controls;
     const round = this.round;
+    // On a phone, a thumb on the stick steers; the keys still work alongside it.
+    const aim = held.aim ? steerByAim(held.aim, round.ship.angle, this.#steering) : { turn: 0, thrust: false };
+    const keyTurn = (held.isHeld('right') ? 1 : 0) - (held.isHeld('left') ? 1 : 0);
     round.update(seconds, {
-      turn: (held.isHeld('right') ? 1 : 0) - (held.isHeld('left') ? 1 : 0),
-      thrust: held.isHeld('up'),
+      turn: Math.max(-1, Math.min(1, keyTurn + aim.turn)),
+      thrust: held.isHeld('up') || aim.thrust,
       brake: held.isHeld('down'),
     });
     // The level's number shows only while it is celebrated.
@@ -331,9 +337,9 @@ export class ShardsGame implements GameScene {
     this.round.quit();
   }
 
-  /** Space and Return fire. Escape is the shell's: it pauses. */
+  /** Space, Return and a phone's fire button fire. Escape, and a tap on a phone's top band, are the shell's: they pause. */
   onAction(action: Action): void {
-    if ((action === 'select' || action === 'confirm') && !this.#paused) this.round.fire();
+    if ((action === 'select' || action === 'confirm' || action === 'fire') && !this.#paused) this.round.fire();
   }
 
   onPointerMove(): void {}

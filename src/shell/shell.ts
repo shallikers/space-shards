@@ -202,21 +202,31 @@ export class Shell {
   }
 
   /**
-   * Escape pauses the game, and shows the pause menu: CARRY ON, the sound
-   * settings, and QUIT. While paused, every action goes to the menu, and
-   * Escape carries on. Returns true if the action was used here.
+   * Escape, or a tap on a phone's top band, pauses the game, and shows the
+   * pause menu: CARRY ON, the sound settings, and QUIT. While paused, every
+   * action goes to the menu, and Escape or another tap on the band carries
+   * on. Returns true if the action was used here.
    */
   #pauseAction(action: Action): boolean {
+    const toggle = action === 'back' || action === 'pause';
     if (this.#pauseMenu) {
-      if (action === 'back') this.#setPaused(false);
+      if (toggle) this.#setPaused(false);
       else this.#pauseChoice(this.#pauseMenu.onAction(action));
       return true;
     }
-    if (action === 'back' && this.#game?.canPause) {
+    if (toggle && this.#game?.canPause) {
       this.#setPaused(true);
       return true;
     }
-    return action === 'back';
+    return toggle;
+  }
+
+  /**
+   * Pause the game, if one is being played and can be paused, as when the
+   * phone's player switches to another app. Does nothing otherwise.
+   */
+  pause(): void {
+    if (this.#game && this.#screenName === 'game' && this.#game.canPause) this.#setPaused(true);
   }
 
   #pauseChoice(choice: 'carry on' | 'quit' | null): void {

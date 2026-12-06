@@ -5,8 +5,10 @@ import { Signal } from './signal';
  * 'confirm' is Return. The menus treat it as 'select'. In the game, Space
  * and Return both fire, but the game sees which key it was, should a later
  * game want them apart.
+ * 'fire' and 'pause' come from a phone's touch controls: its fire button,
+ * and a tap on the top band. Only the game acts on them; menus ignore them.
  */
-export type Action = 'up' | 'down' | 'left' | 'right' | 'select' | 'confirm' | 'back';
+export type Action = 'up' | 'down' | 'left' | 'right' | 'select' | 'confirm' | 'back' | 'fire' | 'pause';
 
 /** Which keys ask for which action. */
 const KEYS: Readonly<Record<string, Action>> = {
@@ -24,6 +26,27 @@ export interface HeldActions {
   isHeld(action: Action): boolean;
 }
 
+/**
+ * Where a phone's stick is pushed: a direction, with y up, whose length is
+ * how far it is pushed, from 0 (resting) to 1 (as far as it goes).
+ */
+export interface Aim {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A source of aim, such as a phone's on-screen stick. */
+export interface AimSource {
+  /** Where the stick is pushed now, or null if no thumb is on it. */
+  readonly aim: Aim | null;
+}
+
+/** What a game reads each frame: the actions held, and on a phone, where the stick is pushed. */
+export interface GameControls extends HeldActions {
+  /** Where the stick is pushed, or null if there is no stick or no thumb on it. */
+  readonly aim?: Aim | null;
+}
+
 /** A point on the play area, from -1 to 1 across and from -1 (bottom) to 1 (top). */
 export interface PlayPoint {
   readonly x: number;
@@ -32,10 +55,10 @@ export interface PlayPoint {
 
 /**
  * The one input layer. It turns keys, mouse clicks and touches into actions
- * and points, and emits them as signals. Later, a phone's touch controls can
- * emit the same actions.
+ * and points, and emits them as signals. A phone's touch controls report
+ * through it too: the fire button with press, the stick with useStick.
  */
-export class Input implements HeldActions {
+export class Input implements GameControls {
   /** The player asked for an action. */
   readonly action = new Signal<Action>();
   /** The pointer moved over the play area. */
@@ -48,6 +71,7 @@ export class Input implements HeldActions {
   readonly #area: HTMLElement;
   readonly #held = new Set<Action>();
   readonly #stop = new AbortController();
+  #stick: AimSource | undefined;
 
   /** @param area The element that shows the play area. Points are measured across it. */
   constructor(area: HTMLElement) {
@@ -63,6 +87,22 @@ export class Input implements HeldActions {
     window.addEventListener('pointerdown', () => this.anything.emit(), options);
     area.addEventListener('pointermove', (event) => this.pointerMoved.emit(this.#point(event)), options);
     area.addEventListener('pointerdown', (event) => this.pointerPressed.emit(this.#point(event)), options);
+  }
+
+  /** Where the phone's stick is pushed, or null if there is no stick or no thumb on it. */
+  get aim(): Aim | null {
+    return this.#stick?.aim ?? null;
+  }
+
+  /** Take aim from a phone's stick. */
+  useStick(stick: AimSource): void {
+    this.#stick = stick;
+  }
+
+  /** Report an action asked for by something other than a key, such as a phone's fire button. */
+  press(action: Action): void {
+    this.action.emit(action);
+    this.anything.emit();
   }
 
   /** Whether an action's key is being held down now. */

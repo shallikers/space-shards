@@ -44,6 +44,20 @@ export const tuning = {
     menu: { itemHeight: 1.3, itemSpacing: 2.8 },
     /** The raised button behind each menu item: a purple face, a lilac rim that turns gold when chosen. */
     buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1 },
+    /**
+     * How the right thumb's stick steers. The ship turns towards where the
+     * stick points, at its usual turn speed. Pushed past thrustShare of the
+     * way, it thrusts too. Below deadZone, a resting thumb does nothing.
+     * Within easeDegrees of the stick's direction, it turns more gently, so
+     * it lines up without wobbling past.
+     */
+    stick: { deadZone: 0.2, thrustShare: 0.55, easeDegrees: 12 },
+    /**
+     * The fire button and the stick: their size and where they sit, in frame
+     * units. Each sits in an outer bottom corner of the side panels, this far
+     * in from the screen's side and bottom edges, to its middle.
+     */
+    controls: { size: 2.3, fromSide: 1.55, fromBottom: 1.75 },
   },
 
   /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */

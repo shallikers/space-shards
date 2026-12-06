@@ -17,6 +17,8 @@ import { FRAME_HEIGHT } from './shell/frame/frameArt';
 import { browserStore } from './shell/scores/highScores';
 import type { ScreenKit } from './shell/screens/screen';
 import { isPhone, phoneAspect } from './shell/phone';
+import { controlSpots } from './shell/touch/controlSpots';
+import { TouchControls } from './shell/touch/touchControls';
 import { LOUDEST, Settings } from './shell/settings';
 import { Shell } from './shell/shell';
 import { LetterFont } from './shell/text/letterFont';
@@ -95,6 +97,41 @@ const frame = new ArcadeFrame(document.body, canvas, {
 const stage = new Stage(canvas);
 const input = new Input(canvas);
 
+// On a phone: a fire button for the left thumb and a stick for the right, in the side panels' outer
+// bottom corners. A tap on the top band pauses, as Escape does.
+if (phone) {
+  const touch = new TouchControls(document.body);
+  const placing = {
+    ...phoneLook.controls,
+    wordInset: phoneLook.wordInset,
+    // A letter is about two thirds as wide as it is tall, and it leans.
+    letterHalf: tuning.frame.letters.height * 0.45,
+    unitsTall: FRAME_HEIGHT,
+  };
+  const place = (): void => {
+    const spots = controlSpots(frame.layout, placing);
+    touch.place(spots.fire, spots.stick);
+  };
+  frame.fitted.connect(place);
+  place();
+  touch.fire.connect(() => input.press('fire'));
+  input.useStick(touch);
+  frame.topInfo.addEventListener('pointerdown', () => input.press('pause'));
+  // The first tap goes full screen and holds the phone sideways, where the browser allows it.
+  window.addEventListener('pointerdown', () => void goFullScreen(), { once: true });
+}
+
+/** Fill the whole phone screen, held sideways. Browsers that refuse either, as iPhones do, keep the page as it is. */
+async function goFullScreen(): Promise<void> {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    const orientation = window.screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> };
+    await orientation.lock?.('landscape');
+  } catch {
+    // Not allowed here: the game plays as it is.
+  }
+}
+
 // The play area's letters: the same shape as the frame's, one unit tall, scaled to each text's size.
 const width = PLAYFIELD_HEIGHT * tuning.screen.playAreaAspect;
 const kit: ScreenKit = {
@@ -135,13 +172,20 @@ const shell = new Shell({
   toPlayArea: (point) => stage.toWorld(point),
   store: browserStore('space-shards.high-scores'),
   credits: CREDITS,
-  controls: [
-    { keys: 'LEFT  RIGHT', does: 'TURN' },
-    { keys: 'UP', does: 'THRUST' },
-    { keys: 'DOWN', does: 'BRAKE' },
-    { keys: 'SPACE', does: 'FIRE' },
-    { keys: 'ESC', does: 'PAUSE' },
-  ],
+  controls: phone
+    ? [
+        { keys: 'STICK', does: 'TURN' },
+        { keys: 'PUSH FAR', does: 'THRUST' },
+        { keys: 'BUTTON', does: 'FIRE' },
+        { keys: 'TAP SCORES', does: 'PAUSE' },
+      ]
+    : [
+        { keys: 'LEFT  RIGHT', does: 'TURN' },
+        { keys: 'UP', does: 'THRUST' },
+        { keys: 'DOWN', does: 'BRAKE' },
+        { keys: 'SPACE', does: 'FIRE' },
+        { keys: 'ESC', does: 'PAUSE' },
+      ],
   tips: ['SHOOT EVERY ROCK TO CLEAR THE LEVEL', `SAUCERS ARE WORTH ${tuning.play.saucers.score}`],
   version: `V${version}`,
   settings,
@@ -160,6 +204,13 @@ const shell = new Shell({
   }, seedFromAddress()),
 });
 
+// On a phone, a game left for another app pauses, so the player comes back to the pause menu, not a lost ship.
+if (phone) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) shell.pause();
+  });
+}
+
 // A testing aid: with ?debug in the address, tests and play-testers can reach the frame and the shell.
 if (new URLSearchParams(window.location.search).has('debug')) {
   (window as Window & { spaceShards?: { frame: ArcadeFrame; shell: Shell } }).spaceShards = { frame, shell };
@@ -169,6 +220,8 @@ const timer = new Timer();
 stage.renderer.setAnimationLoop((time) => {
   timer.update(time);
   shell.update(Math.min(timer.getDelta(), MAX_FRAME_SECONDS));
+  // The touch controls show only while a game is being played.
+  document.body.classList.toggle('playing', shell.screenName === 'game' && !shell.isPaused);
   music.update();
   stage.render();
   canvas.dataset['frames'] = String(Number(canvas.dataset['frames'] ?? 0) + 1);

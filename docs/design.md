@@ -289,6 +289,13 @@ The game plays on phones, held sideways. It keeps its look.
 - **The words.** SPACE and SHARDS stay full size, but stand close to the play area's edges. The outer part of each side panel is left clear for the thumbs.
 - **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere in an item's row counts.
 - **Held upright,** the game asks the player to turn the phone sideways.
+- **Controls.** They show only while a game is being played, in the outer bottom corners of the side panels. On a squarer phone they shrink to stay clear of the words.
+    - **Fire,** under the left thumb: a gold console button in a dark bezel with a lilac rim. It sinks when pressed. Each press fires one shot, as Space does.
+    - **The stick,** under the right thumb: an arcade joystick, a gold ball on a steel shaft rising from a round base. It leans with the thumb and springs back when let go. A push is measured from where the thumb lands.
+    - **Steering.** The ship turns towards where the stick points, at its usual turn speed, and eases as it lines up so it does not wobble past. Pushed more than about half way, it also thrusts. A resting thumb does nothing.
+    - **No brake** on phones.
+    - **Pause.** A tap on the top band, where the scores are, pauses. Another tap carries on. Leaving the game for another app also pauses it.
+- **Full screen.** The first tap asks the browser for full screen, held sideways. Browsers that refuse, such as Safari on iPhone, keep the page as it is.
 - On a desktop, nothing changes.
 
 ## 11. Open Questions
