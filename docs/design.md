@@ -281,7 +281,17 @@ The timings, size, circles, dodging and score are tuning values, confirmed by pl
 
 There is no hyperspace. The classic game had a button that jumped the ship to a random place, often into a rock. Space Shards leaves it out, because the player should have agency at all times, and a random jump takes it away.
 
-## 10. Open Questions
+## 10. The Phone Version
+
+The game plays on phones, held sideways. It keeps its look.
+
+- **The screen.** The play area stays 4:3. The frame takes the phone's shape, about 2:1, so the side panels widen. The top and bottom bands are just tall enough for their text.
+- **The words.** SPACE and SHARDS stay full size, but stand close to the play area's edges. The outer part of each side panel is left clear for the thumbs.
+- **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere in an item's row counts.
+- **Held upright,** the game asks the player to turn the phone sideways.
+- On a desktop, nothing changes.
+
+## 11. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 

@@ -16,6 +16,7 @@ import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { FRAME_HEIGHT } from './shell/frame/frameArt';
 import { browserStore } from './shell/scores/highScores';
 import type { ScreenKit } from './shell/screens/screen';
+import { isPhone, phoneAspect } from './shell/phone';
 import { LOUDEST, Settings } from './shell/settings';
 import { Shell } from './shell/shell';
 import { LetterFont } from './shell/text/letterFont';
@@ -55,15 +56,31 @@ const CELEBRATE_SECONDS = tuning.frame.letters.recedeSeconds + tuning.frame.lett
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
+// On a phone, the frame takes the phone's shape, held sideways, with slimmer bands, and the words hug the play area.
+const phone = isPhone();
+document.body.classList.toggle('phone', phone);
+const { phone: phoneLook } = tuning;
+const screen = phone
+  ? { ...tuning.screen, aspect: phoneAspect(window.innerWidth, window.innerHeight, phoneLook.narrowest, phoneLook.widest), bandHeight: phoneLook.bandHeight }
+  : tuning.screen;
+
 // The frame goes first, so the canvas already has its play-area size when the stage starts.
-const { rocks, rockColour, rockDriftSpeed, ...frameLook } = tuning.frame;
+const { rocks, rockColour, rockDriftSpeed, ...desktopFrameLook } = tuning.frame;
+const frameLook = phone
+  ? {
+      ...desktopFrameLook,
+      score: { ...desktopFrameLook.score, height: desktopFrameLook.score.height * phoneLook.bandText },
+      corners: { ...desktopFrameLook.corners, height: desktopFrameLook.corners.height * phoneLook.bandText },
+      wordInset: phoneLook.wordInset,
+    }
+  : desktopFrameLook;
 // The ship in the frame is the size it is in the game: play-area units scaled to frame units.
-const frameUnitsPerPlayUnit = (FRAME_HEIGHT * (1 - 2 * tuning.screen.bandHeight)) / PLAYFIELD_HEIGHT;
+const frameUnitsPerPlayUnit = (FRAME_HEIGHT * (1 - 2 * screen.bandHeight)) / PLAYFIELD_HEIGHT;
 const lifeSize = tuning.ship.length * frameUnitsPerPlayUnit;
 const frame = new ArcadeFrame(document.body, canvas, {
   leftWord: LEFT_WORD,
   rightWord: RIGHT_WORD,
-  screen: tuning.screen,
+  screen,
   ...frameLook,
   riders: makeFrameRocks(rocks, tuning.rock, rockColour),
   driftSpeed: rockDriftSpeed,
@@ -106,7 +123,12 @@ const music = new AmbientMusic(musicChannel, tuning.sound.music);
 
 const shell = new Shell({
   kit,
-  look: { ...tuning.shell, idleSeconds: idleFromAddress() },
+  look: {
+    ...tuning.shell,
+    // On a phone, menu items are raised buttons, bigger and further apart, so a finger can press them.
+    menu: phone ? { ...tuning.shell.menu, ...phoneLook.menu, buttons: phoneLook.buttons } : tuning.shell.menu,
+    idleSeconds: idleFromAddress(),
+  },
   input,
   frame,
   scene: stage.scene,

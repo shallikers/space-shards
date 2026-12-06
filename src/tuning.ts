@@ -25,6 +25,27 @@ export const tuning = {
     bandHeight: 0.08,
   },
 
+  /**
+   * The phone version, held sideways. See docs/design.md section 10. The play
+   * area stays 4:3; the frame takes the phone's shape, so the side panels
+   * widen to fill it.
+   */
+  phone: {
+    /** The narrowest and widest the whole screen can be, width over height. Phones are about 2:1. */
+    narrowest: 16 / 9,
+    widest: 2.4,
+    /** Height of each band, as a share of the screen's height: just enough for its text. */
+    bandHeight: 0.07,
+    /** The band's text, as a share of its desktop size, to fit the slimmer band. */
+    bandText: 0.85,
+    /** How far each letter of SPACE and SHARDS stands from the play area's edge, in frame units: they hug it, leaving the outer corners for the thumbs. */
+    wordInset: 0.85,
+    /** Menu items: bigger and further apart, so a finger can press them. */
+    menu: { itemHeight: 1.3, itemSpacing: 2.8 },
+    /** The raised button behind each menu item: a purple face, a lilac rim that turns gold when chosen. */
+    buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1 },
+  },
+
   /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */
   frame: {
     letters: {

@@ -51,6 +51,13 @@ export interface FrameArtSettings {
   readonly leftWord: string;
   readonly rightWord: string;
   readonly screen: ScreenSettings;
+  /**
+   * Where the words stand across their side panels. Left out, they stand in
+   * the middle of each panel. Given, each letter's middle stands this far
+   * from the play area's edge, in frame units, so the words hug the play
+   * area and the outer part of each panel is left clear, as on a phone.
+   */
+  readonly wordInset?: number;
   readonly letters: LetterLook & FrameLetterMotion & {
     /** The pause between one letter starting to fly in and the next, in seconds. */
     readonly flyInStagger: number;
@@ -686,7 +693,9 @@ export class FrameArt {
   #makeWord(word: string, column: Rect, seed: number, facing: 1 | -1): FrameLetter[] {
     const { height } = this.#settings.letters;
     const letters = [...word];
-    const centreX = column.x + column.width / 2;
+    const inset = this.#settings.wordInset;
+    // facing is 1 for the left word, whose panel's inner edge is its right-hand side.
+    const centreX = inset === undefined ? column.x + column.width / 2 : facing === 1 ? column.x + column.width - inset : column.x + inset;
     const top = column.y + height / 2;
     const step = letters.length > 1 ? (column.height - height) / (letters.length - 1) : 0;
     return letters.map((char, i) => {

@@ -2,15 +2,26 @@
 <html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#000000" />
     <title>Space Shards</title>
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
       body { position: relative; }
+      /* On a phone, a thumb dragging never scrolls or zooms the page, and nothing is selected or highlighted. */
+      body.phone { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      /* Phones play sideways. Held upright, the game asks to be turned. */
+      #turn-sideways { display: none; position: fixed; inset: 0; z-index: 10; align-items: center; justify-content: center; text-align: center;
+        background: radial-gradient(circle at 50% 45%, #3a1f72, #1d0f45 55%, #07031a); color: #ffc21f;
+        font: italic 900 7vw/1.3 system-ui, sans-serif; letter-spacing: 0.08em; text-shadow: 0.06em 0.06em 0 #7a2e0c; padding: 8vw; }
+      @media (orientation: portrait) { body.phone #turn-sideways { display: flex; } }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <div id="turn-sideways" role="alert">TURN YOUR PHONE SIDEWAYS TO PLAY</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

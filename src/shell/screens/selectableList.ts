@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import { MenuModel } from '../menu/menuModel';
 import { TextView } from '../text/textView';
+import { ButtonPlate, type ButtonLook } from './buttonPlate';
 import type { PlayAreaPoint, ScreenKit } from './screen';
 
 /** How a selectable list looks and moves. Set from the tuning file. */
@@ -11,6 +12,8 @@ export interface ListLook {
   readonly pulseSeconds: number;
   readonly tip: number;
   readonly tipSeconds: number;
+  /** Given, each item sits on a raised button, so it looks pressable with a finger, as on a phone. */
+  readonly buttons?: ButtonLook;
 }
 
 /**
@@ -25,6 +28,9 @@ export class SelectableList<Id extends string> {
   readonly #look: ListLook;
   readonly #views: TextView[];
   readonly #tips: number[];
+  readonly #plates: ButtonPlate[] = [];
+  /** The buttons' width, if there are buttons: the whole button can be pressed. */
+  #plateWidth = 0;
   #clock = 0;
   #shown = -1;
 
@@ -41,6 +47,19 @@ export class SelectableList<Id extends string> {
       this.object.add(view.object);
       return view;
     });
+    const buttons = look.buttons;
+    if (buttons) {
+      // Every button is as wide as the widest item, so the column lines up.
+      const widest = Math.max(...this.#views.map((view) => view.width * look.itemHeight));
+      const width = widest + look.itemHeight * buttons.padding * 2;
+      this.#plateWidth = width;
+      this.#views.forEach((view) => {
+        const plate = new ButtonPlate(width, look.itemSpacing * buttons.height, buttons);
+        plate.object.position.y = view.object.position.y;
+        this.object.add(plate.object);
+        this.#plates.push(plate);
+      });
+    }
     this.#tips = items.map(() => 0);
     this.update(0);
   }
@@ -50,7 +69,10 @@ export class SelectableList<Id extends string> {
     const chosen = this.model.selectedIndex;
     const { itemHeight, pulseAmount, pulseSeconds, tip, tipSeconds } = this.#look;
     this.#views.forEach((view, i) => {
-      if (this.#shown !== chosen) view.setPaint(i === chosen ? this.#kit.bright : this.#kit.dim);
+      if (this.#shown !== chosen) {
+        view.setPaint(i === chosen ? this.#kit.bright : this.#kit.dim);
+        this.#plates[i]?.setChosen(i === chosen);
+      }
       // Tip forward or back smoothly, reaching the new angle in about tipSeconds.
       const target = i === chosen ? tip : 0;
       const ease = tipSeconds > 0 ? Math.min(1, seconds / tipSeconds) : 1;
@@ -69,7 +91,7 @@ export class SelectableList<Id extends string> {
     const y = point.y - this.object.position.y;
     const x = point.x - this.object.position.x;
     const index = this.#views.findIndex((view) => {
-      const halfWidth = (view.width * this.#look.itemHeight) / 2 + this.#look.itemHeight * 0.3;
+      const halfWidth = this.#plates.length > 0 ? this.#plateWidth / 2 : (view.width * this.#look.itemHeight) / 2 + this.#look.itemHeight * 0.3;
       return Math.abs(x) <= halfWidth && Math.abs(y - view.object.position.y) <= this.#look.itemSpacing / 2;
     });
     return index === -1 ? null : index;
@@ -77,5 +99,6 @@ export class SelectableList<Id extends string> {
 
   dispose(): void {
     for (const view of this.#views) view.dispose();
+    for (const plate of this.#plates) plate.dispose();
   }
 }
