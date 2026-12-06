@@ -6,7 +6,7 @@ import { randomSeed } from './core/random';
 import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
 import { makeFrameRocks } from './game/asteroid/frameRocks';
 import { MenuRocks } from './game/asteroid/menuRocks';
-import { PlaceholderGame } from './game/placeholderGame';
+import { ShardsGame } from './game/shardsGame';
 import { ShipModel } from './game/ship/shipModel';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { FRAME_HEIGHT } from './shell/frame/frameArt';
@@ -19,7 +19,7 @@ import { tuning } from './tuning';
 /** The longest step the game takes in one frame, so a paused tab does not jump on return. */
 const MAX_FRAME_SECONDS = 0.1;
 
-/** Use ?seed=42 in the address to see a particular rock in the game. Otherwise each game gets a new one. */
+/** Use ?seed=42 in the address to play a particular game again. Otherwise each game is new. */
 function seedFromAddress(): number {
   const text = new URLSearchParams(window.location.search).get('seed');
   if (text !== null && /^\d+$/.test(text)) return Number(text) >>> 0;
@@ -49,7 +49,6 @@ const frame = new ArcadeFrame(document.body, canvas, {
     spinSpeed: tuning.lives.spinSpeed,
   },
 });
-frame.setLives(tuning.lives.count);
 const stage = new Stage(canvas);
 const input = new Input(canvas);
 
@@ -75,8 +74,28 @@ const shell = new Shell({
   version: `V${packageInfo.version}`,
   company: 'SHALLIGAMES',
   tagline: 'POWERED BY AI',
-  makeGame: () =>
-    new PlaceholderGame(kit, seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius }, tuning.shell.noteHeight),
+  startingLives: tuning.lives.count,
+  makeGame: () => {
+    const { ship, bullets, rocks, debris, round } = tuning.play;
+    const { largeRadius: _large, ...shape } = tuning.rock;
+    return new ShardsGame(kit, input, seedFromAddress(), {
+      ship: { ...ship, hitRadius: ship.hitRadius * tuning.ship.length },
+      bullets,
+      rocks,
+      shape,
+      round,
+      startingLives: tuning.lives.count,
+      bounds: { halfWidth: width / 2, halfHeight: PLAYFIELD_HEIGHT / 2 },
+      noseDistance: tuning.ship.length * 0.5,
+    }, {
+      ship: { length: tuning.ship.length, bank: ship.bank, bankRate: ship.bankRate },
+      shipColours: tuning.ship,
+      bullets,
+      rockColour: rocks.colour,
+      debris,
+      headingHeight: tuning.shell.headingHeight,
+    });
+  },
   backdrop: new MenuRocks(tuning.menuRocks, tuning.rock, width, PLAYFIELD_HEIGHT),
 });
 

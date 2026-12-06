@@ -21,6 +21,10 @@ export interface GameScene extends Screen {
   readonly scoreChanged: Signal<number>;
   /** The player reached a new level. */
   readonly levelChanged: Signal<number>;
+  /** How many lives the player has changed. */
+  readonly livesChanged: Signal<number>;
+  /** The player's ship was destroyed. */
+  readonly shipLost: Signal;
   /** The game is over, with its final score. */
   readonly ended: Signal<number>;
 }
@@ -43,6 +47,8 @@ export interface ShellFrame {
   resetHighScore(score: number): void;
   setLevel(level: number): void;
   resetLevel(level?: number): void;
+  setLives(count: number): void;
+  shake(): void;
 }
 
 /** The shell's look and timing. Set from the tuning file. */
@@ -72,6 +78,8 @@ export interface ShellOptions {
   readonly version: string;
   /** The company shown at the bottom left of the frame. */
   readonly company: string;
+  /** How many lives a game starts with, shown in the frame between games. */
+  readonly startingLives: number;
   /** A short line shown after the company, with a small gap. Optional. */
   readonly tagline?: string;
   readonly makeGame: () => GameScene;
@@ -105,6 +113,7 @@ export class Shell {
     options.frame.resetScore(0);
     options.frame.resetHighScore(this.#best());
     options.frame.resetLevel(1);
+    options.frame.setLives(options.startingLives);
     if (options.backdrop) options.scene.add(options.backdrop.object);
 
     const { input } = options;
@@ -222,6 +231,9 @@ export class Shell {
       if (score > this.#best()) this.#options.frame.setHighScore(score);
     });
     game.levelChanged.connect((level) => this.#options.frame.setLevel(level));
+    game.livesChanged.connect((lives) => this.#options.frame.setLives(lives));
+    // The frame's letters shake when the ship is destroyed.
+    game.shipLost.connect(() => this.#options.frame.shake());
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));
     this.#options.frame.setPulsing(true);
     this.#show(game, 'game');
@@ -229,6 +241,7 @@ export class Shell {
 
   #gameOver(score: number): void {
     this.#options.frame.setPulsing(false);
+    this.#options.frame.setLives(this.#options.startingLives);
     if (!this.#table.qualifies(score)) {
       this.#showMenu();
       return;

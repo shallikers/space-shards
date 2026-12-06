@@ -89,6 +89,9 @@ export class ShipModel {
   readonly object = new Group();
   readonly #materials: MeshStandardMaterial[];
   readonly #geometries: BufferGeometry[] = [];
+  /** The two thrust flames, each stretched back from its engine's glow while the ship thrusts. */
+  readonly #flames: Group[] = [];
+  readonly #glow: MeshStandardMaterial;
 
   constructor(colours: ShipColours, place: EnginePlace = { x: -0.12, z: 0.035, radius: 0.075, front: -0.17, back: -0.43 }) {
     const LEFT_ENGINE = leftEngine(place);
@@ -100,7 +103,11 @@ export class ShipModel {
     });
     const glow = new MeshStandardMaterial({ color: colours.glow, emissive: colours.glow, emissiveIntensity: 0.9, flatShading: true });
     const skid = new MeshStandardMaterial({ color: colours.skid, roughness: 0.7, metalness: 0.3, flatShading: true });
-    this.#materials = [hull, engine, skid, cockpit, glow];
+    const flame = new MeshStandardMaterial({
+      color: colours.glow, emissive: colours.glow, emissiveIntensity: 1.6, transparent: true, opacity: 0.85, flatShading: true,
+    });
+    this.#materials = [hull, engine, skid, cockpit, glow, flame];
+    this.#glow = glow;
 
     const parts: [Vec3[], MeshStandardMaterial][] = [
       [LEFT_HALF, hull], [mirror(LEFT_HALF), hull],
@@ -115,6 +122,30 @@ export class ShipModel {
       this.#geometries.push(geometry);
       this.object.add(new Mesh(geometry, material));
     }
+
+    // A flame behind each engine: a cone pointing back from the glow, hidden until the ship thrusts.
+    const flameShape = new ConvexGeometry([...ring(0, 0, 0, place.radius * 0.6), new Vector3(0, -0.5, 0)].map((p) =>
+      p instanceof Vector3 ? p : new Vector3(p[0], p[1], p[2]),
+    ));
+    this.#geometries.push(flameShape);
+    for (const side of [1, -1]) {
+      const holder = new Group();
+      holder.position.set(place.x * side, place.back - 0.04, place.z);
+      holder.add(new Mesh(flameShape, flame));
+      holder.visible = false;
+      this.#flames.push(holder);
+      this.object.add(holder);
+    }
+  }
+
+  /** Light the engines: 0 is idle, 1 is full thrust. The flames grow with it and flicker a little. */
+  setThrust(amount: number, flicker = 1): void {
+    const on = amount > 0.02;
+    for (const holder of this.#flames) {
+      holder.visible = on;
+      holder.scale.set(1, amount * flicker, 1);
+    }
+    this.#glow.emissiveIntensity = 0.9 + amount * 1.4;
   }
 
   dispose(): void {
