@@ -3,7 +3,6 @@ import {
 } from 'three';
 import type { Saucer } from './saucer';
 
-/** How the saucer looks, from the tuning file. */
 /**
  * How far above a rock's middle the saucer is drawn, towards the viewer. The
  * rocks are solid and tumble, so the biggest reaches well above its middle.
@@ -13,6 +12,7 @@ import type { Saucer } from './saucer';
  */
 export const SAUCER_ABOVE_ROCKS = 5;
 
+/** How the saucer looks, from the tuning file. */
 export interface SaucerLook {
   /** Its radius, to match its size for hitting things. */
   readonly radius: number;

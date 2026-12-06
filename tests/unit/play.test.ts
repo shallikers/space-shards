@@ -6,6 +6,8 @@ import { Rock, type RockMaterial, type RockSize } from '../../src/game/play/rock
 import { Round, type RoundOptions, type ShipFlight } from '../../src/game/play/round';
 import { Saucer } from '../../src/game/play/saucer';
 import { SAUCER_ABOVE_ROCKS } from '../../src/game/play/saucerView';
+import { MENU_ROCKS_BEHIND } from '../../src/game/asteroid/menuRocks';
+import { PAUSE_MENU_IN_FRONT } from '../../src/shell/shell';
 import { Morse } from '../../src/game/play/morse';
 import { SeededRandom } from '../../src/core/random';
 import { Ship } from '../../src/game/play/ship';
@@ -774,40 +776,61 @@ describe('Saucers in a round', () => {
     return { x: saucer.x, y: saucer.y };
   }
 
+  /** How close the saucer and the ship can come without touching: the saucer's radius and the ship's farthest hit point. */
+  const touching = play.saucers.radius + Math.max(...play.ship.hitPoints.map(([x, y]) => Math.hypot(x, y))) * tuning.ship.length;
+
+  /** A still ship placed where the saucer would be after this many seconds, if nothing were in its way. */
+  function shipInPath(seed: number, seconds: number): { x: number; y: number; vx: number; vy: number } {
+    return { ...aheadOf(seed, seconds), vx: 0, vy: 0 };
+  }
+
   it('steers clear of a ship sitting in its path', () => {
-    for (let seed = 1; seed <= 20; seed++) {
-      // A still ship placed where the saucer will be in three seconds.
-      const ship = { ...aheadOf(seed, 3), vx: 0, vy: 0 };
-      const saucer = new Saucer(play.saucers, bounds, new SeededRandom(seed));
-      let nearest = Infinity;
-      for (let t = 0; t < 6; t += STEP) {
-        saucer.update(STEP, ship);
-        nearest = Math.min(nearest, Math.hypot(saucer.x - ship.x, saucer.y - ship.y));
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const when of [2, 4]) {
+        const ship = shipInPath(seed, when);
+        const saucer = new Saucer(play.saucers, bounds, new SeededRandom(seed));
+        let nearest = Infinity;
+        for (let t = 0; t < 10 && saucer.active; t += STEP) {
+          saucer.update(STEP, ship);
+          nearest = Math.min(nearest, Math.hypot(saucer.x - ship.x, saucer.y - ship.y));
+        }
+        expect(nearest, `seed ${seed}, ship at ${when} s`).toBeGreaterThan(touching);
       }
-      expect(nearest, `seed ${seed}`).toBeGreaterThan(play.saucers.radius + 0.6);
     }
   });
 
-  it('keeps flying the same circles as it dodges: only its line slides, smoothly', () => {
-    const ship = { ...aheadOf(4, 3), vx: 0, vy: 0 };
-    const free = new Saucer(play.saucers, bounds, new SeededRandom(4));
-    const dodging = new Saucer(play.saucers, bounds, new SeededRandom(4));
-    let lastShift = 0;
-    let lastStep = 0;
-    for (let t = 0; t < 6; t += STEP) {
-      free.update(STEP);
-      dodging.update(STEP, ship);
-      // Across the screen, it keeps exactly the same pace and loops.
-      expect(dodging.x).toBeCloseTo(free.x, 6);
-      // Up and down, it differs only by its slide, which never jumps.
-      expect(dodging.y - free.y).toBeCloseTo(dodging.shift, 6);
-      const step = dodging.shift - lastShift;
-      expect(Math.abs(step)).toBeLessThanOrEqual(play.saucers.dodge.speed * STEP + 1e-9);
-      expect(Math.abs(step - lastStep)).toBeLessThanOrEqual(play.saucers.dodge.easing * STEP * STEP + 1e-9);
-      lastShift = dodging.shift;
-      lastStep = step;
+  it('keeps flying the same circles as it dodges: only its line slides, smoothly, even when it reaches an edge', () => {
+    let reachedEdge = 0;
+    const most = bounds.halfHeight - play.saucers.loopRadius - play.saucers.radius;
+    for (let seed = 1; seed <= 200; seed++) {
+      const ship = shipInPath(seed, 3);
+      const free = new Saucer(play.saucers, bounds, new SeededRandom(seed));
+      const dodging = new Saucer(play.saucers, bounds, new SeededRandom(seed));
+      let lastShift = 0;
+      let lastStep = 0;
+      let atEdge = false;
+      for (let t = 0; t < 8 && dodging.active; t += STEP) {
+        free.update(STEP);
+        dodging.update(STEP, ship);
+        // Across the screen, it keeps exactly the same pace and loops.
+        expect(dodging.x, `seed ${seed}`).toBeCloseTo(free.x, 6);
+        // Up and down, it differs only by its slide.
+        expect(dodging.y - free.y, `seed ${seed}`).toBeCloseTo(dodging.shift, 6);
+        // The slide never jumps, and its speed never jolts: it changes by no more than the easing allows.
+        const step = dodging.shift - lastShift;
+        expect(Math.abs(step), `seed ${seed}`).toBeLessThanOrEqual(play.saucers.dodge.speed * STEP + 1e-9);
+        expect(Math.abs(step - lastStep), `seed ${seed}`).toBeLessThanOrEqual(play.saucers.dodge.easing * STEP * STEP * 1.01 + 1e-9);
+        lastShift = dodging.shift;
+        lastStep = step;
+        // Its line never passes the farthest it may slide.
+        expect(Math.abs(dodging.line), `seed ${seed}`).toBeLessThanOrEqual(most + 1e-9);
+        if (most - Math.abs(dodging.line) < 0.05) atEdge = true;
+      }
+      if (atEdge) reachedEdge++;
+      expect(free.shift).toBe(0);
     }
-    expect(Math.abs(free.shift)).toBe(0);
+    // Some of these do reach an edge, so the easing to a stop there is tested.
+    expect(reachedEdge).toBeGreaterThan(0);
   });
 
   it('cannot escape a ship flying straight at it fast', () => {
@@ -815,11 +838,7 @@ describe('Saucers in a round', () => {
     for (let t = 0; t < 4; t += STEP) saucer.update(STEP);
     // A ship close by, at top speed, aimed at where it will be.
     const ahead = 0.25;
-    const target = (() => {
-      const copy = new Saucer(play.saucers, bounds, new SeededRandom(3));
-      for (let t = 0; t < 4 + ahead; t += STEP) copy.update(STEP);
-      return { x: copy.x, y: copy.y };
-    })();
+    const target = aheadOf(3, 4 + ahead);
     const speed = play.ship.topSpeed;
     const ship = { x: target.x - speed * ahead, y: target.y, vx: speed, vy: 0 };
     let nearest = Infinity;
@@ -831,21 +850,28 @@ describe('Saucers in a round', () => {
     expect(nearest).toBeLessThan(play.saucers.radius);
   });
 
-  it('is drawn higher than any rock reaches, so it shows in front of the rocks, never through them', () => {
+  it('is drawn in front of every rock, and behind the pause menu and the menu words', () => {
     let highest = 0;
     for (let seed = 1; seed <= 200; seed++) for (const material of ['slate', 'grey', 'iron'] as const) highest = Math.max(highest, rockAt(0, seed, undefined, material).reach);
-    // The saucer's own depth: its disc, tipped towards the viewer, and its dome.
+    // The saucer's own depth either side of its middle: its disc, tipped towards the viewer, and its dome.
     const saucerDepth = play.saucers.radius;
+    // The deepest a menu word reaches behind its middle, tipped back and pulsing: within its own height.
+    const wordDepth = tuning.shell.menu.itemHeight;
+    // In the game: above the rocks, below the pause menu.
     expect(highest + saucerDepth).toBeLessThan(SAUCER_ABOVE_ROCKS);
+    expect(SAUCER_ABOVE_ROCKS + saucerDepth).toBeLessThan(PAUSE_MENU_IN_FRONT - wordDepth);
+    // Behind the menus, whose words sit at depth 0: the rocks and the saucer stay behind the words.
+    expect(MENU_ROCKS_BEHIND + SAUCER_ABOVE_ROCKS + saucerDepth).toBeLessThan(-wordDepth);
+    expect(MENU_ROCKS_BEHIND + highest).toBeLessThan(-wordDepth);
   });
 
-  it('never slides its circles off the screen', () => {
-    for (let seed = 1; seed <= 20; seed++) {
+  it('never slides any part of itself off the screen', () => {
+    for (let seed = 1; seed <= 60; seed++) {
       const saucer = new Saucer(play.saucers, bounds, new SeededRandom(seed));
       // A ship that always sits just above or below it, pushing it towards an edge.
-      for (let t = 0; t < 8; t += STEP) {
+      for (let t = 0; t < 10 && saucer.active; t += STEP) {
         saucer.update(STEP, { x: saucer.x, y: saucer.y + (seed % 2 ? 1 : -1), vx: 0, vy: 0 });
-        expect(Math.abs(saucer.y), `seed ${seed}`).toBeLessThanOrEqual(bounds.halfHeight + 1e-6);
+        expect(Math.abs(saucer.y) + play.saucers.radius, `seed ${seed}`).toBeLessThanOrEqual(bounds.halfHeight + 1e-6);
       }
     }
   });

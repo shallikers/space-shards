@@ -18,8 +18,8 @@ import { SettingsList } from './screens/settingsList';
 import type { PlayAreaPoint, Screen, ScreenKit } from './screens/screen';
 import type { ListLook } from './screens/selectableList';
 
-/** The pause menu sits in front of the game. */
-const PAUSE_MENU_IN_FRONT = 5;
+/** The pause menu sits in front of the game, the saucer included, so nothing in the game shows through it. */
+export const PAUSE_MENU_IN_FRONT = 9;
 
 /**
  * The game scene that each game in the series supplies. The shell starts it

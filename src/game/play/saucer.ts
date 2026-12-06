@@ -50,6 +50,9 @@ export interface SaucerThreat {
 /** How many points along its path it checks when it looks ahead. */
 const LOOK_STEPS = 12;
 
+/** How much farther from the ship, in units, the other way must take it before it changes the way it is dodging. */
+const SWITCH_MARGIN = 0.5;
+
 /**
  * A flying saucer: its rules, with no drawing.
  *
@@ -88,6 +91,8 @@ export class Saucer {
   /** How far its drift line has slid from where it started, and how fast it is sliding. */
   #shift = 0;
   #shiftSpeed = 0;
+  /** Which way it is dodging, once it has chosen: 1 up, -1 down, 0 not dodging. It keeps to it, so it never dithers. */
+  #dodgeWay: 1 | -1 | 0 = 0;
 
   constructor(settings: SaucerSettings, bounds: PlayBounds, random: SeededRandom) {
     this.#settings = settings;
@@ -118,14 +123,22 @@ export class Saucer {
     return this.#shift;
   }
 
+  /** The height of the line its circles drift along, slide included. For tests. */
+  get line(): number {
+    return this.#height + this.#shift;
+  }
+
   /** Fly on. Given the ship, it steers clear of it if it can. */
   update(seconds: number, threat?: SaucerThreat): void {
     if (!this.active) return;
     const { easing } = this.#settings.dodge;
-    const wanted = this.#slowForEdge(this.#wantedShiftSpeed(threat));
+    const wanted = this.#slowForEdge(this.#wantedShiftSpeed(threat), seconds);
     const change = Math.max(-easing * seconds, Math.min(easing * seconds, wanted - this.#shiftSpeed));
     this.#shiftSpeed += change;
-    this.#shift = this.#keepLine(this.#shift + this.#shiftSpeed * seconds);
+    const slid = this.#shift + this.#shiftSpeed * seconds;
+    // Held at the edge: it is no longer sliding.
+    if (Math.abs(this.#height + slid) > this.#mostLine()) this.#shiftSpeed = 0;
+    this.#shift = this.#keepLine(slid);
     this.age += seconds;
     this.spin += seconds * this.#settings.spinSpeed * Math.PI * 2;
     this.#place();
@@ -144,19 +157,30 @@ export class Saucer {
     return this.#startX + this.#direction * this.#settings.driftSpeed * age;
   }
 
-  /** The farthest its line may slide, so its circles stay on screen. */
+  /** The farthest its line may slide from the middle, so the whole saucer stays on screen as it circles. */
+  #mostLine(): number {
+    return Math.max(0, this.#bounds.halfHeight - this.#settings.loopRadius - this.#settings.radius);
+  }
+
+  /** A shift, held so its line stays within the farthest it may slide. */
   #keepLine(shift: number): number {
-    const most = Math.max(0, this.#bounds.halfHeight - this.#settings.loopRadius);
+    const most = this.#mostLine();
     return Math.max(-most, Math.min(most, this.#height + shift)) - this.#height;
   }
 
-  /** A slide speed, slowed as the line nears the edge it may not pass, so it eases to a stop there rather than jolting. */
-  #slowForEdge(wanted: number): number {
-    const most = Math.max(0, this.#bounds.halfHeight - this.#settings.loopRadius);
+  /**
+   * A slide speed, slowed as the line nears the edge it may not pass, so it
+   * eases to a stop there rather than jolting. This is the fastest speed from
+   * which slowing by the easing rate each step still stops within the room left.
+   */
+  #slowForEdge(wanted: number, seconds: number): number {
     const line = this.#height + this.#shift;
-    const room = wanted > 0 ? most - line : most + line;
-    const fastest = Math.sqrt(2 * this.#settings.dodge.easing * Math.max(0, room));
-    return Math.max(-fastest, Math.min(fastest, wanted));
+    const slowing = this.#settings.dodge.easing * seconds;
+    const fastest = (room: number): number =>
+      slowing > 0 ? slowing * (Math.sqrt(0.25 + (2 * Math.max(0, room - slowing * seconds)) / (slowing * seconds)) - 0.5) : 0;
+    // Each way has its own limit, so it slows for the edge it is heading towards, whatever it wants next.
+    // It allows a step's worth of room to spare, so it never has to stop harder than the easing at the last moment.
+    return Math.max(-fastest(this.#mostLine() + line), Math.min(fastest(this.#mostLine() - line), wanted));
   }
 
   /**
@@ -168,24 +192,43 @@ export class Saucer {
   #wantedShiftSpeed(threat: SaucerThreat | undefined): number {
     const { speed, clearance, returnSpeed } = this.#settings.dodge;
     const back = Math.max(-returnSpeed, Math.min(returnSpeed, -this.#shift));
-    if (!threat) return back;
-    if (this.#nearest(threat, back) >= clearance) return back;
+    if (!threat || this.#nearest(threat, back) >= clearance) {
+      this.#dodgeWay = 0;
+      return back;
+    }
     const hold = this.#nearest(threat, 0);
-    if (hold >= clearance) return 0;
+    // Once dodging, it only stops when holding is clearly safe, so it never stops and starts.
+    if (hold >= clearance + (this.#dodgeWay === 0 ? 0 : SWITCH_MARGIN)) {
+      this.#dodgeWay = 0;
+      return 0;
+    }
     const up = this.#nearest(threat, speed);
     const down = this.#nearest(threat, -speed);
-    if (hold >= up && hold >= down) return 0;
-    return up >= down ? speed : -speed;
+    // Keep to the way already chosen unless the other is clearly better.
+    if (this.#dodgeWay === 1 && up + SWITCH_MARGIN >= down) return speed;
+    if (this.#dodgeWay === -1 && down + SWITCH_MARGIN >= up) return -speed;
+    if (this.#dodgeWay === 0 && hold >= up && hold >= down) return 0;
+    this.#dodgeWay = up >= down ? 1 : -1;
+    return this.#dodgeWay * speed;
   }
 
-  /** How close it would come to the ship over the next moment, sliding its line at this speed while the ship flies straight on. */
+  /**
+   * How close it would come to the ship over the next moment, aiming for this
+   * slide speed while the ship flies straight on. It eases towards that speed
+   * from the speed it has now, just as it really would.
+   */
   #nearest(threat: SaucerThreat, shiftSpeed: number): number {
-    const { lookSeconds } = this.#settings.dodge;
+    const { lookSeconds, easing } = this.#settings.dodge;
+    const step = lookSeconds / LOOK_STEPS;
+    let speed = this.#shiftSpeed;
+    let shift = this.#shift;
     let nearest = Infinity;
-    for (let step = 0; step <= LOOK_STEPS; step++) {
-      const ahead = (step / LOOK_STEPS) * lookSeconds;
-      const at = this.#positionAt(this.age + ahead, this.#keepLine(this.#shift + shiftSpeed * ahead));
+    for (let i = 0; i <= LOOK_STEPS; i++) {
+      const ahead = i * step;
+      const at = this.#positionAt(this.age + ahead, shift);
       nearest = Math.min(nearest, Math.hypot(at.x - (threat.x + threat.vx * ahead), at.y - (threat.y + threat.vy * ahead)));
+      speed += Math.max(-easing * step, Math.min(easing * step, shiftSpeed - speed));
+      shift = this.#keepLine(shift + speed * step);
     }
     return nearest;
   }

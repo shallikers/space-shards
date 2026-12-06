@@ -34,8 +34,8 @@ export interface MenuRocksParts {
   readonly bounds: PlayBounds;
 }
 
-/** Behind the menu's words. */
-const BEHIND = -6;
+/** Behind the menu's words: far enough back that the saucer, drawn above the rocks, stays behind them too. */
+export const MENU_ROCKS_BEHIND = -9;
 
 /**
  * The game's own rocks drifting behind the menu screens, in all three
@@ -77,7 +77,7 @@ export class MenuRocks implements Backdrop {
         if (this.#rocks.every(({ rock: other }) => other.distanceTo(rock.x, rock.y) > other.reach + rock.reach)) break;
       }
       const view = new RockView(rock, new AsteroidView(rock.asteroid, parts.rockLooks[rock.material]), parts.bounds);
-      view.object.position.z = BEHIND;
+      view.object.position.z = MENU_ROCKS_BEHIND;
       this.object.add(view.object);
       this.#rocks.push({ rock, view });
       this.#rockList.push(rock);
@@ -129,7 +129,7 @@ export class MenuRocks implements Backdrop {
     const saucer = new Saucer(settings, bounds, this.#random);
     const view = new SaucerView(saucer, saucerLook);
     // In front of the rocks, never through them.
-    view.object.position.z = BEHIND + SAUCER_ABOVE_ROCKS;
+    view.object.position.z = MENU_ROCKS_BEHIND + SAUCER_ABOVE_ROCKS;
     this.object.add(view.object);
     this.#saucer = { saucer, view, morse: new Morse(saucerLook.morse, saucerLook.morseUnit) };
   }
