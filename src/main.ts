@@ -22,6 +22,8 @@ const stage = new Stage(canvas);
 const asteroid = new Asteroid(seedFromAddress(), {
   radius: tuning.rock.largeRadius,
   roughness: tuning.rock.roughness,
+  stretch: tuning.rock.stretch,
+  eggTaper: tuning.rock.eggTaper,
   restSpinSpeed: tuning.rock.restSpinSpeed,
 });
 const view = new AsteroidView(asteroid);

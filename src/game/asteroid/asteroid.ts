@@ -4,10 +4,14 @@ import { generateRockShape, type RockShape } from './rockShape';
 
 /** The numbers an asteroid needs. The game passes in the values from the tuning file. */
 export interface AsteroidSettings {
-  /** Average radius, in world units. */
+  /** Overall size, in world units: the radius of a ball with the same bulk. */
   readonly radius: number;
   /** How far a corner may move in or out, as a fraction of the radius. */
   readonly roughness: number;
+  /** The range for how much longer the long side is than the short side. */
+  readonly stretch: { readonly least: number; readonly most: number };
+  /** The range for how much fatter one end is than the other. */
+  readonly eggTaper: { readonly least: number; readonly most: number };
   /** The range the rest spin speed is picked from, in turns per second. */
   readonly restSpinSpeed: { readonly slowest: number; readonly fastest: number };
 }

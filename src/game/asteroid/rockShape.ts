@@ -18,10 +18,17 @@ export interface RockShape {
 }
 
 export interface RockShapeOptions {
-  /** Average radius of the rock, in world units. */
-  radius: number;
+  /**
+   * Overall size, in world units. A stretched rock is longer than this one way
+   * and shorter another, but has the same bulk as a ball of this radius.
+   */
+  readonly radius: number;
   /** How far a corner may move in or out, as a fraction of the radius. */
-  roughness: number;
+  readonly roughness: number;
+  /** The range for how much longer the long side is than the short side. 1 means not stretched. */
+  readonly stretch: { readonly least: number; readonly most: number };
+  /** The range for how much fatter one end is than the other. 0 means no egg shape. */
+  readonly eggTaper: { readonly least: number; readonly most: number };
 }
 
 /**
@@ -30,11 +37,21 @@ export interface RockShapeOptions {
  * It starts from a ball of 80 flat faces. The seed then places a handful of
  * broad bumps and dents around the ball, and moves each corner in or out by
  * the sum of the ones near it. A little extra variation per corner keeps the
- * facets uneven. The same seed and options always give the same rock.
+ * facets uneven. Last, the lump is stretched into an ellipse shape, and one
+ * end is made fatter than the other, like an egg.
+ * The same seed and options always give the same rock.
  */
 export function generateRockShape(seed: number, options: RockShapeOptions): RockShape {
   const random = new SeededRandom(seed);
   const ball = makeLowPolyBall();
+
+  // The stretch along each axis: x is the long side, z the short side.
+  const ratio = random.range(options.stretch.least, options.stretch.most);
+  const middle = random.range(0, 1);
+  const egg = random.range(options.eggTaper.least, options.eggTaper.most);
+  // Scale the three sides so the rock keeps the same bulk as an unstretched ball.
+  const bulk = Math.cbrt(ratio * (1 + (ratio - 1) * middle));
+  const sides: Vec3 = [ratio / bulk, (1 + (ratio - 1) * middle) / bulk, 1 / bulk];
 
   const bumps = Array.from({ length: random.int(5, 9) }, () => ({
     direction: random.direction(),
@@ -61,7 +78,13 @@ export function generateRockShape(seed: number, options: RockShapeOptions): Rock
   const largest = Math.max(...raw.map(Math.abs)) || 1;
   const vertices = ball.vertices.map((corner, i): Vec3 => {
     const radius = options.radius * (1 + (options.roughness * (raw[i] ?? 0)) / largest);
-    return [corner[0] * radius, corner[1] * radius, corner[2] * radius];
+    // The egg shape: the end towards +x is fatter, the end towards -x thinner.
+    const girth = 1 + (egg / 2) * corner[0];
+    return [
+      corner[0] * radius * sides[0],
+      corner[1] * radius * sides[1] * girth,
+      corner[2] * radius * sides[2] * girth,
+    ];
   });
 
   return { seed, vertices, faces: ball.faces };

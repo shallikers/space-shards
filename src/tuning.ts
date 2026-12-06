@@ -20,6 +20,24 @@ export const tuning = {
     roughness: 0.28,
 
     /**
+     * Rocks are stretched into ellipse shapes. The seed picks how much longer
+     * the long side is than the short side, from this range. 1 means a ball.
+     */
+    stretch: {
+      least: 1.25,
+      most: 1.7,
+    },
+
+    /**
+     * Rocks are egg-shaped. The seed picks how much fatter one end is than
+     * the other, from this range. 0.3 means 30% fatter. 0 means no egg shape.
+     */
+    eggTaper: {
+      least: 0,
+      most: 0.3,
+    },
+
+    /**
      * Every rock always has a gentle rest spin. Its seed picks the speed from
      * this range, in turns per second.
      */

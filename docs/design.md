@@ -32,6 +32,7 @@ Each rock is generated, not modelled by hand.
 - A rock is made from a random seed. Every rock is different.
 - The same seed always gives the same rock. This is how the tests check the rocks.
 - The process starts with a rough low-poly lump. The lump is then cut into pieces, as described below.
+- The lump is not a ball. It is stretched into an ellipse shape, and one end is fatter than the other, like an egg. The seed sets how stretched and how egg-shaped each rock is, within ranges set in the tuning file. A stretched rock keeps the bulk of its size band.
 
 The generated shape must keep the low-poly look set out in the style guardrails.
 
@@ -104,6 +105,7 @@ The tuning file holds at least:
 
 - hits to split, for each size band
 - the size range of each band
+- how lumpy, how stretched and how egg-shaped rocks are
 - the range of pieces each size breaks into
 - drift speed, for each size band
 - the strength of the spin and the knock from a hit
