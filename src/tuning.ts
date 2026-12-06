@@ -68,16 +68,37 @@ export const tuning = {
     },
 
     /**
-     * Our own rocks, shown in the frame. Across and down run from 0 to 1 over
-     * the whole screen, from the top left. Each one tumbles at its rest spin.
+     * The sweeping rings, like a planet's rings seen at an angle. Frame units
+     * are measured from the middle of the screen, with y up.
+     */
+    rings: {
+      /** The rings' shared centre. */
+      centre: { x: 0, y: 0 },
+      /** Tilt, in degrees, anticlockwise. Negative sweeps from upper left to lower right. */
+      tilt: -27,
+      /** How flat the rings are: height divided by width. 1 is a circle. */
+      flatness: 0.3,
+      /** The width of each ring, from its centre to its edge. Up to 6 rings. */
+      radii: [6.9, 7.35, 7.9, 8.6],
+      /** Thickness of each ring's line. */
+      lineWidth: 0.025,
+      /** Colour of the rings: pale blue. */
+      colour: 0xbfd4ff,
+      /** How bright the rings are, from 0 (hidden) to 1. */
+      brightness: 0.7,
+    },
+
+    /**
+     * Our own rocks, riding the rings. Each sits on a ring, a given angle round
+     * it, in degrees. Each tumbles at its rest spin.
      */
     rocks: [
-      { seed: 3, radius: 0.24, across: 0.028, down: 0.05 },
-      { seed: 100, radius: 0.22, across: 0.972, down: 0.05 },
-      { seed: 2024, radius: 0.23, across: 0.03, down: 0.95 },
-      { seed: 9, radius: 0.25, across: 0.97, down: 0.95 },
-      { seed: 42, radius: 0.18, across: 0.025, down: 0.5 },
-      { seed: 7, radius: 0.16, across: 0.975, down: 0.42 },
+      { seed: 3, radius: 0.55, ring: 2, angle: 225 },
+      { seed: 100, radius: 0.38, ring: 0, angle: 192 },
+      { seed: 2024, radius: 0.45, ring: 3, angle: 163 },
+      { seed: 9, radius: 0.6, ring: 1, angle: 42 },
+      { seed: 42, radius: 0.36, ring: 3, angle: 12 },
+      { seed: 7, radius: 0.42, ring: 2, angle: 333 },
     ],
   },
 

@@ -13,17 +13,18 @@ import { Asteroid, type AsteroidSettings } from '../../game/asteroid/asteroid';
 import { AsteroidView } from '../../game/asteroid/asteroidView';
 import { FrameLetter, type FrameLetterMotion } from './letters/frameLetter';
 import { FrameLetterView, type LetterLook } from './letters/frameLetterView';
+import { MAX_RINGS, pointOnRing, type RingSettings } from './rings';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
 
-/** A rock shown in the frame artwork: which rock, how big, and where, as shares of the screen. */
+/** A rock shown in the frame artwork, riding one of the rings. */
 export interface FrameRock {
   readonly seed: number;
   /** Radius, in frame units. The screen is 9 frame units tall. */
   readonly radius: number;
-  /** Position across the screen, from 0 (left edge) to 1 (right edge). */
-  readonly across: number;
-  /** Position down the screen, from 0 (top edge) to 1 (bottom edge). */
-  readonly down: number;
+  /** Which ring the rock sits on, counting from 0. */
+  readonly ring: number;
+  /** How far round its ring, in degrees. */
+  readonly angle: number;
 }
 
 /** Everything the frame artwork needs. The game passes in the values from the tuning file. */
@@ -45,6 +46,7 @@ export interface FrameArtSettings {
     /** How quickly the stars twinkle. 0 means they stay still. */
     readonly twinkleSpeed: number;
   };
+  readonly rings: RingSettings;
   readonly rocks: readonly FrameRock[];
   /** Settings for the rocks shown in the frame, apart from their size. */
   readonly rockSettings: Omit<AsteroidSettings, 'radius'>;
@@ -82,7 +84,10 @@ export class FrameArt {
     this.#camera = new OrthographicCamera(-this.#width / 2, this.#width / 2, FRAME_HEIGHT / 2, -FRAME_HEIGHT / 2, 0.1, 100);
     this.#camera.position.set(0, 0, 50);
 
-    this.#background = makeBackground(settings.background, settings.screen.aspect);
+    if (settings.rings.radii.length > MAX_RINGS) {
+      throw new Error(`The frame can draw up to ${MAX_RINGS} rings, but ${settings.rings.radii.length} are set`);
+    }
+    this.#background = makeBackground(settings.background, settings.rings, this.#width);
     const backdrop = new Mesh(new PlaneGeometry(this.#width, FRAME_HEIGHT), this.#background);
     backdrop.position.z = -20;
     this.#scene.add(backdrop);
@@ -95,7 +100,8 @@ export class FrameArt {
     for (const placed of settings.rocks) {
       const rock = new Asteroid(placed.seed, { ...settings.rockSettings, radius: placed.radius });
       const view = new AsteroidView(rock);
-      const { x, y } = this.#toFrame(placed.across * this.#width, placed.down * FRAME_HEIGHT);
+      const { x, y } = pointOnRing(settings.rings, placed.ring, placed.angle);
+      // Behind the letters, in front of the rings.
       view.object.position.set(x, y, -8);
       this.#scene.add(view.object);
       this.#rocks.push({ rock, view });
@@ -176,13 +182,18 @@ export class FrameArt {
   }
 }
 
-/** The starfield: a gradient from top to bottom, with small stars that twinkle gently. */
-function makeBackground(settings: FrameArtSettings['background'], aspect: number): ShaderMaterial {
+/**
+ * The background: a gradient from top to bottom, small stars that twinkle
+ * gently, and the sweeping rings. It works in frame units, so the rings drawn
+ * here line up with the rocks placed by pointOnRing.
+ */
+function makeBackground(settings: FrameArtSettings['background'], rings: RingSettings, width: number): ShaderMaterial {
   const colour = (hex: number): [number, number, number] => [
     ((hex >> 16) & 255) / 255,
     ((hex >> 8) & 255) / 255,
     (hex & 255) / 255,
   ];
+  const radii = Array.from({ length: MAX_RINGS }, (_, i) => rings.radii[i] ?? 0);
   return new ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -190,7 +201,15 @@ function makeBackground(settings: FrameArtSettings['background'], aspect: number
       uBottom: { value: colour(settings.bottomColour) },
       uDensity: { value: settings.starDensity },
       uTwinkle: { value: settings.twinkleSpeed },
-      uAspect: { value: aspect },
+      uSize: { value: [width, FRAME_HEIGHT] },
+      uRingCentre: { value: [rings.centre.x, rings.centre.y] },
+      uRingTilt: { value: (rings.tilt * Math.PI) / 180 },
+      uRingFlatness: { value: rings.flatness },
+      uRingRadii: { value: radii },
+      uRingCount: { value: rings.radii.length },
+      uRingWidth: { value: rings.lineWidth },
+      uRingColour: { value: colour(rings.colour) },
+      uRingBrightness: { value: rings.brightness },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -200,12 +219,21 @@ function makeBackground(settings: FrameArtSettings['background'], aspect: number
       }
     `,
     fragmentShader: /* glsl */ `
+      #define MAX_RINGS ${MAX_RINGS}
       uniform float uTime;
       uniform vec3 uTop;
       uniform vec3 uBottom;
       uniform float uDensity;
       uniform float uTwinkle;
-      uniform float uAspect;
+      uniform vec2 uSize;
+      uniform vec2 uRingCentre;
+      uniform float uRingTilt;
+      uniform float uRingFlatness;
+      uniform float uRingRadii[MAX_RINGS];
+      uniform int uRingCount;
+      uniform float uRingWidth;
+      uniform vec3 uRingColour;
+      uniform float uRingBrightness;
       varying vec2 vUv;
 
       float hash(vec2 p) {
@@ -214,8 +242,9 @@ function makeBackground(settings: FrameArtSettings['background'], aspect: number
 
       void main() {
         vec3 colour = mix(uBottom, uTop, vUv.y);
-        // Divide the screen into square cells. Some cells hold one star, placed at random within it.
-        vec2 grid = vec2(vUv.x * uAspect, vUv.y) * uDensity;
+
+        // Stars: divide the screen into square cells. Some cells hold one star, placed at random within it.
+        vec2 grid = vec2(vUv.x * uSize.x / uSize.y, vUv.y) * uDensity;
         vec2 cell = floor(grid);
         float chance = hash(cell);
         if (chance > 0.72) {
@@ -223,9 +252,29 @@ function makeBackground(settings: FrameArtSettings['background'], aspect: number
           float distance = length(fract(grid) - place);
           float size = 0.04 + 0.08 * hash(cell + 3.7);
           float twinkle = 0.65 + 0.35 * sin(uTime * uTwinkle * (1.0 + 2.0 * hash(cell + 5.3)) + chance * 40.0);
-          float glow = smoothstep(size, 0.0, distance) * twinkle;
-          colour += vec3(0.95, 0.9, 1.0) * glow;
+          colour += vec3(0.95, 0.9, 1.0) * smoothstep(size, 0.0, distance) * twinkle;
         }
+
+        // Rings: turn this point into the rings' own frame, then unflatten, so each ring is a circle there.
+        vec2 p = (vUv - 0.5) * uSize - uRingCentre;
+        float c = cos(-uRingTilt);
+        float s = sin(-uRingTilt);
+        p = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+        vec2 q = vec2(p.x, p.y / uRingFlatness);
+        float r = length(q);
+        // How far round the ring this point is. The rings are brightest along one stretch, like a streak.
+        float angle = atan(q.y, q.x);
+        float streak = 0.35 + 0.65 * pow(0.5 + 0.5 * cos(angle + 0.6), 2.0);
+        // Spacing in the flattened direction is squeezed, so measure the line's thickness in screen units.
+        float squeeze = mix(uRingFlatness, 1.0, abs(cos(angle)));
+        for (int i = 0; i < MAX_RINGS; i++) {
+          if (i >= uRingCount) break;
+          float gap = abs(r - uRingRadii[i]) * squeeze;
+          float line = smoothstep(uRingWidth, 0.0, gap);
+          float glow = smoothstep(uRingWidth * 6.0, 0.0, gap) * 0.35;
+          colour += uRingColour * (line + glow) * streak * uRingBrightness;
+        }
+
         gl_FragColor = vec4(colour, 1.0);
       }
     `,
