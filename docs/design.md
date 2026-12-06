@@ -118,7 +118,20 @@ New tuning values are added to the same file as the game grows.
 
 The tuning file is `src/tuning.ts`. It is a TypeScript file that holds only named values, each with a comment giving its meaning and unit. The compiler checks it, so a misspelt or missing value stops the build instead of failing during play. Steve chose this format on 6 Dec 2026.
 
-## 3. Open Questions
+## 3. The Screen
+
+The screen is framed to look like an arcade machine.
+
+- The play area is a fixed 4:3 shape, the shape of classic arcade and BBC Micro monitors. Everything in play stays inside it.
+- Two side bars frame the play area. The left bar reads S P A C E from top to bottom. The right bar reads S H A R D S.
+- Thinner bars run across the top and the bottom. They hold the scores, lives and other game information.
+- The whole frame is 16:9. The top and bottom bars are each 8% of its height, and the play area fills the rest.
+- The frame scales to fit any screen, keeping its shape. Any space left over is black.
+- The game is landscape only. On a phone held upright, it pauses and asks the player to turn the phone sideways.
+
+The look of the frame, its lettering and colours are settled in the art test. The proportions are tuning values.
+
+## 4. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 
