@@ -139,8 +139,12 @@ These grow over time. When Steve rejects a change, ask which guardrail was missi
 
 ### Architecture
 Steve thinks in objects and reusable components, and knows Godot's scene tree and signals well. The architecture must give him a model he can understand and discuss without reading code. The class diagrams in each pull request are that model.
-- Write modern, idiomatic TypeScript, and use three.js and the other listed tools the way they are designed to be used. Do not imitate older object-oriented styles.
-- Where the tools leave a choice open, prefer patterns Steve knows from Godot: a tree of scene objects, and typed events in the role of Godot's signals.
+- Write modern TypeScript: strict mode, ES modules, and no `any` without a comment saying why.
+- Avoid dated habits: deep inheritance, getter and setter boilerplate, and global manager singletons.
+- Use three.js the way it is designed to be used, including its scene graph.
+- Where the tools leave a choice open, prefer patterns Steve knows from Godot:
+    - a tree of game objects, each owning a separate three.js view
+    - typed events in the role of Godot's signals, with event names and payloads checked by the compiler, and no untyped string events
 - Build from reusable, loosely coupled components. Prefer composition to inheritance, and keep class hierarchies shallow.
 - Keep each object's rules separate from how it is drawn, so that game rules can be tested without drawing anything. No strict framework is required: the aim is clarity.
 - Game objects such as the asteroid must be reusable in other contexts: the home scene and later games in the series.
