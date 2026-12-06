@@ -48,6 +48,21 @@ test('on a phone held upright, the game asks to be turned sideways', async ({ pa
   await page.screenshot({ path: 'screenshots/phone-portrait.png' });
 });
 
+test('on a phone loaded upright, then turned sideways, the frame still takes the phone\'s shape', async ({ browser }) => {
+  // An iPhone 14: its screen is 390 by 844. The browser's own bars take some of the height.
+  const context = await browser.newContext({ viewport: { width: 390, height: 660 }, screen: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await page.goto('/?seed=7&debug&phone');
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'menu');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(300);
+  const screen = await page.locator('#arcade-screen').boundingBox();
+  if (!screen) throw new Error('No screen');
+  expect(screen.width / screen.height).toBeCloseTo(844 / 390, 1);
+  expect(screen.width).toBeGreaterThan(840);
+  await context.close();
+});
+
 test('on a desktop, the screen keeps its shape and never asks to be turned', async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 900 });
   await page.goto('/?seed=7&debug');

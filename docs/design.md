@@ -287,7 +287,7 @@ The game plays on phones, held sideways. It keeps its look.
 
 - **The screen.** The play area stays 4:3. The frame takes the phone's shape, about 2:1, so the side panels widen. The top and bottom bands are just tall enough for their text.
 - **The words.** SPACE and SHARDS stay full size, but stand close to the play area's edges. The outer part of each side panel is left clear for the thumbs.
-- **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere in an item's row counts.
+- **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere on an item's button counts, even beside its words.
 - **Held upright,** the game asks the player to turn the phone sideways.
 - On a desktop, nothing changes.
 

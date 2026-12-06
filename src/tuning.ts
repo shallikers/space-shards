@@ -42,8 +42,11 @@ export const tuning = {
     wordInset: 0.85,
     /** Menu items: bigger and further apart, so a finger can press them. */
     menu: { itemHeight: 1.3, itemSpacing: 2.8 },
-    /** The raised button behind each menu item: a purple face, a lilac rim that turns gold when chosen. */
-    buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1 },
+    /**
+     * The raised button behind each menu item: a purple face, a lilac rim that turns gold when chosen.
+     * Its bevel and corner radius are shares of its height. Roughness and metalness set its sheen.
+     */
+    buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1, bevel: 0.06, corner: 0.22, roughness: 0.55, metalness: 0.08 },
   },
 
   /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */

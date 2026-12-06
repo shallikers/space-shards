@@ -13,7 +13,24 @@ export interface ButtonLook {
   readonly height: number;
   /** The rim's width, in play-area units. */
   readonly rimWidth: number;
+  /** The bevelled edge's size, as a share of the button's height, so it looks raised. */
+  readonly bevel: number;
+  /** The corners' roundness: their radius, as a share of the button's height. */
+  readonly corner: number;
+  /** How rough or polished the button looks, and how metallic: three.js's roughness and metalness, from 0 to 1. */
+  readonly roughness: number;
+  readonly metalness: number;
 }
+
+/** How far a button of this height reaches above and below its middle, rim and bevel included. */
+export function buttonReach(height: number, look: ButtonLook): number {
+  const rimHeight = height + look.rimWidth * 2;
+  return rimHeight / 2 + rimHeight * look.bevel;
+}
+
+/** The rim and face sit behind the item's words, the rim a little further back so it frames the face. */
+const RIM_DEPTH = -1.0;
+const FACE_DEPTH = -0.8;
 
 /** A rounded rectangle, centred on the origin. */
 function roundedRectangle(width: number, height: number, radius: number): Shape {
@@ -34,8 +51,8 @@ function roundedRectangle(width: number, height: number, radius: number): Shape 
 }
 
 /** Bevelled, so the button looks raised and catches the light. */
-function raised(width: number, height: number, radius: number): ExtrudeGeometry {
-  const bevel = Math.min(width, height) * 0.06;
+function raised(width: number, height: number, radius: number, bevelShare: number): ExtrudeGeometry {
+  const bevel = Math.min(width, height) * bevelShare;
   return new ExtrudeGeometry(roundedRectangle(width, height, radius), {
     depth: bevel,
     bevelEnabled: true,
@@ -59,16 +76,17 @@ export class ButtonPlate {
 
   constructor(width: number, height: number, look: ButtonLook) {
     this.#look = look;
-    this.#rim = new MeshStandardMaterial({ color: look.rim, roughness: 0.5, metalness: 0.1, flatShading: true });
-    this.#face = new MeshStandardMaterial({ color: look.face, roughness: 0.6, metalness: 0.05, flatShading: true });
-    const radius = height * 0.22;
-    const rimGeometry = raised(width + look.rimWidth * 2, height + look.rimWidth * 2, radius + look.rimWidth);
-    const faceGeometry = raised(width, height, radius);
+    const shine = { roughness: look.roughness, metalness: look.metalness, flatShading: true };
+    this.#rim = new MeshStandardMaterial({ color: look.rim, ...shine });
+    this.#face = new MeshStandardMaterial({ color: look.face, ...shine });
+    const radius = height * look.corner;
+    const rimGeometry = raised(width + look.rimWidth * 2, height + look.rimWidth * 2, radius + look.rimWidth, look.bevel);
+    const faceGeometry = raised(width, height, radius, look.bevel);
     this.#geometries = [rimGeometry, faceGeometry];
     const rim = new Mesh(rimGeometry, this.#rim);
-    rim.position.z = -1.0;
+    rim.position.z = RIM_DEPTH;
     const face = new Mesh(faceGeometry, this.#face);
-    face.position.z = -0.8;
+    face.position.z = FACE_DEPTH;
     this.object.add(rim, face);
   }
 

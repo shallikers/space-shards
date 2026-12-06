@@ -57,11 +57,13 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
 // On a phone, the frame takes the phone's shape, held sideways, with slimmer bands, and the words hug the play area.
+// The shape comes from the phone's whole screen, not the browser's window, so it is the same whether the page
+// loads upright or sideways, and fits exactly once the game goes full screen.
 const phone = isPhone();
 document.body.classList.toggle('phone', phone);
 const { phone: phoneLook } = tuning;
 const screen = phone
-  ? { ...tuning.screen, aspect: phoneAspect(window.innerWidth, window.innerHeight, phoneLook.narrowest, phoneLook.widest), bandHeight: phoneLook.bandHeight }
+  ? { ...tuning.screen, aspect: phoneAspect(window.screen.width, window.screen.height, phoneLook.narrowest, phoneLook.widest), bandHeight: phoneLook.bandHeight }
   : tuning.screen;
 
 // The frame goes first, so the canvas already has its play-area size when the stage starts.

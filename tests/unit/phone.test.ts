@@ -70,3 +70,25 @@ describe('menu buttons', () => {
     expect(look.itemSpacing * 5).toBeLessThan(PLAYFIELD_HEIGHT * 0.8);
   });
 });
+
+describe('the BACK button on a phone', () => {
+  it('sits wholly inside the play area, and says where its top is', async () => {
+    const { Group } = await import('three');
+    const { BackButton } = await import('../../src/shell/screens/backButton');
+    const { buttonReach } = await import('../../src/shell/screens/buttonPlate');
+    const kit = {
+      font: new LetterFont({ ...tuning.frame.letters, height: 1 }),
+      bright: tuning.shell.bright,
+      dim: tuning.shell.dim,
+      width: PLAYFIELD_HEIGHT * tuning.screen.playAreaAspect,
+      height: PLAYFIELD_HEIGHT,
+    };
+    const look = { ...tuning.shell.menu, ...phone.menu, buttons: phone.buttons };
+    const parent = new Group();
+    const back = new BackButton(kit, look, parent);
+    const reach = buttonReach(look.itemSpacing * phone.buttons.height, phone.buttons);
+    const middle = back.top - reach;
+    expect(middle - reach).toBeGreaterThan(-PLAYFIELD_HEIGHT / 2);
+    back.dispose();
+  });
+});
