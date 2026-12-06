@@ -104,6 +104,8 @@ export interface FrameArtSettings {
     readonly height: number;
     readonly dimFace: number;
     readonly dimEdge: number;
+    /** How much the letters light themselves, from 0 to 1. */
+    readonly glow: number;
   };
   /** The lives: a row of icons in the top band, centred above the right-hand word. */
   readonly lives: {
@@ -134,6 +136,8 @@ export interface FrameArtSettings {
     readonly levelDigits: number;
     /** Height of the score's letters, in frame units. */
     readonly height: number;
+    /** How much the numbers and labels light themselves, from 0 to 1. */
+    readonly glow: number;
     readonly wheels: WheelMotion;
   };
 }
@@ -250,7 +254,7 @@ export class FrameArt {
    */
   #makeCounter(label: string, digits: number, side: 'left' | 'centre' | 'right'): Counter {
     const { score, letters, plastic } = this.#settings;
-    const paint = { face: letters.faceColour, edge: letters.edgeColour, glow: 0.12 };
+    const paint = { face: letters.faceColour, edge: letters.edgeColour, glow: score.glow };
     const play = this.#layout.playArea;
     const wheels = new NumberWheels(digits, score.wheels);
     const drums = new NumberDrumsView(this.#cornerFont, wheels, paint);
@@ -400,7 +404,7 @@ export class FrameArt {
       old.dispose();
     }
     const { corners, plastic } = this.#settings;
-    const paint = { face: corners.dimFace, edge: corners.dimEdge, glow: 0.03 };
+    const paint = { face: corners.dimFace, edge: corners.dimEdge, glow: corners.glow };
     const left = corner === 'bottomLeft';
     const view = new TextView(this.#cornerFont, text, paint, left ? 'left' : 'right');
     const play = this.#layout.playArea;

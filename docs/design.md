@@ -139,7 +139,7 @@ The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit
 
 - **Background.** A starfield shading from deep purple at the top to midnight blue at the bottom. The stars twinkle gently.
 - **Rings.** Eight thin, pale blue rings, like the rings of a planet seen at an angle, sweep round the play area from the upper left to the lower right. They glow brightest along part of each curve, like a streak. The gaps between them are uneven.
-- **Rocks.** Six of our own rocks ride the rings, made from the game's real rock objects. They are small, and dusky violet, so they stay in the background and are not mistaken for rocks in play. Each drifts slowly round its ring, and slides out of sight behind the screen where the ring passes behind it. Rocks on bigger rings drift more slowly.
+- **Rocks.** Twenty of our own rocks ride the rings, spaced evenly on the rings that show most, made from the game's real rock objects. They are small, and dusky violet, so they stay in the background and are not mistaken for rocks in play. Each drifts slowly round its ring, and slides out of sight behind the screen where the ring passes behind it. Rocks on bigger rings drift more slowly.
 - **Ship.** A ship firing a laser joins the frame once the ship itself is designed.
 - **The screen set into the plastic.** A bevelled edge runs round the play area, so the screen looks set into the cabinet. The plastic is lit from the upper left. The bottom and right slopes of the bevel catch the light, and the top and left slopes are in shadow. The plastic is slightly brighter towards the light.
 - **Movement.** The artwork is mostly still, like printed panels, with gentle movement: twinkling stars and drifting rocks.
@@ -155,7 +155,30 @@ The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit
 
 The colours, sizes, speeds, ring positions and rock placements are tuning values.
 
-## 4. Open Questions
+### 3.3 The Top and Bottom Bands
+
+- **Top band:** LEVEL at the left, HIGH (the best score in the table) in the centre, and SCORE at the right. Each number rolls up on number wheels, like a mechanical counter. The high score rolls up with the player's score once they beat it.
+- **Lives:** a row of small spinning ships above the right-hand word, one for each ship waiting.
+- **Bottom band:** SHALLIGAMES and POWERED BY AI at the left, small and dim, and the version number, such as V0.1.0, at the right.
+- ShalliGames is a made-up company name, presented as the game's maker.
+
+## 4. The Shell
+
+The shell is the menu and its screens, round the game. It is built so later games in the series can reuse it and swap only the game. Everything appears inside the 4:3 play area, with the arcade frame always on screen. Rocks drift slowly behind the menu.
+
+- **Lettering.** All text uses the same chunky gold 3D letters as SPACE and SHARDS, with our own digits and symbols.
+- **Menu:** START, HIGH SCORES, OPTIONS, CREDITS and EXIT. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
+- **Controls.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
+- **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends when the third letter is chosen.
+- **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game ends it.
+- **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
+- **Options:** SOUND ON or OFF, and BACK. The setting is saved in the browser.
+- **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
+- **Exit** goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
+
+Timings, sizes and colours are tuning values.
+
+## 5. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 

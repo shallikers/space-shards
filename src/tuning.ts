@@ -189,6 +189,8 @@ export const tuning = {
       digits: 6,
       /** Height of the score's letters. */
       height: 0.3,
+      /** How much the numbers and labels light themselves, from 0 to 1. */
+      glow: 0.12,
       wheels: {
         /** The fastest a digit's wheel turns, in digits per second. */
         maxSpeed: 7,
@@ -204,12 +206,14 @@ export const tuning = {
       /** Colours: dim, so they stay in the background. */
       dimFace: 0x8f5d10,
       dimEdge: 0x3a1606,
+      /** How much the letters light themselves, from 0 to 1: barely, so they stay dim. */
+      glow: 0.03,
     },
   },
 
 
   /**
-   * The menu and its screens, shown in the play area. See docs/design.md section 5.
+   * The menu and its screens, shown in the play area. See docs/design.md section 4.
    * Sizes are in play-area units: the play area is 20 tall and about 26.7 wide.
    */
   shell: {
@@ -258,6 +262,8 @@ export const tuning = {
       highScoresSeconds: 7,
       /** How long PRESS ANY KEY takes to blink on and off, in seconds. */
       blinkSeconds: 1,
+      /** The share of each blink that PRESS ANY KEY is showing. */
+      blinkOnShare: 0.6,
     },
 
     /** How long READY PLAYER ONE shows before play starts, in seconds. */
