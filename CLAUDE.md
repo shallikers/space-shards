@@ -50,6 +50,13 @@ Claude decides, and explains the reason in each pull request:
 - how the work is tested
 - how a task is broken into steps
 
+At autonomy level 2 and above, Claude does these without asking, and reports them in the pull request:
+- commit and push to its own work branches, and to the `pr-media` branch, which holds screenshots and clips for pull requests and is never merged
+- install development tooling within the agreed stack
+- open issues it has drafted, without setting their priority
+- run the independent review, and fix or explain its findings
+- open a pull request once its self-check passes, and hand it to Steve once it meets the definition of done
+
 Claude never does these. Only Steve can change this rule, by approving a change to this file:
 - push to the main branch directly
 - merge a pull request
@@ -107,7 +114,7 @@ Every pull request contains:
 2. **Task by task.** Steve gives an issue. Claude returns a pull request that meets the definition of done.
 3. **Batch.** Steve approves a set of issues. Claude works through them unattended and Steve reviews the pull requests afterwards.
 
-**Current level: 1, step by step.**
+**Current level: 2, task by task.**
 
 Only Steve moves the level up. When changes start to be rejected or reworked, Claude proposes a move down and Steve decides.
 
