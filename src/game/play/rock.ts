@@ -245,6 +245,10 @@ export class Rock {
     const { halfWidth, halfHeight } = this.#bounds;
     if (this.entering) {
       if (Math.abs(this.x) + this.radius <= halfWidth && Math.abs(this.y) + this.radius <= halfHeight) this.entering = false;
+      // A rock outside the play area that is heading further away, such as a piece of a rock broken
+      // as it came in, turns back, so it always comes onto the screen.
+      if (Math.abs(this.x) > halfWidth && this.x * this.vx > 0) this.vx = -this.vx;
+      if (Math.abs(this.y) > halfHeight && this.y * this.vy > 0) this.vy = -this.vy;
       return;
     }
     this.x = wrap(this.x, halfWidth);

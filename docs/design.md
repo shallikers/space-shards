@@ -16,8 +16,13 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock motion | Constant drift. Rocks pass through each other | Each hit knocks the rock away. It then eases back to its drift speed. Rocks that meet bounce apart, the smaller pushed harder, with a soft knock |
 | Rock spin | Flat, or none | Full 3D tumble, sped up by each hit, easing back to a gentle rest spin |
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
+| Rock materials | One kind of rock | Slate, grey and iron, each with its own colour, hardness and points |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
+| Brake | None | A slow brake on the down arrow |
+| A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and glows gold while it cannot be hurt |
+| Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
+| Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
 | Sound | Simple chip sounds | Kept in spirit: every sound is made live in the browser, as the old sound chips made them. A rock's rumble is deeper the bigger it is |
 
 Where a change depends on numbers, such as hits to split, the numbers are tuning values and are confirmed by play-testing.
@@ -37,39 +42,34 @@ Each rock is generated, not modelled by hand.
 
 The generated shape must keep the low-poly look set out in the style guardrails.
 
-### 2.2 Structure
+### 2.2 Breaking Apart
 
-A rock is built from its own pieces. The pieces are cut in advance and fitted back together, so the rock can physically fall apart.
+A rock physically breaks apart. It is not swapped for new, smaller models.
 
-- A large rock is made of medium pieces. Each medium piece is made of small pieces.
-- The pieces' faces match exactly, because they were cut from the same shape.
-- When a rock splits, its pieces leave it and join the scene as rocks in their own right.
-- The fault lines between pieces can be shown on the surface, as fine cracks.
-
-This structure is a tree of game objects, in the way Steve knows from Godot.
+- When a rock breaks, its own shape is cut into pieces at that moment, and the pieces fly apart.
+- Each cut is a rough, uneven sheet of triangles, about the same size as the rock's own faces, so the broken faces look like real broken rock rather than clean slices.
+- The cuts always run upright to the screen, never flat across it. This is a 2D game with 3D graphics, so pieces always separate sideways where the player can see them.
+- The first cut runs across the direction of the blow.
+- Freshly broken faces are lighter than the weathered outside, as fresh rock is, and glow hot for a moment as the rock breaks.
+- Pieces too small to keep crumble into puffs of dust in the rock's colour, so every piece that stays is clearly the next size down.
 
 ### 2.3 Size Bands
 
-Every piece falls into one of three size bands: large, medium or small. The player can always tell which band a rock is in.
+Every piece falls into a size band. The player can always tell which band a rock is in.
 
-- The size of each band stays within a predictable range.
-- The number of pieces a rock breaks into varies.
-- The starting values are two or three medium pieces from a large rock, and two to four small pieces from a medium rock.
-- Scores are set by size band, as in the classic game.
+- The bands are large, medium and small. Iron also passes through a large-medium band, between large and medium.
+- The number of pieces a rock breaks into varies: two or three from a large rock, and two to four from a medium rock, unless its material says otherwise.
+- Scores are set by size band, as in the classic game, then changed by the material.
 
-The piece counts, size ranges and scores are tuning values, confirmed by play-testing.
+The piece counts, sizes and scores are tuning values, confirmed by play-testing.
 
 ### 2.4 Hits
 
-Larger rocks take more hits to split. Each hit shows the player progress towards the split.
+Larger rocks take more hits to break. Each hit shows the player it landed.
 
-| Size | Hits to split | First hit | Second hit | Third hit |
-| --- | --- | --- | --- | --- |
-| Large | 3 | The main fault line becomes visible | The cracks glow brighter | The rock splits |
-| Medium | 2 | Its cracks become visible | The rock splits | Not applicable |
-| Small | 1 | The rock bursts into debris | Not applicable | Not applicable |
-
-A piece that breaks away starts fresh. A medium piece from a large rock needs its own two hits, and its cracks stay hidden until it is first hit. This is a starting assumption, to be confirmed by play-testing.
+- Large rocks take 3 hits, medium 2 and small 1, before the material's change.
+- The face a shot strikes glows hot orange, and cools over about a second and a half.
+- A piece that breaks away starts fresh, and needs its own hits.
 
 The number of hits for each size is a tuning value, to be confirmed by play-testing.
 
@@ -98,7 +98,19 @@ When a small rock is destroyed, it bursts into debris.
 
 A finished object is returned to its pool and takes no further part in the game until it is reused.
 
-### 2.7 Tuning
+### 2.7 Materials
+
+Rocks are made of different materials. Each has its own colour, so the player can read how hard a rock is at a glance.
+
+| Material | Colour | Hits | Breaking | Points |
+| --- | --- | --- | --- | --- |
+| Slate | Blue-grey | One fewer | Shatters from large straight into four to six small pieces | Half |
+| Grey | Grey | As the size | Large, then medium, then small, as in the classic game | Normal |
+| Iron | Rust red | One more | Splits into two big pieces each time, so it takes an extra break | Double |
+
+Each rock's colour varies a little within its material, and each face is shaded a little lighter or darker. Pieces keep their rock's material.
+
+### 2.8 Tuning
 
 All the numbers that set the feel of the game live in one readable tuning file, separate from the code. A play-test result can then be applied as a one-line change.
 
@@ -140,7 +152,7 @@ The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit
 
 - **Background.** A starfield shading from deep purple at the top to midnight blue at the bottom. The stars twinkle gently.
 - **Rings.** Eight thin, pale blue rings, like the rings of a planet seen at an angle, sweep round the play area from the upper left to the lower right. They glow brightest along part of each curve, like a streak. The gaps between them are uneven.
-- **Rocks.** Six of our own rocks ride the rings, made from the game's real rock objects. They are small, and dusky violet, so they stay in the background and are not mistaken for rocks in play. Each drifts slowly round its ring, and slides out of sight behind the screen where the ring passes behind it. Rocks on bigger rings drift more slowly.
+- **Rocks.** Twenty of our own rocks ride the rings, spaced evenly on the rings that show most, made from the game's real rock objects. They are small, and dusky violet, so they stay in the background and are not mistaken for rocks in play. Each drifts slowly round its ring, and slides out of sight behind the screen where the ring passes behind it. Rocks on bigger rings drift more slowly.
 - **Ship.** A ship firing a laser joins the frame once the ship itself is designed.
 - **The screen set into the plastic.** A bevelled edge runs round the play area, so the screen looks set into the cabinet. The plastic is lit from the upper left. The bottom and right slopes of the bevel catch the light, and the top and left slopes are in shadow. The plastic is slightly brighter towards the light.
 - **Movement.** The artwork is mostly still, like printed panels, with gentle movement: twinkling stars and drifting rocks.
@@ -156,7 +168,54 @@ The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit
 
 The colours, sizes, speeds, ring positions and rock placements are tuning values.
 
-## 4. Sound
+### 3.3 The Top and Bottom Bands
+
+- **Top band:** LEVEL at the left, HIGH (the best score in the table) in the centre, and SCORE at the right. Each number rolls up on number wheels, like a mechanical counter. The high score rolls up with the player's score once they beat it.
+- **Lives:** a row of small spinning ships above the right-hand word, one for each ship waiting.
+- **Bottom band:** SHALLIGAMES and POWERED BY AI at the left, small and dim, and the version number, such as V0.1.0, at the right.
+- ShalliGames is a made-up company name, presented as the game's maker.
+
+## 4. The Shell
+
+The shell is the menu and its screens, round the game. It is built so later games in the series can reuse it and swap only the game. Everything appears inside the 4:3 play area, with the arcade frame always on screen. Rocks drift slowly behind the menu.
+
+- **Lettering.** All text uses the same chunky gold 3D letters as SPACE and SHARDS, with our own digits and symbols.
+- **Menu:** START, HIGH SCORES, OPTIONS, CREDITS and EXIT. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
+- **Controls.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
+- **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends with the third letter or the END item.
+- **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game ends it.
+- **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
+- **Options:** SOUND ON or OFF, and BACK. The setting is saved in the browser.
+- **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
+- **Exit** goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
+
+Timings, sizes and colours are tuning values.
+
+## 5. Play
+
+### 5.1 The Ship and Controls
+
+- The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
+- It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
+- Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape ends the game.
+- The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
+- The ship leans into its turns, rolling about its long axis.
+- The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
+- Space fires one bullet per press, from the ship's nose. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
+
+### 5.2 The Round
+
+- The player has three ships, and gains one every 10,000 points. The waiting ships spin in the top band.
+- **Flying in.** Each ship leaves the lives counter, turns to face its path, and flies nose first through the play area's top right corner into the middle. The handover from the frame to the play area is seamless.
+- **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt, and glows gold to show it.
+- Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in.
+- **Clearing a level.** The ship flies a celebration lap round the screen, banking into the turn, while the new level's number shows and the frame's letters recede and come back. It then spirals into the middle, pointing up, ready to play, as the next level's rocks drift in. The ship stays in play: it does not go back to the frame.
+- **Losing a ship.** The ship explodes in a white-hot flash with a shock ring, breaks into pieces, and throws bursts of sparks. The frame's letters shake. The rock it hit breaks, and still scores. The next ship flies in once the middle is clear; rocks near the middle are pushed gently away.
+- **Game over.** After the last ship, GAME OVER shows, then the shell takes over: initials for a high score, then the menu.
+
+The speeds, timings, counts and colours are tuning values.
+
+## 6. Sound
 
 Every sound is made in the browser as it plays, from tones and noise, as the sound chips of the classic machines made them. There are no sound files.
 
@@ -168,15 +227,14 @@ Every sound is made in the browser as it plays, from tones and noise, as the sou
 
 Pitches, lengths and volumes are tuning values, confirmed by play-testing.
 
-## 5. Open Questions
+## 7. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 
-- How the fault lines look when they are hidden: invisible, or faint cracks from the start.
 - Whether three hits on a large rock feels good in play.
-- Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
 - Where the scores go, and what the bottom band holds.
 - The words shown when the player is told to get ready. Classic machines said "PLAYER ONE READY" or "PLAYER 1".
 - When the letters recede during play, for example between levels.
+- Whether bullets wrap round the edges, as in the classic game. The prototype removes them at the edge.
 
 Each answer is recorded in this document when it is decided.

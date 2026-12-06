@@ -159,7 +159,11 @@ export class Shell {
   dispose(): void {
     for (const disconnect of this.#disconnect) disconnect();
     this.#screen.dispose();
-    this.#options.backdrop?.dispose();
+    const { scene, backdrop } = this.#options;
+    if (backdrop) {
+      scene.remove(backdrop.object);
+      backdrop.dispose();
+    }
   }
 
   #ready(): boolean {
