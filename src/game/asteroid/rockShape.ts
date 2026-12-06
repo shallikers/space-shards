@@ -31,7 +31,7 @@ export interface RockShapeOptions {
   readonly eggTaper: { readonly least: number; readonly most: number };
   /** The range for how many bumps and dents shape the rock. */
   readonly bumpCount: { readonly fewest: number; readonly most: number };
-  /** The range for how wide each bump is, in degrees seen from the rock's centre. */
+  /** The range for how far each bump reaches from its middle to its edge, in degrees seen from the rock's centre. */
   readonly bumpWidth: { readonly narrowest: number; readonly widest: number };
   /** Extra unevenness at each corner, as a share of the largest bump. */
   readonly cornerWobble: number;

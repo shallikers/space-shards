@@ -26,8 +26,10 @@ export const tuning = {
     },
 
     /**
-     * How wide each bump or dent is, as the angle it spreads across, seen from
-     * the rock's centre, in degrees. Wider bumps give smoother, broader lumps.
+     * How far each bump or dent reaches, as the angle from its middle to its
+     * edge, seen from the rock's centre, in degrees. A bump is twice this
+     * angle across: 70 gives a bump 140 degrees wide. Wider bumps give
+     * smoother, broader lumps.
      */
     bumpWidth: {
       narrowest: 35,
