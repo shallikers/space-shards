@@ -70,25 +70,6 @@ async function checkFrame(page: Page, windowWidth: number, windowHeight: number)
   expect(Math.abs(drawing.width - (drawing.wanted[0] ?? 0))).toBeLessThan(2);
   expect(Math.abs(drawing.height - (drawing.wanted[1] ?? 0))).toBeLessThan(2);
 
-  // The letters spread over the full height of the play area, inside their side bands.
-  for (const [selector, band] of [['#arcade-left-word', left], ['#arcade-right-word', right]] as const) {
-    const letters = await page.locator(`${selector} span`).evaluateAll((spans) =>
-      spans.map((span) => {
-        const r = span.getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-      }),
-    );
-    const first = letters[0];
-    const last = letters[letters.length - 1];
-    if (!first || !last) throw new Error(`${selector} has no letters`);
-    expect(first.top - play.y).toBeLessThan(play.height * 0.05);
-    expect(play.y + play.height - last.bottom).toBeLessThan(play.height * 0.05);
-    for (const letter of letters) {
-      expect(letter.left).toBeGreaterThanOrEqual(band.x - px);
-      expect(letter.right).toBeLessThanOrEqual(band.x + band.width + px);
-    }
-  }
-
   // The spare space outside the screen is black, and the frame is coloured, not black.
   const shot = await page.screenshot();
   const colourAt = async (x: number, y: number): Promise<number> => pixelBrightness(page, shot, x, y);
@@ -139,16 +120,10 @@ for (const [name, width, height] of shapes) {
   });
 }
 
-test('spells SPACE down the left and SHARDS down the right, one letter under another', async ({ page }) => {
+test('names SPACE and SHARDS for screen readers', async ({ page }) => {
   await page.goto('/?seed=42');
-  for (const [selector, word] of [['#arcade-left-word', 'SPACE'], ['#arcade-right-word', 'SHARDS']] as const) {
-    const letters = page.locator(`${selector} span`);
-    await expect(letters).toHaveText(word.split(''));
-    await expect(page.locator(selector)).toHaveAttribute('aria-label', word);
-    // Each letter sits below the one before it.
-    const tops = await letters.evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect().top));
-    for (let i = 1; i < tops.length; i++) expect(tops[i]).toBeGreaterThan(tops[i - 1] ?? 0);
-  }
+  await expect(page.locator('#arcade-left-word')).toHaveAttribute('aria-label', 'SPACE');
+  await expect(page.locator('#arcade-right-word')).toHaveAttribute('aria-label', 'SHARDS');
 });
 
 test('refits the frame when the window is resized after loading', async ({ page }) => {

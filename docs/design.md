@@ -127,11 +127,33 @@ The screen is framed to look like an arcade machine. The aim is 1980s arcade nos
 - The bands above and below the play area are each 8% of the screen's height. The bands at the sides take the remaining width, so their width follows from the other proportions.
 - The left side reads S P A C E and the right side reads S H A R D S, each from top to bottom. The lettering spans the height of the play area, not the full height of the screen.
 - The lives and the level sit in the top band, within the width of the play area.
-- The frame is a coloured pattern, possibly purple. It shows pictures of our own rocks and of a ship firing a laser, made from the game's own models. Its design is worked out later, in the art test.
+- The frame's artwork and lettering are set out below.
 - The screen scales to fit any window, keeping its shape. Any space left over is black.
 - The game is always shown in landscape. On a phone, it locks the screen to landscape where the browser allows. Where it does not, the game draws itself sideways along the phone's long edge, so the player turns the phone to play.
 
 The 4:3 play area, the 16:9 screen and the 8% bands are tuning values.
+
+### 3.1 The Frame Artwork
+
+The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit from classic cabinet artwork, never its images or names.
+
+- **Background.** A starfield shading from deep purple at the top to midnight blue at the bottom. The stars twinkle gently.
+- **Rings.** Eight thin, pale blue rings, like the rings of a planet seen at an angle, sweep round the play area from the upper left to the lower right. They glow brightest along part of each curve, like a streak. The gaps between them are uneven.
+- **Rocks.** Six of our own rocks ride the rings, made from the game's real rock objects. They are small, and dusky violet, so they stay in the background and are not mistaken for rocks in play. Each drifts slowly round its ring, and slides out of sight behind the screen where the ring passes behind it. Rocks on bigger rings drift more slowly.
+- **Ship.** A ship firing a laser joins the frame once the ship itself is designed.
+- **The screen set into the plastic.** A bevelled edge runs round the play area, so the screen looks set into the cabinet. The plastic is lit from the upper left. The bottom and right slopes of the bevel catch the light, and the top and left slopes are in shadow. The plastic is slightly brighter towards the light.
+- **Movement.** The artwork is mostly still, like printed panels, with gentle movement: twinkling stars and drifting rocks.
+
+### 3.2 The Lettering
+
+- **Letters.** S P A C E and S H A R D S are our own letters, drawn for this game: chunky, blocky capitals with cut corners, in a 1980s style. Each is a low-poly 3D object, leaning forward, with a single bevelled edge. The faces are gold and the sides and bevels dark amber. Each letter is turned slightly towards the play area, so its bevel shows.
+- **Movement.** Because each letter is its own object, it can move:
+    - **Fly in.** The letters fly in from the nearest side of the screen, one after another, and land with a small bounce. This happens while the player is told to get ready.
+    - **Shake.** The letters shake sharply and settle, when the player's ship is destroyed.
+    - **Recede.** The letters shrink away into the distance, one after another down each word, and come back.
+    - **Pulse.** While the player plays, the letters swell and shrink very slowly. Each lags slightly behind the one above it, so a gentle wave runs down each word.
+
+The colours, sizes, speeds, ring positions and rock placements are tuning values.
 
 ## 4. Open Questions
 
@@ -141,6 +163,7 @@ These points are to be settled by play-testing or by later decisions.
 - Whether three hits on a large rock feels good in play.
 - Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
 - Where the scores go, and what the bottom band holds.
-- The frame's pattern, colours and lettering style, to be settled in the art test.
+- The words shown when the player is told to get ready. Classic machines said "PLAYER ONE READY" or "PLAYER 1".
+- When the letters recede during play, for example between levels.
 
 Each answer is recorded in this document when it is decided.
