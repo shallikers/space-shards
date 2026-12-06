@@ -6,8 +6,8 @@ Claude reads this file at the start of every session. It is the working model fo
 
 Space Shards is the first game in a series of modern reinterpretations of classic arcade and BBC Micro games.
 
-Version 1 is a clone of Meteors, Acornsoft's BBC Micro version of Asteroids.
-- The game loop is the standard 1980s loop, unchanged.
+Version 1 is a reimagining of Meteors, Acornsoft's BBC Micro version of Asteroids.
+- The game loop is the classic loop, enhanced where a modern twist improves it. The game design document, docs/design.md, records each change.
 - The presentation is modern: low-poly 3D models on a 2D backdrop, with shader effects.
 - There is no metagame.
 - The game has a home scene, a game scene, a high score table and settings (sound on and off, plus the standard settings).
@@ -17,6 +17,15 @@ The home scene, high scores and settings form a shell. Build the shell so that l
 Version 2 is out of scope until Steve says otherwise. It adds achievements, unlocked during play, that make the ship better and the game harder.
 
 The project is also a way for Steve to learn how autonomous development works. Explain what you are doing and why, in plain English, as you go.
+
+## Design Principles
+
+These are Steve's principles as a game designer. Use them for every design choice, however small. The reviewer checks changes against them.
+
+- Honour the heritage, but do not be ruled by it.
+- Enhance a classic idea with a modern twist that would have been too hard to do at the time.
+- The player has agency at all times.
+- Keep it simple and intuitive.
 
 ## Roles
 
@@ -111,11 +120,13 @@ These grow over time. When Steve rejects a change, ask which guardrail was missi
 - There is no licence file, so the code is all rights reserved.
 
 ### Game Rules
-- Version 1 keeps the Meteors game loop exactly. A "keep versus reimagine" list will be added here with the design guardrails.
+- The game design document, docs/design.md, holds the agreed design. Build to it.
+- Its heritage and changes table records what is kept from the classic game and what is changed.
+- A change to the design is Steve's decision. Propose it, and update the design document only when he approves.
 
 ### Style
 - The games are treated as art. The look matters as much as the rules.
-- The aim is retro arcade character with modern smoothness. Low-poly models keep the retro feel. 3D, smooth motion and a steady frame rate make it modern. A frame-rate target will be set with the design guardrails.
+- The aim is retro arcade character with modern smoothness. Low-poly models keep the retro feel. 3D, smooth motion and a steady frame rate make it modern. A frame-rate target will be set in the design document.
 - Low-poly 3D models on a 2D backdrop, with shader effects.
 - No pixel art.
 - Every game has its own name and look. Never use a trademarked name, or copy assets from the original games.
@@ -149,6 +160,8 @@ Steve thinks in objects and reusable components, and knows Godot's scene tree an
 - Keep each object's rules separate from how it is drawn, so that game rules can be tested without drawing anything. No strict framework is required: the aim is clarity.
 - Game objects such as the asteroid must be reusable in other contexts: the home scene and later games in the series.
 - Peer game objects, such as an asteroid and the score, talk through interfaces and events, not direct references to each other. A scene may hold references to the objects it contains.
+- Use object pools for objects that are created and removed often, such as rock pieces, bullets and debris.
+- Keep every number that sets the feel of the game in one readable tuning file, separate from the code, as the design document describes.
 
 ## Communicating with Steve
 
