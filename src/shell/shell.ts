@@ -33,6 +33,8 @@ export interface GameScene extends Screen {
   readonly shipLaunched: Signal<GateFlight>;
   /** A level was cleared. The payload is the new level's number. */
   readonly levelCleared: Signal<number>;
+  /** The game was paused, or carries on. */
+  readonly paused: Signal<boolean>;
   /** The game is over, with its final score. */
   readonly ended: Signal<number>;
 }
@@ -54,6 +56,7 @@ export interface ShellFrame {
   setHighScore(score: number): void;
   resetHighScore(score: number): void;
   setLevel(level: number): void;
+  setPaused(on: boolean): void;
   resetLevel(level?: number): void;
   setLives(count: number): void;
   launchLife(flight: GateFlight): void;
@@ -260,6 +263,7 @@ export class Shell {
       if (score > this.#best()) this.#options.frame.setHighScore(score);
     });
     game.levelChanged.connect((level) => this.#options.frame.setLevel(level));
+    game.paused.connect((on) => this.#options.frame.setPaused(on));
     game.livesChanged.connect((lives) => this.#options.frame.setLives(lives));
     // The frame's letters shake when the ship is destroyed.
     game.shipLost.connect(() => this.#options.frame.shake());
@@ -273,6 +277,7 @@ export class Shell {
 
   #gameOver(score: number): void {
     this.#options.frame.setPulsing(false);
+    this.#options.frame.setPaused(false);
     this.#options.frame.setLives(this.#options.startingLives);
     if (!this.#table.qualifies(score)) {
       this.#showMenu();

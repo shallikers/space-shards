@@ -824,3 +824,30 @@ describe('Review fixes for breaking apart', () => {
     expect(performance.now() - started).toBeLessThan(250);
   });
 });
+
+describe('Play-testing fixes', () => {
+  it('steers a rock back that has drifted out of sight along an edge, so the level can be finished', () => {
+    const round = startPlaying(4);
+    // Outside the left edge, drifting straight up: it would never come in on its own.
+    const rock = rockAt(2, 5, { x: -bounds.halfWidth - 3, y: 0, vx: 0, vy: 1.5 });
+    rock.entering = true;
+    onlyRock(round, rock);
+    round.invulnerableLeft = 1000;
+    let seen = false;
+    run(play.round.lostRockSeconds + 6, (dt) => {
+      round.update(dt, still);
+      if (Math.abs(rock.x) < bounds.halfWidth && Math.abs(rock.y) < bounds.halfHeight) seen = true;
+    });
+    expect(seen).toBe(true);
+  });
+
+  it('removes a rock whose position has gone wrong, and the level still ends', () => {
+    const round = startPlaying(4);
+    onlyRock(round, rockAt(2, 5, { x: Number.NaN, y: 0, vx: 0, vy: 0 }));
+    let cleared = 0;
+    round.levelCleared.connect(() => cleared++);
+    run(play.round.levelPauseSeconds + 0.5, (dt) => round.update(dt, still));
+    expect(round.rocks.some((rock) => Number.isNaN(rock.x))).toBe(false);
+    expect(cleared).toBe(1);
+  });
+});

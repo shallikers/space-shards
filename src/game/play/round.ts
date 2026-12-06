@@ -28,6 +28,8 @@ export interface RoundSettings {
   readonly respawnSeconds: number;
   readonly safeDistance: number;
   readonly clearPush: number;
+  /** A rock wholly out of sight for this long, in seconds, is steered back onto the screen. */
+  readonly lostRockSeconds: number;
   readonly extraLifeEvery: number;
   readonly gameOverSeconds: number;
 }
@@ -180,6 +182,8 @@ export class Round {
   readonly #options: RoundOptions;
   readonly #random: SeededRandom;
   #timer = 0;
+  /** How long each rock has been wholly out of sight, in seconds. */
+  readonly #lostFor = new Map<Rock, number>();
   /** Seconds of play before the next saucer comes. */
   #saucerWait: number;
   #flight = { fromX: 0, fromY: 0, fromAngle: 0 };
@@ -252,6 +256,7 @@ export class Round {
     }
     this.bullets.update(seconds);
     for (const rock of this.rocks) rock.update(seconds);
+    this.#findLostRocks(seconds);
     this.#flySaucer(seconds);
     if (this.state === 'exploding' || this.state === 'launching' || this.state === 'arriving') this.#clearTheMiddle(seconds);
     this.#rocksMeetRocks();
@@ -680,6 +685,34 @@ export class Round {
       rock.vx += away.x * clearPush * seconds;
       rock.vy += away.y * clearPush * seconds;
     }
+  }
+
+  /**
+   * A safety net, so a level can always be finished. A rock whose position
+   * has gone wrong is removed, and a rock that has been wholly out of sight
+   * for a while is steered straight back towards the middle.
+   */
+  #findLostRocks(seconds: number): void {
+    const { halfWidth, halfHeight } = this.#options.bounds;
+    for (const rock of [...this.rocks]) {
+      if (![rock.x, rock.y, rock.vx, rock.vy].every(Number.isFinite)) {
+        this.#lostFor.delete(rock);
+        this.#removeRock(rock);
+        this.rockBurst.emit(rock);
+        continue;
+      }
+      const hidden = Math.abs(rock.x) - rock.radius >= halfWidth || Math.abs(rock.y) - rock.radius >= halfHeight;
+      const lost = hidden ? (this.#lostFor.get(rock) ?? 0) + seconds : 0;
+      this.#lostFor.set(rock, lost);
+      if (lost < this.#options.round.lostRockSeconds) continue;
+      const distance = Math.hypot(rock.x, rock.y) || 1;
+      const speed = Math.max(rock.speed, 1);
+      rock.vx = (-rock.x / distance) * speed;
+      rock.vy = (-rock.y / distance) * speed;
+      rock.entering = true;
+      this.#lostFor.set(rock, 0);
+    }
+    for (const rock of this.#lostFor.keys()) if (!this.rocks.includes(rock)) this.#lostFor.delete(rock);
   }
 
   /** Whether no rock is near the middle, where the ship arrives. */

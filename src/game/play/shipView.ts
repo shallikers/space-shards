@@ -15,7 +15,7 @@ export interface ShipViewSettings {
   readonly invulnerable: { readonly look: InvulnerableLook; readonly colour: number };
 }
 
-/** In the last second of invulnerability, the effect flickers to warn that it is ending. */
+/** In the last second of invulnerability, the shell and the glow fade out, and the classic flash blinks faster, to warn that it is ending. */
 const WARNING_SECONDS = 1;
 
 /**
@@ -72,19 +72,21 @@ export class ShipView {
   #showInvulnerable(left: number): void {
     const { look, colour } = this.#settings.invulnerable;
     const on = left > 0;
-    // Steady at first, then flickering faster in the last second.
+    // The classic flash blinks, faster in the last second.
     const rate = left < WARNING_SECONDS ? 16 : 7;
     const blink = Math.sin(this.#time * rate * Math.PI) > 0;
-    const pulse = 0.5 + 0.5 * Math.sin(this.#time * 6);
     this.#model.object.visible = !(on && look === 'flash' && !blink);
-    this.#shield.visible = on && look === 'shield' && (left >= WARNING_SECONDS || blink);
+    // The shell and the glow breathe gently, and fade smoothly away over the last second, with no flicker.
+    const pulse = 0.5 + 0.5 * Math.sin(this.#time * 3);
+    const fade = Math.min(1, left / WARNING_SECONDS);
+    this.#shield.visible = on && look === 'shield';
     if (this.#shield.visible) {
-      this.#shield.scale.setScalar(1 + 0.05 * pulse);
+      this.#shield.scale.setScalar(1 + 0.04 * pulse);
       this.#shield.rotation.z = this.#time * 0.6;
-      this.#shield.material.opacity = 0.16 + 0.12 * pulse;
+      this.#shield.material.opacity = (0.2 + 0.08 * pulse) * fade;
     }
-    const glowing = on && look === 'glow' && (left >= WARNING_SECONDS || blink);
-    this.#model.setHighlight(glowing ? 0.35 + 0.35 * pulse : 0, colour);
+    const glowing = on && look === 'glow';
+    this.#model.setHighlight(glowing ? (0.35 + 0.35 * pulse) * fade : 0, colour);
   }
 
   dispose(): void {

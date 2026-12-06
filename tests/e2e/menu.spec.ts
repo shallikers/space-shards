@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** The shell's testing aid, available with ?debug in the address. */
-type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; screen: { round?: { score: number } } } } };
+type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; screen: { round?: { score: number }; isPaused?: boolean } } } };
 
 async function screenName(page: Page): Promise<string | undefined> {
   return page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screenName);
@@ -36,7 +36,7 @@ async function playAreaPoint(page: Page, x: number, y: number): Promise<{ x: num
   return { x: area.x + area.width * x, y: area.y + area.height * y };
 }
 
-test('START on the menu leads through READY PLAYER ONE into the game, and Escape quits back', async ({ page }) => {
+test('START on the menu leads through READY PLAYER ONE into the game; Escape pauses, and Enter then quits back', async ({ page }) => {
   const errors = await openMenu(page);
   await page.keyboard.press('Enter');
   expect(await screenName(page)).toBe('ready');
@@ -44,7 +44,20 @@ test('START on the menu leads through READY PLAYER ONE into the game, and Escape
   await page.waitForTimeout(2500);
   await page.screenshot({ path: 'screenshots/game-start.png' });
   await page.keyboard.press('Escape');
-  // No score was made, so the game goes straight back to the menu.
+  await page.waitForTimeout(300);
+  // Escape pauses: the game stays, and nothing moves.
+  expect(await screenName(page)).toBe('game');
+  const paused = await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screen.isPaused);
+  expect(paused).toBe(true);
+  await page.screenshot({ path: 'screenshots/game-paused.png' });
+  // Escape again carries on.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screen.isPaused)).toBe(false);
+  // Pause, then Enter quits. No score was made, so the game goes straight back to the menu.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
   await waitFor(page, 'menu');
   expect(errors).toEqual([]);
 });
@@ -102,6 +115,7 @@ test('a high score is entered with three letters, and survives a reload', async 
     if (round) round.score = 60000;
   });
   await press(page, 'Escape');
+  await press(page, 'Enter');
   expect(await screenName(page)).toBe('initials');
   // Up once makes B, then move on; up twice makes C; then A.
   for (const key of ['ArrowUp', 'Enter', 'ArrowUp', 'ArrowUp', 'Enter', 'Enter']) {

@@ -98,6 +98,11 @@ export class ArcadeFrame {
   }
 
   /** Roll the level on to a new number. */
+  /** Show PAUSED in place of the level, or the level again. */
+  setPaused(on: boolean): void {
+    this.#art.setPaused(on);
+  }
+
   setLevel(level: number): void {
     this.#art.setLevel(level);
   }

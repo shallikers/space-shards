@@ -49,6 +49,8 @@ export interface ShardsLook {
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
   /** The saucer's look, and its morse message in dots and dashes, with the length of one dot in seconds. */
   readonly saucer: SaucerLook & { readonly morse: string; readonly morseUnit: number };
+  /** The hint shown in the play area while the game is paused, below the ship. */
+  readonly pauseHint: string;
   /** The points that show where a saucer was shot down: how tall, and for how long. */
   readonly points: { readonly height: number; readonly seconds: number };
   /** The pieces a shot-down saucer breaks into, for each of its colours: how many, and how much faster, bigger and brighter than rock dust. */
@@ -84,6 +86,7 @@ export class ShardsGame implements GameScene {
   readonly shipLaunched = new Signal<GateFlight>();
   readonly levelCleared = new Signal<number>();
   readonly ended = new Signal<number>();
+  readonly paused = new Signal<boolean>();
   readonly round: Round;
 
   readonly #kit: ScreenKit;
@@ -106,6 +109,8 @@ export class ShardsGame implements GameScene {
   #points: { view: TextView; until: number }[] = [];
   readonly #halfWidth: number;
   #started = false;
+  /** While paused, nothing moves, and the hint shows how to carry on or quit. */
+  #pause: TextView | undefined;
 
   constructor(kit: ScreenKit, controls: HeldActions, seed: number, options: RoundOptions, look: ShardsLook, sounds: GameSounds = SILENT) {
     this.#kit = kit;
@@ -267,6 +272,7 @@ export class ShardsGame implements GameScene {
       this.#started = true;
       this.round.start();
     }
+    if (this.#pause) return;
     this.#clock += seconds;
     const held = this.#controls;
     const round = this.round;
@@ -305,15 +311,42 @@ export class ShardsGame implements GameScene {
     shown.view.update(shown.morse.isOn);
   }
 
+  /** Whether the game is paused. */
+  get isPaused(): boolean {
+    return this.#pause !== undefined;
+  }
+
+  /**
+   * Escape pauses the game and carries on again. While paused, Enter quits,
+   * so the game is never ended by a single stray key.
+   */
   onAction(action: Action): void {
-    if (action === 'select') this.round.fire();
-    else if (action === 'back') this.round.quit();
+    if (action === 'back') this.#setPaused(!this.#pause);
+    else if (action === 'select') {
+      if (this.#pause) {
+        this.#setPaused(false);
+        this.round.quit();
+      } else this.round.fire();
+    }
   }
 
   onPointerMove(): void {}
 
   onPointerPress(): void {
-    this.round.fire();
+    if (!this.#pause) this.round.fire();
+  }
+
+  #setPaused(on: boolean): void {
+    if (on === this.isPaused) return;
+    if (on) {
+      this.#pause = addText(this.#kit, this.object, this.#look.pauseHint, this.#look.headingHeight * 0.4, -this.#kit.height * 0.2, this.#kit.bright);
+      this.#pause.object.position.z = ABOVE_ROCKS + 1;
+    } else if (this.#pause) {
+      this.object.remove(this.#pause.object);
+      this.#pause.dispose();
+      this.#pause = undefined;
+    }
+    this.paused.emit(on);
   }
 
   dispose(): void {
@@ -328,6 +361,9 @@ export class ShardsGame implements GameScene {
     this.#removeSaucer();
     for (const shown of this.#points) shown.view.dispose();
     this.#points = [];
+    this.#pause?.dispose();
+    this.#pause = undefined;
+    this.paused.clear();
     for (const signal of [this.scoreChanged, this.levelChanged, this.livesChanged, this.shipLaunched, this.levelCleared, this.ended]) {
       signal.clear();
     }

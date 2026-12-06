@@ -186,6 +186,8 @@ export const tuning = {
       levelLabel: 'LEVEL',
       /** How many digits the level shows, with a zero in front. */
       levelDigits: 2,
+      /** Shown in place of the level while the game is paused. */
+      pausedLabel: 'PAUSED',
       /** How many digits the score shows, with zeros in front. */
       digits: 6,
       /** Height of the score's letters. */
@@ -659,7 +661,7 @@ export const tuning = {
        * puts a faceted bubble round it, and 'glow' lights the ship gold. Add
        * ?shield=flash (or shield or glow) to the address to try each.
        */
-      look: 'glow' as 'flash' | 'shield' | 'glow',
+      look: 'shield' as 'flash' | 'shield' | 'glow',
       /** Colour of the shield and the glow. */
       colour: 0xffd24a,
     },
@@ -725,6 +727,8 @@ export const tuning = {
       safeDistance: 4.5,
       /** While the ship is away after a crash, rocks near the middle are pushed away by this much, in units per second, every second. */
       clearPush: 5,
+      /** A safety net: a rock wholly out of sight for this many seconds is steered back towards the middle, so a level can always be finished. */
+      lostRockSeconds: 4,
       /** An extra life every this many points. */
       extraLifeEvery: 10000,
       /** How long GAME OVER shows before the shell takes over, in seconds. */
