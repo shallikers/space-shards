@@ -19,8 +19,14 @@ export const tuning = {
      */
     roughness: 0.28,
 
-    /** Speed of the gentle rest spin that every rock always has, in turns per second. */
-    restSpinSpeed: 0.06,
+    /**
+     * Every rock always has a gentle rest spin. Its seed picks the speed from
+     * this range, in turns per second.
+     */
+    restSpinSpeed: {
+      slowest: 0.03,
+      fastest: 0.1,
+    },
   },
 } as const;
 

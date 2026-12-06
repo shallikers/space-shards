@@ -81,10 +81,10 @@ Every hit must be felt by the player, even when the rock does not split. The pla
 - **Knock.** The hit also pushes the rock away, as Newtonian physics says. A large rock is knocked less than a small one.
 - **Movement stays 2D.** Rocks move only across the flat playfield. Their spin is full 3D.
 - **Settling.** Both spin and speed then ease back, as if the rock were moving through a medium:
-    - spin eases back to a gentle rest spin about the rock's new axis
+    - spin eases back to the rock's own rest spin speed, about its new axis
     - speed eases back to the rock's standard drift speed
 
-Every rock always has a gentle rest spin, so the field never looks still. After a few hits, each rock tumbles differently from how it started.
+Every rock always has a gentle rest spin, so the field never looks still. Each rock's seed sets the axis and the speed of its rest spin. The speed falls within a range set in the tuning file, so no two rocks turn alike. After a few hits, each rock tumbles differently from how it started.
 
 ### 2.6 Destruction
 
@@ -107,7 +107,7 @@ The tuning file holds at least:
 - the range of pieces each size breaks into
 - drift speed, for each size band
 - the strength of the spin and the knock from a hit
-- the rest spin speed
+- the slowest and fastest rest spin speeds
 - how quickly spin and speed settle back
 - the debris fade time
 - the score for each size band
