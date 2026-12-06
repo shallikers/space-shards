@@ -2,7 +2,7 @@ import { Group } from 'three';
 import type { Action, HeldActions } from '../core/input';
 import { SeededRandom } from '../core/random';
 import { Signal } from '../core/signal';
-import type { GameScene } from '../shell/shell';
+import type { GameScene, GateFlight } from '../shell/shell';
 import type { ScreenKit } from '../shell/screens/screen';
 import { addText } from '../shell/screens/text';
 import type { TextView } from '../shell/text/textView';
@@ -12,9 +12,14 @@ import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
 import type { Rock } from './play/rock';
 import { RockView } from './play/rockView';
-import { Round, type RoundOptions } from './play/round';
+import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
 import { ShipModel, type ShipColours } from './ship/shipModel';
+
+/** A flight in play-area units, measured instead in half-heights of the play area, as the frame expects. */
+function toGateFlight(flight: ShipFlight, halfHeight: number): GateFlight {
+  return { seconds: flight.seconds, x: flight.x / halfHeight, y: flight.y / halfHeight, vx: flight.vx / halfHeight, vy: flight.vy / halfHeight };
+}
 
 /** How the game looks: colours and sizes for the views, from the tuning file. */
 export interface ShardsLook {
@@ -61,8 +66,8 @@ export class ShardsGame implements GameScene {
   readonly levelChanged = new Signal<number>();
   readonly livesChanged = new Signal<number>();
   readonly shipLost = new Signal();
-  readonly shipLaunched = new Signal<number>();
-  readonly shipLanding = new Signal<number>();
+  readonly shipLaunched = new Signal<GateFlight>();
+  readonly shipLanding = new Signal<GateFlight>();
   readonly levelCleared = new Signal<number>();
   readonly ended = new Signal<number>();
   readonly round: Round;
@@ -105,8 +110,8 @@ export class ShardsGame implements GameScene {
     round.scoreChanged.connect((score) => this.scoreChanged.emit(score));
     round.levelChanged.connect((level) => this.levelChanged.emit(level));
     round.reserveChanged.connect((reserve) => this.livesChanged.emit(reserve));
-    round.shipLaunched.connect((seconds) => this.shipLaunched.emit(seconds));
-    round.shipLanding.connect((seconds) => this.shipLanding.emit(seconds));
+    round.shipLaunched.connect((flight) => this.shipLaunched.emit(toGateFlight(flight, options.bounds.halfHeight)));
+    round.shipLanding.connect((flight) => this.shipLanding.emit(toGateFlight(flight, options.bounds.halfHeight)));
     round.levelCleared.connect((level) => {
       this.#showMessage(`LEVEL ${String(level).padStart(2, '0')}`);
       this.levelCleared.emit(level);
@@ -205,7 +210,7 @@ export class ShardsGame implements GameScene {
     });
     // The level's number shows only while it is celebrated.
     if (round.state !== 'celebrating' && round.state !== 'gameOver' && round.state !== 'ended') this.#hideMessage();
-    this.#shipView.object.visible = round.shipVisible;
+    this.#shipView.object.visible = round.shipShown;
     this.#shipView.update(seconds, round.invulnerableLeft);
     this.#bulletsView.update();
     for (const view of this.#rockViews.values()) view.update();

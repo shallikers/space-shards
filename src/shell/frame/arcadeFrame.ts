@@ -1,4 +1,4 @@
-import { FrameArt, type FrameArtSettings, type FrameCorner } from './frameArt';
+import { FrameArt, type FrameArtSettings, type FrameCorner, type GateFlight } from './frameArt';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
 
 /** What the frame shows. A later game in the series passes its own words, colours and riders. */
@@ -93,13 +93,13 @@ export class ArcadeFrame {
   }
 
   /** Send a ship from the lives counter flying into the play area's top right corner. */
-  launchLife(seconds: number): void {
-    this.#art.launchLife(seconds);
+  launchLife(flight: GateFlight): void {
+    this.#art.launchLife(flight);
   }
 
   /** Bring a ship flying from the play area's top right corner back into the lives counter. */
-  landLife(seconds: number): void {
-    this.#art.landLife(seconds);
+  landLife(flight: GateFlight): void {
+    this.#art.landLife(flight);
   }
 
   /** Roll the level on to a new number. */

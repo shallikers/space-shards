@@ -1,7 +1,9 @@
 import type { Object3D } from 'three';
 import type { Action, Input } from '../core/input';
 import type { Signal } from '../core/signal';
-import type { FrameCorner } from './frame/frameArt';
+import type { FrameCorner, GateFlight } from './frame/frameArt';
+
+export type { GateFlight };
 import { HighScoreTable, type ScoreStore } from './scores/highScores';
 import { AttractScreen, type AttractLook } from './screens/attractScreen';
 import { CreditsScreen, type CreditLine, type CreditsLook } from './screens/creditsScreen';
@@ -27,10 +29,10 @@ export interface GameScene extends Screen {
   readonly livesChanged: Signal<number>;
   /** The player's ship was destroyed. */
   readonly shipLost: Signal;
-  /** A ship leaves the lives counter for the play area, taking this many seconds. */
-  readonly shipLaunched: Signal<number>;
-  /** The ship leaves the play area for the lives counter, taking this many seconds. */
-  readonly shipLanding: Signal<number>;
+  /** A ship leaves the lives counter for the play area. */
+  readonly shipLaunched: Signal<GateFlight>;
+  /** The ship leaves the play area for the lives counter. */
+  readonly shipLanding: Signal<GateFlight>;
   /** A level was cleared. The payload is the new level's number. */
   readonly levelCleared: Signal<number>;
   /** The game is over, with its final score. */
@@ -56,8 +58,8 @@ export interface ShellFrame {
   setLevel(level: number): void;
   resetLevel(level?: number): void;
   setLives(count: number): void;
-  launchLife(seconds: number): void;
-  landLife(seconds: number): void;
+  launchLife(flight: GateFlight): void;
+  landLife(flight: GateFlight): void;
   shake(): void;
   recede(): void;
 }
@@ -260,8 +262,8 @@ export class Shell {
     game.livesChanged.connect((lives) => this.#options.frame.setLives(lives));
     // The frame's letters shake when the ship is destroyed.
     game.shipLost.connect(() => this.#options.frame.shake());
-    game.shipLaunched.connect((seconds) => this.#options.frame.launchLife(seconds));
-    game.shipLanding.connect((seconds) => this.#options.frame.landLife(seconds));
+    game.shipLaunched.connect((flight) => this.#options.frame.launchLife(flight));
+    game.shipLanding.connect((flight) => this.#options.frame.landLife(flight));
     // The frame's letters recede into the distance and come back to celebrate a cleared level.
     game.levelCleared.connect(() => this.#options.frame.recede());
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));

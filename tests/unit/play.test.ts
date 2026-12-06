@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { Asteroid } from '../../src/game/asteroid/asteroid';
 import { Bullets } from '../../src/game/play/bullets';
 import { Rock, type RockSize } from '../../src/game/play/rock';
-import { Round, type RoundOptions } from '../../src/game/play/round';
+import { Round, type RoundOptions, type ShipFlight } from '../../src/game/play/round';
 import { Ship } from '../../src/game/play/ship';
 import { wrap } from '../../src/game/play/wrap';
 import { tuning } from '../../src/tuning';
@@ -236,7 +236,7 @@ describe('Round', () => {
     const round = new Round(1, roundOptions());
     const launches: number[] = [];
     const reserves: number[] = [];
-    round.shipLaunched.connect((seconds) => launches.push(seconds));
+    round.shipLaunched.connect((flight) => launches.push(flight.seconds));
     round.reserveChanged.connect((n) => reserves.push(n));
     round.start();
     expect(launches).toEqual([play.round.launchSeconds]);
@@ -356,6 +356,51 @@ describe('Round', () => {
     run(play.round.gameOverSeconds, (dt) => round.update(dt, still));
     expect(round.state).toBe('ended');
     expect(finalScore).toBe(round.score);
+  });
+
+  it('hands the ship over at the corner nose first, at the same speed in the frame and the game', () => {
+    const round = new Round(1, roundOptions());
+    const flights: ShipFlight[] = [];
+    round.shipLaunched.connect((flight) => flights.push(flight));
+    round.start();
+    const flight = flights[0];
+    if (!flight) throw new Error('No flight was sent');
+    expect(flight.x).toBeCloseTo(bounds.halfWidth, 6);
+    expect(flight.y).toBeCloseTo(bounds.halfHeight, 6);
+    expect(Math.hypot(flight.vx, flight.vy)).toBeCloseTo(play.round.gateSpeed, 6);
+    // Heading for the middle.
+    expect(flight.vx * flight.x + flight.vy * flight.y).toBeLessThan(0);
+    run(play.round.launchSeconds, (dt) => round.update(dt, still));
+    while (round.state === 'launching') round.update(0.001, still);
+    // The game picks up where the frame leaves off: same place, same velocity, and pointing the way it goes.
+    const startX = round.ship.x;
+    const startY = round.ship.y;
+    expect(Math.hypot(startX - flight.x, startY - flight.y)).toBeLessThan(0.05);
+    const direction = { x: -Math.sin(round.ship.angle), y: Math.cos(round.ship.angle) };
+    expect(direction.x * flight.vx + direction.y * flight.vy).toBeCloseTo(play.round.gateSpeed, 3);
+    round.update(0.01, still);
+    const speed = Math.hypot(round.ship.x - startX, round.ship.y - startY) / 0.01;
+    expect(speed).toBeGreaterThan(play.round.gateSpeed * 0.9);
+    expect(speed).toBeLessThan(play.round.gateSpeed * 1.2);
+  });
+
+  it('flies the ship out across the corner at the gate speed, and keeps drawing it a moment as the frame takes over', () => {
+    const round = startPlaying(6);
+    const flights: ShipFlight[] = [];
+    round.shipLanding.connect((flight) => flights.push(flight));
+    round.rocks.splice(0);
+    run(play.round.levelPauseSeconds + play.round.departSeconds + 0.05, (dt) => round.update(dt, still));
+    const flight = flights[0];
+    if (!flight) throw new Error('No flight was sent');
+    expect(flight.x).toBeCloseTo(bounds.halfWidth, 6);
+    expect(flight.y).toBeCloseTo(bounds.halfHeight, 6);
+    expect(Math.hypot(flight.vx, flight.vy)).toBeCloseTo(play.round.gateSpeed, 3);
+    expect(round.state).toBe('landing');
+    expect(round.shipVisible).toBe(false);
+    expect(round.shipShown).toBe(true);
+    expect(round.ship.x).toBeGreaterThan(bounds.halfWidth);
+    run(0.3, (dt) => round.update(dt, still));
+    expect(round.shipShown).toBe(false);
   });
 
   it('when a level is clear, flies the ship home, celebrates, then starts the next level with more rocks', () => {

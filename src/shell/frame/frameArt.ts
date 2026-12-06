@@ -141,15 +141,81 @@ export interface FrameArtSettings {
 /** One life's icon in the frame, such as a small model of the player's ship. The game makes these. */
 export interface FrameLifeIcon {
   readonly object: Object3D;
+  /** Light the engines, from 0 (off) to 1, if the icon has any. */
+  setThrust?(amount: number): void;
   dispose(): void;
 }
 
-/** A flight between two points, from start to end over a number of seconds. */
-interface Flight {
-  readonly fromX: number;
-  readonly fromY: number;
+/**
+ * A ship's flight between the play area and the frame, as it crosses the
+ * play area's corner. Places and speeds are in half-heights of the play
+ * area, measured from its middle, with y up.
+ */
+export interface GateFlight {
+  /** How long the frame's part of the flight takes, in seconds. */
   readonly seconds: number;
+  /** Where the ship crosses. */
+  readonly x: number;
+  readonly y: number;
+  /** How fast it is going as it crosses, per second. */
+  readonly vx: number;
+  readonly vy: number;
+}
+
+/**
+ * A life icon's flight between its place in the counter and the play area's
+ * corner. It follows a smooth curve that starts and ends at the given
+ * velocities, in frame units per second. The ship always points the way it
+ * is going, and leans upright again only at rest in the counter.
+ */
+interface Flight {
+  readonly kind: 'launch' | 'land';
+  readonly from: { x: number; y: number };
+  /** The far end. A landing flight ends at the icon's place, which may move, so it has none. */
+  readonly to: { x: number; y: number } | null;
+  readonly startVelocity: { x: number; y: number };
+  readonly endVelocity: { x: number; y: number };
+  readonly seconds: number;
+  /** The icon's roll at the start, about its long axis. */
+  readonly startRoll: number;
   age: number;
+}
+
+/**
+ * After a launching ship crosses the corner, its icon keeps going this long,
+ * hidden under the play area, so the ship slides in rather than popping in.
+ */
+const HANDOVER_SECONDS = 0.25;
+/** The share of a launch spent turning from upright to face the way it goes. */
+const LAUNCH_TURN = 0.35;
+/** The share of a landing, at its end, spent turning back upright. */
+const LAND_TURN = 0.4;
+
+function smoothstep(t: number): number {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+}
+
+/** A point on a cubic curve from a to b, leaving a with velocity va and reaching b with vb (both per whole flight). */
+function curvePoint(t: number, a: number, b: number, va: number, vb: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * va + (-2 * t3 + 3 * t2) * b + (t3 - t2) * vb;
+}
+
+/** How fast curvePoint() is moving at t, per whole flight. */
+function curveRate(t: number, a: number, b: number, va: number, vb: number): number {
+  return (6 * t * t - 6 * t) * a + (3 * t * t - 4 * t + 1) * va + (-6 * t * t + 6 * t) * b + (3 * t * t - 2 * t) * vb;
+}
+
+/** The turn about z that points a ship, modelled nose up, along a velocity. */
+function headingOf(x: number, y: number): number {
+  return Math.atan2(-x, y);
+}
+
+/** Blend two angles the short way round. */
+function blendAngle(from: number, to: number, share: number): number {
+  return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
 }
 
 /** One lives icon: its model, the holder that places and leans it, how fast it spins, and any flight it is on. */
@@ -323,25 +389,40 @@ export class FrameArt {
   }
 
   /**
-   * Send the right-hand ship in the lives counter flying to the play area's
+   * Send the left-hand ship in the lives counter flying to the play area's
    * top right corner, where it leaves the frame and enters the game. The
    * others slide along to stay centred.
    */
-  launchLife(seconds: number): void {
-    const slot = this.#lifeIcons.pop();
+  launchLife(flight: GateFlight): void {
+    // The left-hand ship is nearest the corner, so its path crosses no others.
+    const slot = this.#lifeIcons.shift();
     if (!slot) return;
-    slot.flight = { fromX: slot.holder.position.x, fromY: slot.holder.position.y, seconds, age: 0 };
+    const from = { x: slot.holder.position.x, y: slot.holder.position.y };
+    const to = this.#playPoint(flight.x, flight.y);
+    const velocity = this.#limitSpeed(this.#playVector(flight.vx, flight.vy), from, to, flight.seconds);
+    slot.flight = {
+      kind: 'launch', from, to, startVelocity: { x: 0, y: 0 }, endVelocity: velocity,
+      seconds: flight.seconds, startRoll: slot.icon.object.rotation.y, age: 0,
+    };
     this.#leavingIcons.push(slot);
   }
 
-  /** Bring a ship flying from the play area's top right corner to the end of the lives counter. */
-  landLife(seconds: number): void {
+  /** Bring a ship flying from the play area's top right corner to the left-hand end of the lives counter. */
+  landLife(flight: GateFlight): void {
     const total = this.#lifeIcons.length + 1;
-    const slot = this.#makeIcon(total - 1, total);
-    const gate = this.#gate();
-    slot.holder.position.set(gate.x, gate.y, 0);
-    slot.flight = { fromX: gate.x, fromY: gate.y, seconds, age: 0 };
-    this.#lifeIcons.push(slot);
+    const slot = this.#makeIcon(0, total);
+    const from = this.#playPoint(flight.x, flight.y);
+    const place = this.#lifeSlot(0, total);
+    const velocity = this.#limitSpeed(this.#playVector(flight.vx, flight.vy), from, place, flight.seconds);
+    slot.holder.position.set(from.x, from.y, 0);
+    slot.holder.rotation.z = headingOf(velocity.x, velocity.y);
+    slot.icon.object.rotation.y = 0;
+    slot.icon.setThrust?.(1);
+    slot.flight = {
+      kind: 'land', from, to: null, startVelocity: velocity, endVelocity: { x: 0, y: 0 },
+      seconds: flight.seconds, startRoll: 0, age: 0,
+    };
+    this.#lifeIcons.unshift(slot);
   }
 
   #makeIcon(i: number, total: number): LifeSlot {
@@ -375,10 +456,32 @@ export class FrameArt {
     return { x: centre.x + (i - (total - 1) / 2) * lives.spacing, y: centre.y };
   }
 
-  /** The play area's top right corner, where ships pass between the frame and the game. */
-  #gate(): { x: number; y: number } {
+  /** The play area's middle, and its half-height, in frame units. */
+  #playScale(): { x: number; y: number; half: number } {
     const play = this.#layout.playArea;
-    return this.#toFrame(play.x + play.width, play.y);
+    const middle = this.#toFrame(play.x + play.width / 2, play.y + play.height / 2);
+    const top = this.#toFrame(play.x + play.width / 2, play.y);
+    return { x: middle.x, y: middle.y, half: top.y - middle.y };
+  }
+
+  /** A place given in play-area half-heights from its middle, in frame units. */
+  #playPoint(x: number, y: number): { x: number; y: number } {
+    const scale = this.#playScale();
+    return { x: scale.x + x * scale.half, y: scale.y + y * scale.half };
+  }
+
+  /** A velocity given in play-area half-heights per second, in frame units per second. */
+  #playVector(x: number, y: number): { x: number; y: number } {
+    const { half } = this.#playScale();
+    return { x: x * half, y: y * half };
+  }
+
+  /** Slow a velocity, if need be, so a curve between these points does not overshoot and loop back. */
+  #limitSpeed(velocity: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }, seconds: number): { x: number; y: number } {
+    const most = (2 * Math.hypot(b.x - a.x, b.y - a.y)) / seconds;
+    const speed = Math.hypot(velocity.x, velocity.y);
+    const share = speed > most ? most / speed : 1;
+    return { x: velocity.x * share, y: velocity.y * share };
   }
 
   /** Move the lives icons on: flights follow their path, and resting icons slide to their places. */
@@ -388,30 +491,60 @@ export class FrameArt {
       const place = this.#lifeSlot(i, total);
       const position = slot.holder.position;
       if (slot.flight) {
-        const flight = slot.flight;
-        flight.age += seconds;
-        const t = Math.min(1, flight.age / flight.seconds);
-        const ease = 1 - (1 - t) ** 3;
-        position.set(flight.fromX + (place.x - flight.fromX) * ease, flight.fromY + (place.y - flight.fromY) * ease, 0);
-        if (t >= 1) slot.flight = null;
+        slot.flight.age += seconds;
+        if (this.#fly(slot, slot.flight, place)) slot.flight = null;
       } else {
         const ease = 1 - Math.exp(-8 * seconds);
         position.x += (place.x - position.x) * ease;
         position.y += (place.y - position.y) * ease;
       }
     });
-    const gate = this.#gate();
     this.#leavingIcons = this.#leavingIcons.filter((slot) => {
       const flight = slot.flight;
       if (!flight) return false;
       flight.age += seconds;
-      const t = Math.min(1, flight.age / flight.seconds);
-      const ease = t * t;
-      slot.holder.position.set(flight.fromX + (gate.x - flight.fromX) * ease, flight.fromY + (gate.y - flight.fromY) * ease, 0);
-      if (t < 1) return true;
+      const to = flight.to ?? flight.from;
+      if (flight.age <= flight.seconds) {
+        this.#fly(slot, flight, to);
+        return true;
+      }
+      // Past the corner: carry straight on, hidden under the play area, while the game takes over.
+      const over = flight.age - flight.seconds;
+      slot.holder.position.set(to.x + flight.endVelocity.x * over, to.y + flight.endVelocity.y * over, 0);
+      if (over < HANDOVER_SECONDS) return true;
       this.#removeIcon(slot);
       return false;
     });
+  }
+
+  /** Place, turn and light an icon on its flight. Returns true once the flight is over. */
+  #fly(slot: LifeSlot, flight: Flight, to: { x: number; y: number }): boolean {
+    const t = Math.min(1, flight.age / flight.seconds);
+    const { from, startVelocity: v0, endVelocity: v1, seconds } = flight;
+    slot.holder.position.set(
+      curvePoint(t, from.x, to.x, v0.x * seconds, v1.x * seconds),
+      curvePoint(t, from.y, to.y, v0.y * seconds, v1.y * seconds),
+      0,
+    );
+    const dx = curveRate(t, from.x, to.x, v0.x * seconds, v1.x * seconds);
+    const dy = curveRate(t, from.y, to.y, v0.y * seconds, v1.y * seconds);
+    // Point the way the ship is going. While it is all but still, keep the last heading.
+    const moving = Math.hypot(dx, dy) > 1e-6;
+    const heading = moving ? headingOf(dx, dy) : slot.holder.rotation.z;
+    const upright = (-this.#settings.lives.lean * Math.PI) / 180;
+    const icon = slot.icon;
+    if (flight.kind === 'launch') {
+      slot.holder.rotation.z = blendAngle(upright, heading, smoothstep(t / LAUNCH_TURN));
+      // Stop spinning and level out, to match the ship in the game.
+      const level = Math.round(flight.startRoll / (Math.PI * 2)) * Math.PI * 2;
+      icon.object.rotation.y = flight.startRoll + (level - flight.startRoll) * smoothstep(t / 0.8);
+      icon.setThrust?.(smoothstep(t / 0.2));
+    } else {
+      slot.holder.rotation.z = blendAngle(heading, upright, smoothstep((t - (1 - LAND_TURN)) / LAND_TURN));
+      // The engines go out as it slows into place.
+      icon.setThrust?.(1 - smoothstep(t / 0.4));
+    }
+    return t >= 1;
   }
 
   /** Roll the high score on to a new number, for example as the player beats it. */
@@ -539,7 +672,10 @@ export class FrameArt {
     }
     this.#placeRiders();
     for (const letter of this.#allLetters) letter.update(seconds);
-    for (const { icon, speed } of [...this.#lifeIcons, ...this.#leavingIcons]) icon.object.rotation.y += speed * Math.PI * 2 * seconds;
+    // Resting icons spin slowly. A launching one levels out instead.
+    for (const { icon, speed, flight } of [...this.#lifeIcons, ...this.#leavingIcons]) {
+      if (flight?.kind !== 'launch') icon.object.rotation.y += speed * Math.PI * 2 * seconds;
+    }
     this.#moveLifeIcons(seconds);
     for (const counter of [this.#score, this.#highScore, this.#level]) {
       counter.wheels.update(seconds);

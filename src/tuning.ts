@@ -528,6 +528,8 @@ export const tuning = {
       departSeconds: 1.2,
       /** How long it then takes to fly from the edge back to its place in the lives counter, in seconds. The frame draws this part. */
       landSeconds: 0.7,
+      /** How fast the ship crosses the play area's corner, in or out, in units per second. The frame and the game match it, so the handover is smooth. */
+      gateSpeed: 7,
       /** The pause after the ship is destroyed, while it explodes, before the next ship sets off, in seconds. */
       respawnSeconds: 2.6,
       /** The next ship flies in only once no rock is closer than this to the middle. */

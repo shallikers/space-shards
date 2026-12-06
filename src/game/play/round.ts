@@ -15,6 +15,8 @@ export interface RoundSettings {
   readonly arriveSeconds: number;
   readonly departSeconds: number;
   readonly landSeconds: number;
+  /** How fast the ship crosses the play area's corner on its way in or out, in units per second. */
+  readonly gateSpeed: number;
   readonly respawnSeconds: number;
   readonly safeDistance: number;
   readonly clearPush: number;
@@ -71,7 +73,39 @@ export type RoundState =
   | 'launching' | 'arriving' | 'playing' | 'departing' | 'landing' | 'celebrating' | 'exploding' | 'gameOver' | 'ended';
 
 /** Where ships enter and leave the play area: just past its top right corner, below the lives counter. */
-const GATE_OUTSIDE = 1.2;
+/**
+ * After the ship crosses the corner on its way out, it keeps going this long,
+ * so the part still inside the play area leaves smoothly while the frame
+ * draws the part outside.
+ */
+const HANDOVER_SECONDS = 0.25;
+
+/** A ship's flight between the play area and the frame, as it crosses the corner. */
+export interface ShipFlight {
+  /** How long the frame's part of the flight takes. */
+  readonly seconds: number;
+  /** Where the ship crosses, in play-area units from the middle. */
+  readonly x: number;
+  readonly y: number;
+  /** How fast it is going as it crosses, in units per second. */
+  readonly vx: number;
+  readonly vy: number;
+}
+
+/**
+ * Progress along a path that starts and ends at given speeds, as a cubic
+ * curve. t runs from 0 to 1; the speeds are in path lengths per t.
+ */
+function progress(t: number, startSpeed: number, endSpeed: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return -2 * t3 + 3 * t2 + startSpeed * (t3 - 2 * t2 + t) + endSpeed * (t3 - t2);
+}
+
+/** How fast progress() is changing at t. */
+function progressRate(t: number, startSpeed: number, endSpeed: number): number {
+  return -6 * t * t + 6 * t + startSpeed * (3 * t * t - 4 * t + 1) + endSpeed * (3 * t * t - 2 * t);
+}
 
 /**
  * One game, from the first level to game over: its rules, with no drawing.
@@ -100,9 +134,9 @@ export class Round {
   readonly shipFired = new Signal();
   readonly shipDestroyed = new Signal<ShipLoss>();
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
-  readonly shipLaunched = new Signal<number>();
+  readonly shipLaunched = new Signal<ShipFlight>();
   /** The ship leaves the play area for the lives counter. The payload is how long that flight takes. */
-  readonly shipLanding = new Signal<number>();
+  readonly shipLanding = new Signal<ShipFlight>();
   /** A level was cleared. The payload is the new level's number. */
   readonly levelCleared = new Signal<number>();
   /** The last life is gone. GAME OVER shows until the round ends. */
@@ -145,10 +179,15 @@ export class Round {
     return this.lives - (away ? 1 : 0);
   }
 
-  /** The point just outside the play area's top right corner, where ships come and go. */
+  /** Whether to draw the ship. It stays drawn for a moment after it crosses the corner on its way out. */
+  get shipShown(): boolean {
+    return this.shipVisible || (this.state === 'landing' && this.#timer < HANDOVER_SECONDS);
+  }
+
+  /** The play area's top right corner, where ships come and go. */
   get gate(): { x: number; y: number } {
     const { halfWidth, halfHeight } = this.#options.bounds;
-    return { x: halfWidth + GATE_OUTSIDE, y: halfHeight + GATE_OUTSIDE };
+    return { x: halfWidth, y: halfHeight };
   }
 
   /** Start the first level. Call once, after connecting to the signals. */
@@ -211,12 +250,12 @@ export class Round {
         break;
       case 'departing':
         this.#flyOut(Math.min(1, this.#timer / round.departSeconds));
-        if (this.#timer >= round.departSeconds) {
-          this.#enter('landing');
-          this.shipLanding.emit(round.landSeconds);
-        }
+        if (this.#timer >= round.departSeconds) this.#beginLanding();
         break;
       case 'landing':
+        // The ship carries on out past the corner while the frame takes over.
+        this.ship.x += this.ship.vx * seconds;
+        this.ship.y += this.ship.vy * seconds;
         if (this.#timer >= round.landSeconds) this.#celebrate();
         break;
       case 'celebrating':
@@ -244,7 +283,10 @@ export class Round {
 
   #launch(): void {
     this.#enter('launching');
-    this.shipLaunched.emit(this.#options.round.launchSeconds);
+    // The ship crosses the corner heading for the middle, at the gate speed.
+    const gate = this.gate;
+    const speed = this.#options.round.gateSpeed / Math.hypot(gate.x, gate.y);
+    this.shipLaunched.emit({ seconds: this.#options.round.launchSeconds, x: gate.x, y: gate.y, vx: -gate.x * speed, vy: -gate.y * speed });
   }
 
   #beginArriving(): void {
@@ -255,16 +297,27 @@ export class Round {
     this.#flyIn(0);
   }
 
-  /** The ship's place on its flight in from the gate to the middle, slowing as it arrives and turning to point up. */
+  /**
+   * The ship's place on its flight in from the corner to the middle. It
+   * crosses the corner nose first at the gate speed, speeds up, then slows to
+   * a stop in the middle, turning to point up as it does.
+   */
   #flyIn(t: number): void {
-    const ease = 1 - (1 - t) ** 3;
     const { fromX, fromY, fromAngle } = this.#flight;
-    this.ship.x = fromX * (1 - ease);
-    this.ship.y = fromY * (1 - ease);
+    const startSpeed = this.#gateSpeedAlong(Math.hypot(fromX, fromY), this.#options.round.arriveSeconds);
+    const along = progress(t, startSpeed, 0);
+    this.ship.x = fromX * (1 - along);
+    this.ship.y = fromY * (1 - along);
     const turn = Math.max(0, (t - 0.55) / 0.45);
     this.ship.angle = fromAngle * (1 - turn * turn * (3 - 2 * turn));
-    // The engines burn for the first part of the flight, then the ship coasts in.
-    this.ship.thrusting = t < 0.6;
+    // The engines burn while the ship speeds up, and go out as it slows.
+    this.ship.thrusting = 6 - 12 * t + startSpeed * (6 * t - 4) > 0;
+  }
+
+  /** The gate speed in path lengths per unit of t, for a path of this length flown in this many seconds. */
+  #gateSpeedAlong(length: number, seconds: number): number {
+    // Above 3 the curve would overshoot and come back, so cap it.
+    return length > 0 ? Math.min(3, (this.#options.round.gateSpeed * seconds) / length) : 0;
   }
 
   #beginDeparting(): void {
@@ -277,7 +330,7 @@ export class Round {
     ship.thrusting = true;
   }
 
-  /** The ship's place on its flight out to the gate: it turns to face the gate, then speeds away. */
+  /** The ship's place on its flight out to the corner: it turns to face it, then speeds up to cross it at the gate speed. */
   #flyOut(t: number): void {
     const { fromX, fromY, fromAngle } = this.#flight;
     const gate = this.gate;
@@ -286,10 +339,29 @@ export class Round {
     const turn = Math.min(1, t / 0.33);
     const difference = Math.atan2(Math.sin(heading - fromAngle), Math.cos(heading - fromAngle));
     this.ship.angle = fromAngle + difference * turn * turn * (3 - 2 * turn);
-    const ease = t * t;
-    this.ship.x = fromX + (gate.x - fromX) * ease;
-    this.ship.y = fromY + (gate.y - fromY) * ease;
+    const endSpeed = this.#gateSpeedAlong(Math.hypot(gate.x - fromX, gate.y - fromY), this.#options.round.departSeconds);
+    const along = progress(t, 0, endSpeed);
+    this.ship.x = fromX + (gate.x - fromX) * along;
+    this.ship.y = fromY + (gate.y - fromY) * along;
     this.ship.turning = 0;
+    // The engines burn all the way out.
+    this.ship.thrusting = true;
+  }
+
+  /** The ship crosses the corner: the frame takes over and flies it home. */
+  #beginLanding(): void {
+    const round = this.#options.round;
+    const { fromX, fromY } = this.#flight;
+    const gate = this.gate;
+    const length = Math.hypot(gate.x - fromX, gate.y - fromY);
+    const rate = progressRate(1, 0, this.#gateSpeedAlong(length, round.departSeconds)) / round.departSeconds;
+    const ship = this.ship;
+    ship.x = gate.x;
+    ship.y = gate.y;
+    ship.vx = (gate.x - fromX) * rate;
+    ship.vy = (gate.y - fromY) * rate;
+    this.#enter('landing');
+    this.shipLanding.emit({ seconds: round.landSeconds, x: gate.x, y: gate.y, vx: ship.vx, vy: ship.vy });
   }
 
   #celebrate(): void {
