@@ -230,6 +230,8 @@ test('the letters recede into the distance and come back', async ({ page }) => {
 
 test('the letters pulse slowly while pulsing is on', async ({ page }) => {
   await openLanded(page);
+  // The letters pulse only during play, so turn the pulse on here.
+  await page.evaluate(() => (window as DebugWindow).spaceShards?.frame.setPulsing(true));
   const band = await box(page, '#arcade-left-word');
   const sizes: number[] = [];
   for (let i = 0; i < 5; i++) {
