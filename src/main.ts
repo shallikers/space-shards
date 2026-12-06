@@ -20,7 +20,20 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
 // The frame goes first, so the canvas already has its play-area size when the stage starts.
-new ArcadeFrame(document.body, canvas, { leftWord: 'SPACE', rightWord: 'SHARDS', screen: tuning.screen });
+const frame = new ArcadeFrame(document.body, canvas, {
+  leftWord: 'SPACE',
+  rightWord: 'SHARDS',
+  screen: tuning.screen,
+  ...tuning.frame,
+  rockSettings: tuning.rock,
+});
+// The letters fly in as the game starts. Later, this will happen when the player is told to get ready.
+frame.flyIn();
+
+// A testing aid: with ?debug in the address, tests and play-testers can make the frame fly in or shake.
+if (new URLSearchParams(window.location.search).has('debug')) {
+  (window as Window & { spaceShards?: { frame: ArcadeFrame } }).spaceShards = { frame };
+}
 const stage = new Stage(canvas);
 const asteroid = new Asteroid(seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius });
 const view = new AsteroidView(asteroid);

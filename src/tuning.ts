@@ -24,6 +24,64 @@ export const tuning = {
     bandHeight: 0.08,
   },
 
+  /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */
+  frame: {
+    letters: {
+      /** Height of each letter. */
+      height: 0.95,
+      /** How far the letters lean forward: sideways shift per unit of height. */
+      slant: 0.22,
+      /** Depth of each letter, as a share of its height. */
+      depth: 0.22,
+      /** Colour of the letters' faces: gold. */
+      faceColour: 0xffc21f,
+      /** Colour of the letters' sides and bevelled edges: dark amber. */
+      edgeColour: 0x7a2e0c,
+      /** How far each letter turns to face the play area, in radians, so its bevelled side shows. */
+      turn: 0.38,
+      /** How far each letter tips back, in radians, so its bevelled top edge shows. */
+      tip: 0.22,
+
+      /** How long a letter takes to fly in, in seconds. */
+      flyInSeconds: 0.7,
+      /** The pause between one letter starting to fly in and the next, in seconds. */
+      flyInStagger: 0.09,
+      /** Strength of the bounce as a letter lands. 0 means none. 0.17 overshoots by about a tenth. */
+      flyInOvershoot: 0.17,
+      /** How long the letters shake, in seconds. */
+      shakeSeconds: 0.6,
+      /** How far a letter moves at the start of a shake. */
+      shakeDistance: 0.12,
+      /** How far a letter tilts at the start of a shake, in radians. */
+      shakeTilt: 0.15,
+    },
+
+    background: {
+      /** Colour at the top of the starfield: deep purple. */
+      topColour: 0x2a0f4a,
+      /** Colour at the bottom of the starfield: midnight blue. */
+      bottomColour: 0x0a0b2e,
+      /** Roughly how many stars across the screen's height. */
+      starDensity: 26,
+      /** How quickly the stars twinkle. 0 means they stay still. */
+      twinkleSpeed: 1.6,
+    },
+
+    /**
+     * Our own rocks, shown in the frame. Across and down run from 0 to 1 over
+     * the whole screen, from the top left. Each one tumbles at its rest spin.
+     */
+    rocks: [
+      { seed: 3, radius: 0.24, across: 0.028, down: 0.05 },
+      { seed: 100, radius: 0.22, across: 0.972, down: 0.05 },
+      { seed: 2024, radius: 0.23, across: 0.03, down: 0.95 },
+      { seed: 9, radius: 0.25, across: 0.97, down: 0.95 },
+      { seed: 42, radius: 0.18, across: 0.025, down: 0.5 },
+      { seed: 7, radius: 0.16, across: 0.975, down: 0.42 },
+    ],
+  },
+
+
   rock: {
     /** Radius of a large rock, in world units. */
     largeRadius: 2.2,

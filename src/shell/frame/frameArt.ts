@@ -1,0 +1,234 @@
+import {
+  AmbientLight,
+  DirectionalLight,
+  Mesh,
+  OrthographicCamera,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
+  Timer,
+  WebGLRenderer,
+} from 'three';
+import { Asteroid, type AsteroidSettings } from '../../game/asteroid/asteroid';
+import { AsteroidView } from '../../game/asteroid/asteroidView';
+import { FrameLetter, type FrameLetterMotion } from './letters/frameLetter';
+import { FrameLetterView, type LetterLook } from './letters/frameLetterView';
+import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
+
+/** A rock shown in the frame artwork: which rock, how big, and where, as shares of the screen. */
+export interface FrameRock {
+  readonly seed: number;
+  /** Radius, in frame units. The screen is 9 frame units tall. */
+  readonly radius: number;
+  /** Position across the screen, from 0 (left edge) to 1 (right edge). */
+  readonly across: number;
+  /** Position down the screen, from 0 (top edge) to 1 (bottom edge). */
+  readonly down: number;
+}
+
+/** Everything the frame artwork needs. The game passes in the values from the tuning file. */
+export interface FrameArtSettings {
+  readonly leftWord: string;
+  readonly rightWord: string;
+  readonly screen: ScreenSettings;
+  readonly letters: LetterLook & FrameLetterMotion & {
+    /** The pause between one letter starting to fly in and the next, in seconds. */
+    readonly flyInStagger: number;
+  };
+  readonly background: {
+    /** Colour at the top of the starfield. */
+    readonly topColour: number;
+    /** Colour at the bottom of the starfield. */
+    readonly bottomColour: number;
+    /** How many stars across the screen's height, roughly. */
+    readonly starDensity: number;
+    /** How quickly the stars twinkle. 0 means they stay still. */
+    readonly twinkleSpeed: number;
+  };
+  readonly rocks: readonly FrameRock[];
+  /** Settings for the rocks shown in the frame, apart from their size. */
+  readonly rockSettings: Omit<AsteroidSettings, 'radius'>;
+}
+
+/** The screen is this many frame units tall. Its width follows the screen's shape. */
+export const FRAME_HEIGHT = 9;
+
+/**
+ * The frame's artwork: a twinkling starfield, some of our own rocks tumbling
+ * gently, and the 3D letters down each side. It draws into its own canvas,
+ * which sits behind the play area and covers the whole screen.
+ */
+export class FrameArt {
+  readonly canvas: HTMLCanvasElement;
+  readonly #renderer: WebGLRenderer;
+  readonly #scene = new Scene();
+  readonly #camera: OrthographicCamera;
+  readonly #settings: FrameArtSettings;
+  readonly #letters: { left: FrameLetter[]; right: FrameLetter[] };
+  readonly #letterViews: FrameLetterView[] = [];
+  readonly #rocks: { rock: Asteroid; view: AsteroidView }[] = [];
+  readonly #background: ShaderMaterial;
+  readonly #timer = new Timer();
+  readonly #width: number;
+
+  constructor(settings: FrameArtSettings) {
+    this.#settings = settings;
+    this.canvas = document.createElement('canvas');
+    this.canvas.dataset['role'] = 'frame-art';
+    this.#renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true });
+    this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    this.#width = FRAME_HEIGHT * settings.screen.aspect;
+    this.#camera = new OrthographicCamera(-this.#width / 2, this.#width / 2, FRAME_HEIGHT / 2, -FRAME_HEIGHT / 2, 0.1, 100);
+    this.#camera.position.set(0, 0, 50);
+
+    this.#background = makeBackground(settings.background, settings.screen.aspect);
+    const backdrop = new Mesh(new PlaneGeometry(this.#width, FRAME_HEIGHT), this.#background);
+    backdrop.position.z = -20;
+    this.#scene.add(backdrop);
+
+    // Lit from above and in front, so both words catch the same light.
+    const key = new DirectionalLight(0xffffff, 3);
+    key.position.set(0, 1, 1.5);
+    this.#scene.add(key, new AmbientLight(0xffffff, 0.45));
+
+    for (const placed of settings.rocks) {
+      const rock = new Asteroid(placed.seed, { ...settings.rockSettings, radius: placed.radius });
+      const view = new AsteroidView(rock);
+      const { x, y } = this.#toFrame(placed.across * this.#width, placed.down * FRAME_HEIGHT);
+      view.object.position.set(x, y, -8);
+      this.#scene.add(view.object);
+      this.#rocks.push({ rock, view });
+    }
+
+    const layout = layoutScreen(this.#width, FRAME_HEIGHT, settings.screen);
+    this.#letters = {
+      left: this.#makeWord(settings.leftWord, layout.leftWord, 1, 1),
+      right: this.#makeWord(settings.rightWord, layout.rightWord, 1000, -1),
+    };
+  }
+
+  /** Fly every letter in from the nearest side edge of the screen, one after another. */
+  flyIn(): void {
+    const offLeft = -this.#width / 2 - this.#settings.letters.height;
+    const offRight = this.#width / 2 + this.#settings.letters.height;
+    const stagger = this.#settings.letters.flyInStagger;
+    this.#letters.left.forEach((letter, i) => letter.flyIn({ x: offLeft, y: letter.rest.y }, i * stagger));
+    this.#letters.right.forEach((letter, i) => letter.flyIn({ x: offRight, y: letter.rest.y }, i * stagger));
+  }
+
+  /** Shake every letter, for example when the player's ship is destroyed. */
+  shake(): void {
+    for (const letter of [...this.#letters.left, ...this.#letters.right]) letter.shake();
+  }
+
+  /** True while any letter is still flying in. */
+  get isFlying(): boolean {
+    return [...this.#letters.left, ...this.#letters.right].some((letter) => letter.isFlying);
+  }
+
+  /** Start drawing, once per screen refresh. */
+  start(): void {
+    this.#renderer.setAnimationLoop((time) => {
+      this.#timer.update(time);
+      this.#step(Math.min(this.#timer.getDelta(), 0.1), time / 1000);
+    });
+  }
+
+  /** Match the drawing surface to the canvas's size on the page. */
+  resize(width: number, height: number): void {
+    this.#renderer.setSize(Math.max(1, width), Math.max(1, height), false);
+  }
+
+  #step(seconds: number, now: number): void {
+    const time = this.#background.uniforms['uTime'];
+    if (time) time.value = now;
+    for (const { rock, view } of this.#rocks) {
+      rock.update(seconds);
+      view.update();
+    }
+    for (const letter of [...this.#letters.left, ...this.#letters.right]) letter.update(seconds);
+    for (const view of this.#letterViews) view.update();
+    this.#renderer.render(this.#scene, this.#camera);
+    this.canvas.dataset['frames'] = String(Number(this.canvas.dataset['frames'] ?? 0) + 1);
+  }
+
+  /** Place one letter per line, spread evenly from the top of the column to the bottom. */
+  #makeWord(word: string, column: Rect, seed: number, facing: 1 | -1): FrameLetter[] {
+    const { height } = this.#settings.letters;
+    const letters = [...word];
+    const centreX = column.x + column.width / 2;
+    const top = column.y + height / 2;
+    const step = letters.length > 1 ? (column.height - height) / (letters.length - 1) : 0;
+    return letters.map((char, i) => {
+      const rest = this.#toFrame(centreX, top + i * step);
+      const letter = new FrameLetter(char, rest, this.#settings.letters, seed + i);
+      const view = new FrameLetterView(letter, this.#settings.letters, facing);
+      this.#scene.add(view.object);
+      this.#letterViews.push(view);
+      return letter;
+    });
+  }
+
+  /** Turn a point measured from the screen's top left, in frame units, into the scene's coordinates. */
+  #toFrame(x: number, y: number): { x: number; y: number } {
+    return { x: x - this.#width / 2, y: FRAME_HEIGHT / 2 - y };
+  }
+}
+
+/** The starfield: a gradient from top to bottom, with small stars that twinkle gently. */
+function makeBackground(settings: FrameArtSettings['background'], aspect: number): ShaderMaterial {
+  const colour = (hex: number): [number, number, number] => [
+    ((hex >> 16) & 255) / 255,
+    ((hex >> 8) & 255) / 255,
+    (hex & 255) / 255,
+  ];
+  return new ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uTop: { value: colour(settings.topColour) },
+      uBottom: { value: colour(settings.bottomColour) },
+      uDensity: { value: settings.starDensity },
+      uTwinkle: { value: settings.twinkleSpeed },
+      uAspect: { value: aspect },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uTop;
+      uniform vec3 uBottom;
+      uniform float uDensity;
+      uniform float uTwinkle;
+      uniform float uAspect;
+      varying vec2 vUv;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+
+      void main() {
+        vec3 colour = mix(uBottom, uTop, vUv.y);
+        // Divide the screen into square cells. Some cells hold one star, placed at random within it.
+        vec2 grid = vec2(vUv.x * uAspect, vUv.y) * uDensity;
+        vec2 cell = floor(grid);
+        float chance = hash(cell);
+        if (chance > 0.72) {
+          vec2 place = vec2(hash(cell + 1.3), hash(cell + 7.1)) * 0.6 + 0.2;
+          float distance = length(fract(grid) - place);
+          float size = 0.04 + 0.08 * hash(cell + 3.7);
+          float twinkle = 0.65 + 0.35 * sin(uTime * uTwinkle * (1.0 + 2.0 * hash(cell + 5.3)) + chance * 40.0);
+          float glow = smoothstep(size, 0.0, distance) * twinkle;
+          colour += vec3(0.95, 0.9, 1.0) * glow;
+        }
+        gl_FragColor = vec4(colour, 1.0);
+      }
+    `,
+    depthWrite: false,
+  });
+}
