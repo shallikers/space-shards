@@ -17,6 +17,8 @@ import {
 } from 'three';
 import { FrameLetter, type FrameLetterMotion } from './letters/frameLetter';
 import { FrameLetterView, type LetterLook } from './letters/frameLetterView';
+import { LetterFont } from '../text/letterFont';
+import { TextView, type TextAlign } from '../text/textView';
 import { bevelFaces } from './bevel';
 import { MAX_RINGS, pointOnRing, type RingSettings } from './rings';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
@@ -93,7 +95,20 @@ export interface FrameArtSettings {
   readonly riders: readonly FrameRider[];
   /** How fast the riders drift round the innermost ring, in degrees per second. Outer rings drift more slowly. */
   readonly driftSpeed: number;
+  /** The text in the frame's corners. */
+  readonly corners: {
+    /** Height of the top-left text's letters, in frame units. */
+    readonly topLeftHeight: number;
+    /** Height of the bottom-right text's letters, in frame units. */
+    readonly bottomRightHeight: number;
+    /** Colours of the bottom-right text, which is dim. The top-left text uses the letters' colours. */
+    readonly dimFace: number;
+    readonly dimEdge: number;
+  };
 }
+
+/** A corner of the frame that can hold a line of text. */
+export type FrameCorner = 'topLeft' | 'bottomRight';
 
 /** The screen is this many frame units tall. Its width follows the screen's shape. */
 export const FRAME_HEIGHT = 9;
@@ -119,6 +134,9 @@ export class FrameArt {
   readonly #bevel: Mesh<BufferGeometry, MeshBasicMaterial>;
   readonly #timer = new Timer();
   readonly #width: number;
+  readonly #layout: ReturnType<typeof layoutScreen>;
+  readonly #cornerFont: LetterFont;
+  readonly #cornerText = new Map<FrameCorner, TextView>();
   #disposed = false;
 
   constructor(settings: FrameArtSettings) {
@@ -135,6 +153,9 @@ export class FrameArt {
     this.#camera.position.set(0, 0, 50);
 
     const layout = layoutScreen(this.#width, FRAME_HEIGHT, settings.screen);
+    this.#layout = layout;
+    // One font for the corner text, one unit tall. Each text is scaled to its size.
+    this.#cornerFont = new LetterFont({ ...settings.letters, height: 1 });
     this.#background = makeBackground(settings, layout.playArea, this.#width);
     this.#backdrop = new Mesh(new PlaneGeometry(this.#width, FRAME_HEIGHT), this.#background);
     this.#backdrop.position.z = -20;
@@ -210,6 +231,34 @@ export class FrameArt {
     this.#renderer.setSize(Math.max(1, width), Math.max(1, height), false);
   }
 
+  /**
+   * Show a line of text in a corner of the frame, replacing any text there.
+   * The top left holds the score, lined up with the play area's left edge. The
+   * bottom right holds the version number, lined up with its right edge.
+   */
+  setCornerText(corner: FrameCorner, text: string): void {
+    const old = this.#cornerText.get(corner);
+    if (old?.text === text) return;
+    if (old) {
+      this.#scene.remove(old.object);
+      old.dispose();
+    }
+    const { corners, letters } = this.#settings;
+    const top = corner === 'topLeft';
+    const paint = top
+      ? { face: letters.faceColour, edge: letters.edgeColour, glow: 0.12 }
+      : { face: corners.dimFace, edge: corners.dimEdge, glow: 0.03 };
+    const align: TextAlign = top ? 'left' : 'right';
+    const view = new TextView(this.#cornerFont, text, paint, align);
+    const play = this.#layout.playArea;
+    const band = top ? this.#layout.topInfo : { y: play.y + play.height, height: play.y };
+    const at = this.#toFrame(top ? play.x : play.x + play.width, band.y + band.height / 2);
+    view.object.position.set(at.x, at.y, 0);
+    view.object.scale.setScalar(top ? corners.topLeftHeight : corners.bottomRightHeight);
+    this.#scene.add(view.object);
+    this.#cornerText.set(corner, view);
+  }
+
   /** Stop drawing and free all graphics memory, including the riders'. The frame cannot be used afterwards. */
   dispose(): void {
     if (this.#disposed) return;
@@ -221,6 +270,8 @@ export class FrameArt {
     this.#bevel.material.dispose();
     for (const { rider } of this.#riders) rider.dispose();
     for (const view of this.#letterViews) view.dispose();
+    for (const view of this.#cornerText.values()) view.dispose();
+    this.#cornerFont.dispose();
     this.#timer.dispose();
     this.#renderer.dispose();
     // Hand the drawing context back to the browser now, as browsers allow only a few at once.

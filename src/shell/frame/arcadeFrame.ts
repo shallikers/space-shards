@@ -1,4 +1,4 @@
-import { FrameArt, type FrameArtSettings } from './frameArt';
+import { FrameArt, type FrameArtSettings, type FrameCorner } from './frameArt';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
 
 /** What the frame shows. A later game in the series passes its own words, colours and riders. */
@@ -70,6 +70,11 @@ export class ArcadeFrame {
   /** Start or stop the letters' slow pulse, for example while the player is playing. */
   setPulsing(on: boolean): void {
     this.#art.setPulsing(on);
+  }
+
+  /** Show a line of text in a corner of the frame: the score at the top left, the version at the bottom right. */
+  setCornerText(corner: FrameCorner, text: string): void {
+    this.#art.setCornerText(corner, text);
   }
 
   /** True while the letters are still flying in. */

@@ -158,8 +158,107 @@ export const tuning = {
 
     /** Colour of the rocks in the frame: dusky violet, so they sit back behind the game. */
     rockColour: 0x55477a,
+
+    /** The text in the frame's corners: the score at the top left and the version at the bottom right. */
+    corners: {
+      /** Height of the score's letters. */
+      topLeftHeight: 0.36,
+      /** Height of the version number's letters. */
+      bottomRightHeight: 0.22,
+      /** Colours of the version number: dim, so it stays in the background. */
+      dimFace: 0x8f5d10,
+      dimEdge: 0x3a1606,
+    },
   },
 
+
+  /**
+   * The menu and its screens, shown in the play area. See docs/design.md section 5.
+   * Sizes are in play-area units: the play area is 20 tall and about 26.7 wide.
+   */
+  shell: {
+    /** Colours of bright text, such as the chosen menu item: gold. Glow is how much the faces light themselves, from 0 to 1. */
+    bright: { face: 0xffc21f, edge: 0x7a2e0c, glow: 0.12 },
+    /** Colours of dim text, such as menu items not chosen: dark amber. */
+    dim: { face: 0x8f5d10, edge: 0x3a1606, glow: 0.03 },
+
+    menu: {
+      /** Height of each menu item's letters. */
+      itemHeight: 1.7,
+      /** Distance from one menu item to the next, top to bottom. */
+      itemSpacing: 2.9,
+      /** How much the chosen item swells and shrinks, as a share of its size. */
+      pulseAmount: 0.06,
+      /** How long one swell and shrink of the chosen item takes, in seconds. */
+      pulseSeconds: 1.4,
+      /** How far the chosen item tips back, in radians, so its face and bevel catch the light. */
+      tip: 0.5,
+      /** How quickly an item tips forward or back, in seconds. */
+      tipSeconds: 0.15,
+    },
+
+    /** Height of headings, such as HIGH SCORES. */
+    headingHeight: 1.4,
+    /** Height of the lines of the high score table. */
+    tableHeight: 0.9,
+    /** Height of small notes, such as PRESS ANY KEY. */
+    noteHeight: 0.7,
+
+    credits: {
+      /** Height of the credits' letters. */
+      lineHeight: 0.72,
+      /** Distance from one line of the credits to the next. */
+      lineSpacing: 1.25,
+      /** How fast the credits scroll up, in play-area units per second. */
+      scrollSpeed: 1.8,
+    },
+
+    attract: {
+      /** How long the high scores show in attract mode, in seconds, before the credits. */
+      highScoresSeconds: 7,
+      /** How long PRESS ANY KEY takes to blink on and off, in seconds. */
+      blinkSeconds: 1,
+    },
+
+    /** How long READY PLAYER ONE shows before play starts, in seconds. */
+    readySeconds: 2.6,
+
+    /** After the screen changes, input is ignored for this long, in seconds, so one key press does not count twice. */
+    inputPause: 0.3,
+
+    /** How many digits the score shows, with zeros in front. */
+    scoreDigits: 6,
+
+    highScores: {
+      /** How many places the table has. */
+      places: 10,
+      /** The table before anyone has played: the made-up ShalliGames team. */
+      starting: [
+        { initials: 'SHG', score: 50000 },
+        { initials: 'ACE', score: 45000 },
+        { initials: 'ZAP', score: 40000 },
+        { initials: 'ROK', score: 35000 },
+        { initials: 'PEW', score: 30000 },
+        { initials: 'NEO', score: 25000 },
+        { initials: 'MAX', score: 20000 },
+        { initials: 'JET', score: 15000 },
+        { initials: 'SKY', score: 10000 },
+        { initials: 'DOT', score: 5000 },
+      ],
+    },
+  },
+
+  /** The rocks drifting slowly behind the menu. */
+  menuRocks: {
+    /** The rocks' seeds. One rock for each. */
+    seeds: [11, 23, 57, 81],
+    /** Radius of each rock. */
+    radius: 1.6,
+    /** How fast they drift, in play-area units per second. */
+    driftSpeed: 0.7,
+    /** Colour: dark grey, so the menu reads clearly in front. */
+    colour: 0x3f3f48,
+  },
 
   rock: {
     /** Radius of a large rock, in world units. */

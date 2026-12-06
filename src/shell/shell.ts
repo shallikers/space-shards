@@ -1,0 +1,237 @@
+import type { Object3D } from 'three';
+import type { Action, Input } from '../core/input';
+import type { Signal } from '../core/signal';
+import type { FrameCorner } from './frame/frameArt';
+import { HighScoreTable, type ScoreStore } from './scores/highScores';
+import { AttractScreen, type AttractLook } from './screens/attractScreen';
+import { CreditsScreen, type CreditLine, type CreditsLook } from './screens/creditsScreen';
+import { HighScoresScreen, type HighScoresLook } from './screens/highScoresScreen';
+import { InitialsScreen } from './screens/initialsScreen';
+import { MenuScreen, type MenuChoice } from './screens/menuScreen';
+import { ReadyScreen } from './screens/readyScreen';
+import type { PlayAreaPoint, Screen, ScreenKit } from './screens/screen';
+import type { ListLook } from './screens/selectableList';
+
+/**
+ * The game scene that each game in the series supplies. The shell starts it
+ * after READY PLAYER ONE, shows its score, and takes back control when it ends.
+ */
+export interface GameScene extends Screen {
+  /** The score changed. */
+  readonly scoreChanged: Signal<number>;
+  /** The game is over, with its final score. */
+  readonly ended: Signal<number>;
+}
+
+/** Something drawn behind the menu screens, such as drifting rocks. Hidden during play. */
+export interface Backdrop {
+  readonly object: Object3D;
+  update(seconds: number): void;
+  dispose(): void;
+}
+
+/** The parts of the arcade frame the shell uses. */
+export interface ShellFrame {
+  flyIn(): void;
+  setPulsing(on: boolean): void;
+  setCornerText(corner: FrameCorner, text: string): void;
+}
+
+/** The shell's look and timing. Set from the tuning file. */
+export interface ShellLook {
+  readonly menu: ListLook;
+  readonly headingHeight: number;
+  readonly tableHeight: number;
+  readonly noteHeight: number;
+  readonly credits: Omit<CreditsLook, 'menu'>;
+  readonly attract: Omit<AttractLook, 'noteHeight'>;
+  readonly readySeconds: number;
+  readonly inputPause: number;
+  readonly scoreDigits: number;
+  readonly highScores: { readonly places: number; readonly starting: readonly { initials: string; score: number }[] };
+}
+
+export interface ShellOptions {
+  readonly kit: ScreenKit;
+  readonly look: ShellLook;
+  readonly input: Input;
+  readonly frame: ShellFrame;
+  /** Where the screens are added: the play area's scene. */
+  readonly scene: Object3D;
+  /** Turns a point from the input layer into play-area units. */
+  readonly toPlayArea: (point: { x: number; y: number }) => PlayAreaPoint;
+  readonly store: ScoreStore;
+  readonly credits: readonly CreditLine[];
+  readonly version: string;
+  readonly makeGame: () => GameScene;
+  readonly backdrop?: Backdrop;
+}
+
+/**
+ * The shell: the home screens around the game, reusable by every game in the
+ * series. It shows one screen at a time in the play area and moves between
+ * them, much like changing the current scene in Godot:
+ *
+ * menu → START → READY PLAYER ONE → game → initials, if the score earns a
+ * place → high scores → menu. EXIT goes to attract mode, and any key returns
+ * to the menu.
+ */
+export class Shell {
+  readonly #options: ShellOptions;
+  readonly #table: HighScoreTable;
+  #screen: Screen;
+  #screenName = 'menu';
+  #inAttract = false;
+  #pause = 0;
+  readonly #disconnect: (() => void)[] = [];
+
+  constructor(options: ShellOptions) {
+    this.#options = options;
+    const { places, starting } = options.look.highScores;
+    this.#table = HighScoreTable.fromStore(options.store, starting, places);
+    options.frame.setCornerText('bottomRight', options.version);
+    this.#showScore(0);
+    if (options.backdrop) options.scene.add(options.backdrop.object);
+
+    const { input } = options;
+    this.#disconnect.push(
+      input.action.connect((action) => this.#onAction(action)),
+      input.pointerMoved.connect((point) => this.#ready() && this.#screen.onPointerMove(options.toPlayArea(point))),
+      input.pointerPressed.connect((point) => this.#ready() && this.#screen.onPointerPress(options.toPlayArea(point))),
+      input.anything.connect(() => this.#ready() && this.#inAttract && this.#showMenu()),
+    );
+    this.#screen = this.#makeMenu();
+    options.scene.add(this.#screen.object);
+    options.frame.flyIn();
+  }
+
+  /** The name of the screen showing, for tests and play-testers. */
+  get screenName(): string {
+    return this.#screenName;
+  }
+
+  update(seconds: number): void {
+    this.#pause = Math.max(0, this.#pause - seconds);
+    this.#options.backdrop?.update(seconds);
+    this.#screen.update(seconds);
+  }
+
+  dispose(): void {
+    for (const disconnect of this.#disconnect) disconnect();
+    this.#screen.dispose();
+    this.#options.backdrop?.dispose();
+  }
+
+  #ready(): boolean {
+    return this.#pause <= 0;
+  }
+
+  #onAction(action: Action): void {
+    if (this.#ready()) this.#screen.onAction(action);
+  }
+
+  /** Swap the screen showing for another. */
+  #show(next: Screen, name: string, inAttract = false): void {
+    this.#screenName = name;
+    const { scene, backdrop } = this.#options;
+    scene.remove(this.#screen.object);
+    this.#screen.dispose();
+    this.#screen = next;
+    this.#inAttract = inAttract;
+    scene.add(next.object);
+    if (backdrop) backdrop.object.visible = !(next instanceof ReadyScreen) && !('ended' in next);
+    // Ignore input for a moment, so the key or click that changed the screen does not also act on the new one.
+    this.#pause = this.#options.look.inputPause;
+  }
+
+  #showMenu(): void {
+    this.#show(this.#makeMenu(), 'menu');
+  }
+
+  #makeMenu(): MenuScreen {
+    const menu = new MenuScreen(this.#options.kit, this.#options.look.menu);
+    menu.chosen.connect((choice) => queueMicrotask(() => this.#choose(choice)));
+    return menu;
+  }
+
+  #choose(choice: MenuChoice): void {
+    if (choice === 'start') this.#startGame();
+    else if (choice === 'scores') this.#showScores(null);
+    else if (choice === 'credits') this.#showCredits();
+    else this.#exit();
+  }
+
+  #showScores(highlight: number | null): void {
+    const screen = new HighScoresScreen(this.#options.kit, this.#scoresLook(), this.#table.entries, highlight, true);
+    screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
+    this.#show(screen, 'high scores');
+  }
+
+  #showCredits(): void {
+    const { kit, look, credits } = this.#options;
+    const screen = new CreditsScreen(kit, { ...look.credits, menu: look.menu }, credits, true);
+    screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
+    this.#show(screen, 'credits');
+  }
+
+  /** Exit: clear the score and go to attract mode. */
+  #exit(): void {
+    const { kit, look, credits } = this.#options;
+    this.#showScore(0);
+    const attract = new AttractScreen(
+      kit,
+      { ...look.attract, noteHeight: look.noteHeight },
+      this.#scoresLook(),
+      { ...look.credits, menu: look.menu },
+      this.#table.entries,
+      credits,
+    );
+    this.#show(attract, 'attract', true);
+  }
+
+  #startGame(): void {
+    const { kit, look, frame } = this.#options;
+    this.#showScore(0);
+    frame.flyIn();
+    const ready = new ReadyScreen(kit, look.headingHeight, look.readySeconds);
+    ready.done.connect(() => queueMicrotask(() => this.#play()));
+    this.#show(ready, 'ready');
+  }
+
+  #play(): void {
+    const game = this.#options.makeGame();
+    game.scoreChanged.connect((score) => this.#showScore(score));
+    game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));
+    this.#options.frame.setPulsing(true);
+    this.#show(game, 'game');
+  }
+
+  #gameOver(score: number): void {
+    this.#options.frame.setPulsing(false);
+    this.#showScore(score);
+    if (!this.#table.qualifies(score)) {
+      this.#showMenu();
+      return;
+    }
+    const { kit, look } = this.#options;
+    const entry = new InitialsScreen(kit, { headingHeight: look.headingHeight, noteHeight: look.noteHeight, menu: look.menu }, score);
+    entry.entered.connect((initials) =>
+      queueMicrotask(() => {
+        const place = this.#table.add({ initials, score });
+        this.#options.store.save(this.#table.toText());
+        this.#showScores(place);
+      }),
+    );
+    this.#show(entry, 'initials');
+  }
+
+  #showScore(score: number): void {
+    const digits = String(Math.max(0, Math.floor(score))).padStart(this.#options.look.scoreDigits, '0');
+    this.#options.frame.setCornerText('topLeft', `SCORE ${digits}`);
+  }
+
+  #scoresLook(): HighScoresLook {
+    const { look } = this.#options;
+    return { headingHeight: look.headingHeight, tableHeight: look.tableHeight, menu: look.menu };
+  }
+}

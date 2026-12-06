@@ -1,16 +1,23 @@
 import { Timer } from 'three';
+import packageInfo from '../package.json';
+import { CREDITS } from './credits';
+import { Input } from './core/input';
 import { randomSeed } from './core/random';
-import { Stage } from './core/stage';
-import { Asteroid } from './game/asteroid/asteroid';
-import { AsteroidView } from './game/asteroid/asteroidView';
+import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
 import { makeFrameRocks } from './game/asteroid/frameRocks';
+import { MenuRocks } from './game/asteroid/menuRocks';
+import { PlaceholderGame } from './game/placeholderGame';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
+import { browserStore } from './shell/scores/highScores';
+import type { ScreenKit } from './shell/screens/screen';
+import { Shell } from './shell/shell';
+import { LetterFont } from './shell/text/letterFont';
 import { tuning } from './tuning';
 
 /** The longest step the game takes in one frame, so a paused tab does not jump on return. */
 const MAX_FRAME_SECONDS = 0.1;
 
-/** Use ?seed=42 in the address to see a particular rock. Otherwise each visit gets a new one. */
+/** Use ?seed=42 in the address to see a particular rock in the game. Otherwise each game gets a new one. */
 function seedFromAddress(): number {
   const text = new URLSearchParams(window.location.search).get('seed');
   if (text !== null && /^\d+$/.test(text)) return Number(text) >>> 0;
@@ -30,28 +37,43 @@ const frame = new ArcadeFrame(document.body, canvas, {
   riders: makeFrameRocks(rocks, tuning.rock, rockColour),
   driftSpeed: rockDriftSpeed,
 });
-// The letters fly in as the game starts, then pulse slowly. Later, the game will trigger these:
-// the fly-in when the player is told to get ready, and the pulse while the player is playing.
-frame.flyIn();
-frame.setPulsing(true);
-
-// A testing aid: with ?debug in the address, tests and play-testers can make the frame fly in or shake.
-if (new URLSearchParams(window.location.search).has('debug')) {
-  (window as Window & { spaceShards?: { frame: ArcadeFrame } }).spaceShards = { frame };
-}
 const stage = new Stage(canvas);
-const asteroid = new Asteroid(seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius });
-const view = new AsteroidView(asteroid);
-stage.scene.add(view.object);
+const input = new Input(canvas);
 
-// Recorded on the page so tests and play-testers can see which rock is showing.
-canvas.dataset['seed'] = String(asteroid.seed);
+// The play area's letters: the same shape as the frame's, one unit tall, scaled to each text's size.
+const width = PLAYFIELD_HEIGHT * tuning.screen.playAreaAspect;
+const kit: ScreenKit = {
+  font: new LetterFont({ ...tuning.frame.letters, height: 1 }),
+  bright: tuning.shell.bright,
+  dim: tuning.shell.dim,
+  width,
+  height: PLAYFIELD_HEIGHT,
+};
+
+const shell = new Shell({
+  kit,
+  look: tuning.shell,
+  input,
+  frame,
+  scene: stage.scene,
+  toPlayArea: (point) => stage.toWorld(point),
+  store: browserStore('space-shards.high-scores'),
+  credits: CREDITS,
+  version: `V${packageInfo.version}`,
+  makeGame: () =>
+    new PlaceholderGame(kit, seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius }, tuning.shell.noteHeight),
+  backdrop: new MenuRocks(tuning.menuRocks, tuning.rock, width, PLAYFIELD_HEIGHT),
+});
+
+// A testing aid: with ?debug in the address, tests and play-testers can reach the frame and the shell.
+if (new URLSearchParams(window.location.search).has('debug')) {
+  (window as Window & { spaceShards?: { frame: ArcadeFrame; shell: Shell } }).spaceShards = { frame, shell };
+}
 
 const timer = new Timer();
 stage.renderer.setAnimationLoop((time) => {
   timer.update(time);
-  asteroid.update(Math.min(timer.getDelta(), MAX_FRAME_SECONDS));
-  view.update();
+  shell.update(Math.min(timer.getDelta(), MAX_FRAME_SECONDS));
   stage.render();
   canvas.dataset['frames'] = String(Number(canvas.dataset['frames'] ?? 0) + 1);
 });
