@@ -496,3 +496,42 @@ describe('Round', () => {
     expect(round.lives).toBe(4);
   });
 });
+
+/** The smallest rock size, which bursts. */
+const SMALL = (play.rocks.radius.length - 1) as RockSize;
+
+describe('Review fixes', () => {
+  it('turns back a rock outside the play area that heads away, so it always comes on screen', () => {
+    const rock = rockAt(2, 5, { x: -bounds.halfWidth - 1, y: 0, vx: -2, vy: 0 });
+    rock.entering = true;
+    run(6, (dt) => rock.update(dt));
+    expect(rock.entering).toBe(false);
+    expect(Math.abs(rock.x)).toBeLessThan(bounds.halfWidth);
+  });
+
+  it('still hits a small rock when the frame rate is very low', () => {
+    const round = startPlaying(2);
+    onlyRock(round, rockAt(SMALL, 5, { x: 0, y: 3, vx: 0, vy: 0 }));
+    round.fire();
+    // Ten frames a second: a bullet moves about 2.6 units a frame, more than the rock is wide.
+    for (let i = 0; i < 5; i++) round.update(0.1, still);
+    expect(round.score).toBe(play.rocks.score[SMALL]);
+  });
+
+  it('celebrates, then sends the next ship, when a crash clears the last rock', () => {
+    const round = startPlaying(4);
+    round.invulnerableLeft = 0;
+    onlyRock(round, rockAt(SMALL, 5, { x: round.ship.x, y: round.ship.y, vx: 0, vy: 0 }));
+    const launches: number[] = [];
+    round.shipLaunched.connect((flight) => launches.push(flight.seconds));
+    round.update(STEP, still);
+    expect(round.state).toBe('exploding');
+    expect(round.rocks).toHaveLength(0);
+    run(play.round.respawnSeconds + 0.1, (dt) => round.update(dt, still));
+    expect(round.state).toBe('celebrating');
+    expect(round.level).toBe(2);
+    run(2.3, (dt) => round.update(dt, still));
+    expect(round.state).toBe('launching');
+    expect(launches).toHaveLength(1);
+  });
+});

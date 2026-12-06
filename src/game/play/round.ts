@@ -19,6 +19,8 @@ export interface RoundSettings {
   readonly lapSeconds: number;
   /** How big the lap is: the oval's size as a share of the play area. */
   readonly lapSize: number;
+  /** How far round the screen the lap goes, in turns, including the spiral into the middle. */
+  readonly lapTurns: number;
   /** How fast the ship crosses the play area's corner on its way in or out, in units per second. */
   readonly gateSpeed: number;
   readonly respawnSeconds: number;
@@ -78,8 +80,8 @@ export interface ShipLoss {
 export type RoundState =
   | 'launching' | 'arriving' | 'playing' | 'lapping' | 'celebrating' | 'exploding' | 'gameOver' | 'ended';
 
-/** How far round the screen the celebration lap goes, in turns: a full lap, then a quarter more as it spirals into the middle. */
-const LAP_TURNS = 1.25;
+/** The longest step the rules take at once, in seconds. Bullets move about half a unit in a step. */
+const LONGEST_STEP = 1 / 60;
 
 /** A ship's flight from the frame into the play area, as it crosses the corner. */
 export interface ShipFlight {
@@ -143,7 +145,6 @@ export class Round {
   readonly shipDestroyed = new Signal<ShipLoss>();
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
   readonly shipLaunched = new Signal<ShipFlight>();
-  /** The ship leaves the play area for the lives counter. The payload is how long that flight takes. */
   /** A level was cleared. The payload is the new level's number. */
   readonly levelCleared = new Signal<number>();
   /** The last life is gone. GAME OVER shows until the round ends. */
@@ -217,7 +218,16 @@ export class Round {
     this.ended.emit(this.score);
   }
 
+  /**
+   * Move the round on. A long frame is split into short steps, so a fast
+   * bullet cannot jump over a small rock when the frame rate is low.
+   */
   update(seconds: number, controls: ShipControls): void {
+    const steps = Math.max(1, Math.ceil(seconds / LONGEST_STEP));
+    for (let i = 0; i < steps; i++) this.#step(seconds / steps, controls);
+  }
+
+  #step(seconds: number, controls: ShipControls): void {
     if (this.state === 'ended') return;
     if (this.state === 'playing') {
       this.ship.update(seconds, controls);
@@ -344,7 +354,7 @@ export class Round {
     const out = smooth(Math.min(1, t / 0.25));
     const inward = smooth(Math.max(0, (t - 0.6) / 0.4));
     const reach = (start + (1 - start) * out) * (1 - inward);
-    const angle = from + turn * Math.PI * 2 * LAP_TURNS * smooth(t);
+    const angle = from + turn * Math.PI * 2 * this.#options.round.lapTurns * smooth(t);
     return { x: rx * reach * Math.cos(angle), y: ry * reach * Math.sin(angle) };
   }
 

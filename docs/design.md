@@ -191,8 +191,7 @@ Timings, sizes and colours are tuning values.
 - Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape ends the game.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.
-- Space fires one bullet per press, from the ship's nose. Bullets fly a set distance. Only four can be in flight at once, as in the classic game.
-- The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
+- Space fires one bullet per press, from the ship's nose. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
 
 ### 5.2 The Round
 
@@ -216,5 +215,6 @@ These points are to be settled by play-testing or by later decisions.
 - Where the scores go, and what the bottom band holds.
 - The words shown when the player is told to get ready. Classic machines said "PLAYER ONE READY" or "PLAYER 1".
 - When the letters recede during play, for example between levels.
+- Whether bullets wrap round the edges, as in the classic game. The prototype removes them at the edge.
 
 Each answer is recorded in this document when it is decided.
