@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** The shell's testing aid, available with ?debug in the address. */
-type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; screen: { round?: { score: number }; isPaused?: boolean } } } };
+type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; screen: { round?: { score: number; state: string }; isPaused?: boolean } } } };
 
 async function screenName(page: Page): Promise<string | undefined> {
   return page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screenName);
@@ -41,7 +41,7 @@ test('START on the menu leads through READY PLAYER ONE into the game; Escape pau
   await page.keyboard.press('Enter');
   expect(await screenName(page)).toBe('ready');
   await waitFor(page, 'game', 15000);
-  await page.waitForTimeout(2500);
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'playing', null, { timeout: 15000 });
   await page.screenshot({ path: 'screenshots/game-start.png' });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
@@ -108,7 +108,8 @@ test('a high score is entered with three letters, and survives a reload', async 
   const errors = await openMenu(page);
   await page.keyboard.press('Enter');
   await waitFor(page, 'game', 15000);
-  await page.waitForTimeout(500);
+  // Wait until the player has the ship: a ship still on its way from the lives counter cannot be paused.
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'playing', null, { timeout: 15000 });
   // Give the player a score that makes the table, as if they had played well.
   await page.evaluate(() => {
     const round = (window as DebugWindow).spaceShards?.shell.screen.round;
