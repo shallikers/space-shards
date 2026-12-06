@@ -169,7 +169,7 @@ The shell is the menu and its screens, round the game. It is built so later game
 - **Lettering.** All text uses the same chunky gold 3D letters as SPACE and SHARDS, with our own digits and symbols.
 - **Menu:** START, HIGH SCORES, OPTIONS, CREDITS and EXIT. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
 - **Controls.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
-- **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends when the third letter is chosen.
+- **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends with the third letter or the END item.
 - **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game ends it.
 - **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
 - **Options:** SOUND ON or OFF, and BACK. The setting is saved in the browser.
