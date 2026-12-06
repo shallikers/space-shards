@@ -426,6 +426,8 @@ export const tuning = {
     },
     /** The ship's explosion: the longest, deepest rumble. */
     shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
+    /** The shape of every rumble: how the thump falls and fades, and how the noise darkens. */
+    rumble: { thumpRise: 1.5, thumpFall: 0.4, thumpFade: 0.6, darken: 0.4, filterQ: 1.5 },
   },
 
   /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */

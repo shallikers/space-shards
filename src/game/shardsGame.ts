@@ -1,3 +1,4 @@
+import { cueSounds } from './sound/soundCues';
 import { Group } from 'three';
 import type { Action, HeldActions } from '../core/input';
 import { SeededRandom } from '../core/random';
@@ -138,10 +139,8 @@ export class ShardsGame implements GameScene {
         size: debris.size * (rock.size === 0 ? 2 : 1.3), seconds: debris.fadeSeconds * 0.8, colour: colourOf(rock), glow: DEBRIS_GLOW,
       });
     });
-    round.shipFired.connect(() => this.#sounds.shot());
+    cueSounds(round, this.#sounds);
     round.rockHit.connect((hit) => {
-      // A rumble, deeper for a bigger rock, and louder if the hit breaks it.
-      this.#sounds.rockHit(hit.rock.size, hit.broken);
       // Sparks fly back from the face that was struck, with a chip of the rock.
       this.#debris.spray({
         x: hit.x, y: hit.y, vx: -hit.dx * 3, vy: -hit.dy * 3, count: debris.sparks, speed: debris.speed * 1.4,
@@ -177,7 +176,6 @@ export class ShardsGame implements GameScene {
   #explodeShip(x: number, y: number, vx: number, vy: number): void {
     const { debris, shipColours, explosion } = this.#look;
     this.#explosion.burst(x, y);
-    this.#sounds.shipExploded();
     const drift = { vx: vx * 0.3, vy: vy * 0.3 };
     for (const colour of [shipColours.hull, shipColours.engine, shipColours.cockpit]) {
       this.#debris.spray({
