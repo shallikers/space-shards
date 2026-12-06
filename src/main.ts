@@ -9,7 +9,7 @@ import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
 import { makeFrameRocks } from './game/asteroid/frameRocks';
 import { MenuRocks } from './game/asteroid/menuRocks';
 import type { InvulnerableLook } from './game/play/shipView';
-import { makeShardsGame } from './game/shardsSetup';
+import { makeShardsGame, ROCK_LOOKS, ROCK_SHAPE, SAUCER_LOOK } from './game/shardsSetup';
 import { ShipModel } from './game/ship/shipModel';
 import { ShardsSounds } from './game/sound/shardsSounds';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
@@ -108,7 +108,14 @@ const shell = new Shell({
   startingLives: tuning.lives.count,
   makeGame: () =>
     makeShardsGame(kit, input, { seed: seedFromAddress(), celebrateSeconds: CELEBRATE_SECONDS, invulnerableLook: invulnerableLook(), sounds }),
-  backdrop: new MenuRocks(tuning.menuRocks, tuning.rock, width, PLAYFIELD_HEIGHT),
+  backdrop: new MenuRocks(tuning.menuRocks, {
+    rocks: tuning.play.rocks,
+    shape: ROCK_SHAPE,
+    rockLooks: ROCK_LOOKS,
+    saucer: tuning.play.saucers,
+    saucerLook: SAUCER_LOOK,
+    bounds: { halfWidth: width / 2, halfHeight: PLAYFIELD_HEIGHT / 2 },
+  }, seedFromAddress()),
 });
 
 // A testing aid: with ?debug in the address, tests and play-testers can reach the frame and the shell.

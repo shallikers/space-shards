@@ -20,7 +20,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
 | Brake | None | A slow brake on the down arrow |
-| A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and glows gold while it cannot be hurt |
+| A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and shows a faceted shell round it while it cannot be hurt |
 | Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
 | Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
 | Flying saucers | Saucers cross the screen in straight lines and shoot | Saucers spin and fly smooth circles as they drift across, beeping a morse message as their lights blink. They do not shoot. They are worth a lot, and leave if not hit |
@@ -181,13 +181,15 @@ The colours, sizes, speeds, ring positions and rock placements are tuning values
 
 ## 4. The Shell
 
-The shell is the menu and its screens, round the game. It is built so later games in the series can reuse it and swap only the game. Everything appears inside the 4:3 play area, with the arcade frame always on screen. Rocks drift slowly behind the menu.
+The shell is the menu and its screens, round the game. It is built so later games in the series can reuse it and swap only the game. Everything appears inside the 4:3 play area, with the arcade frame always on screen.
+
+- **Behind the menu.** The game's own rocks drift slowly behind the menu, in every size and all three materials, wrapping round the edges just as in play. Now and then a saucer passes, blinking its morse silently.
 
 - **Lettering.** All text uses the same chunky gold 3D letters as SPACE and SHARDS, with our own digits and symbols.
 - **Menu:** START, HIGH SCORES, OPTIONS, CREDITS and EXIT. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
 - **Controls.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
 - **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends with the third letter or the END item.
-- **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game ends it.
+- **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game pauses it.
 - **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
 - **Options:** SOUND ON or OFF, and BACK. The setting is saved in the browser.
 - **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
@@ -201,7 +203,8 @@ Timings, sizes and colours are tuning values.
 
 - The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
 - It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
-- Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape ends the game.
+- Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape pauses.
+- **Pause.** Escape pauses the game. Nothing moves, PAUSED shows in the frame's lettering in place of the level, and the play area says how to carry on or quit. Escape carries on. Enter quits, so a single stray key never ends a game.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.
 - The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
@@ -212,10 +215,11 @@ Timings, sizes and colours are tuning values.
 
 - The player has three ships, and gains one every 10,000 points. The waiting ships spin in the top band.
 - **Flying in.** Each ship leaves the lives counter, turns to face its path, and flies nose first through the play area's top right corner into the middle. The handover from the frame to the play area is seamless.
-- **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt, and glows gold to show it.
+- **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt. A faint, faceted shell round it shows this, breathing gently, and fades away over the last second.
 - Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in.
 - **Clearing a level.** The ship flies a celebration lap round the screen, banking into the turn, while the new level's number shows and the frame's letters recede and come back. It then spirals into the middle, pointing up, ready to play, as the next level's rocks drift in. The ship stays in play: it does not go back to the frame.
 - **Losing a ship.** The ship explodes in a white-hot flash with a shock ring, breaks into pieces, and throws bursts of sparks. The frame's letters shake. The rock it hit breaks, and still scores. The next ship flies in once the middle is clear; rocks near the middle are pushed gently away.
+- **A level can always be finished.** A rock that stays wholly out of sight for a few seconds is steered back towards the middle, so a level never sticks with nothing left to shoot.
 - **Game over.** After the last ship, GAME OVER shows, then the shell takes over: initials for a high score, then the menu.
 
 The speeds, timings, counts and colours are tuning values.

@@ -15,13 +15,32 @@ export interface ShardsSetup {
   readonly sounds?: GameSounds;
 }
 
+/** How each material's rocks are drawn, from the tuning file. Shared by the game and the home screen. */
+export const ROCK_LOOKS = {
+  slate: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.slate },
+  grey: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.grey },
+  iron: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.iron },
+};
+
+/** How the saucer is drawn, and its morse, from the tuning file. Shared by the game and the home screen. */
+export const SAUCER_LOOK = {
+  ...tuning.play.saucers.look,
+  radius: tuning.play.saucers.radius,
+  morse: tuning.play.saucers.morse,
+  morseUnit: tuning.play.saucers.morseUnit,
+};
+
+/** The rocks' shape settings: the tuning file's, less the menu-only large radius. */
+const { largeRadius: _large, ...ROCK_SHAPE } = tuning.rock;
+export { ROCK_SHAPE };
+
 /**
  * Build a Space Shards game from the tuning file: the rules' numbers and the
  * look. Kept out of the page's start-up code so tests can build a real game.
  */
 export function makeShardsGame(kit: ScreenKit, controls: HeldActions, setup: ShardsSetup): ShardsGame {
   const { ship, bullets, rocks, debris, round, saucers } = tuning.play;
-  const { largeRadius: _large, ...shape } = tuning.rock;
+  const shape = ROCK_SHAPE;
   return new ShardsGame(kit, controls, setup.seed, {
     ship: { ...ship, hitPoints: ship.hitPoints.map(([x, y]): [number, number] => [x * tuning.ship.length, y * tuning.ship.length]) },
     bullets,
@@ -43,14 +62,10 @@ export function makeShardsGame(kit: ScreenKit, controls: HeldActions, setup: Sha
     },
     shipColours: tuning.ship,
     bullets,
-    rocks: {
-      slate: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.slate },
-      grey: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.grey },
-      iron: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.iron },
-    },
+    rocks: ROCK_LOOKS,
     debris,
     explosion: tuning.play.explosion,
-    saucer: { ...saucers.look, radius: saucers.radius, morse: saucers.morse, morseUnit: saucers.morseUnit },
+    saucer: SAUCER_LOOK,
     pauseHint: 'ESC TO CARRY ON     ENTER TO QUIT',
     points: saucers.points,
     saucerDebris: saucers.debris,

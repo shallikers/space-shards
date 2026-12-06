@@ -324,14 +324,14 @@ export const tuning = {
 
   /** The rocks drifting slowly behind the menu. */
   menuRocks: {
-    /** The rocks' seeds. One rock for each. */
-    seeds: [11, 23, 57, 81],
-    /** Radius of each rock. */
-    radius: 1.6,
-    /** How fast they drift, in play-area units per second. */
-    driftSpeed: 0.7,
-    /** Colour: dark grey, so the menu reads clearly in front. */
-    colour: 0x3f3f48,
+    /** How many of the game's rocks drift behind the menus, of each size: large, large-medium (iron's extra size), medium, small. */
+    counts: [3, 1, 3, 4],
+    /** How often each material appears, out of the total. */
+    materials: { slate: 1, grey: 2, iron: 1 },
+    /** They drift at this share of their speed in play, so the menus stay calm. */
+    speedShare: 0.5,
+    /** The wait between saucers passing behind the menus, in seconds, picked between these. They pass silently. */
+    saucerGap: { fewest: 12, most: 20 },
   },
 
   rock: {
