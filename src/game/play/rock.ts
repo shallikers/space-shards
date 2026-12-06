@@ -45,6 +45,10 @@ export interface RockSettings {
   readonly breakSurface: BreakSettings;
   /** How many faces round the one struck glow too: 0 for that face alone, up to 1 for every face turned that way. */
   readonly hitGlowSpread: number;
+  /** How far the struck face's glow tips towards the viewer, so it shows: from 0, square to the shot, upwards. */
+  readonly hitGlowTilt: number;
+  /** The most pieces a rock is cracked into before the smallest crumble away, so breaking never takes too long. */
+  readonly mostCracks: number;
 }
 
 /** A piece of a broken rock too small to keep, which crumbles to dust: where it was and how big. */
@@ -54,8 +58,22 @@ export interface Crumb {
   readonly radius: number;
 }
 
-/** The fewest pieces a rock is cracked into, at most, before the smallest crumble away. */
-const MOST_CRACKS = 8;
+
+/** Whether a point is over the triangle with these corners, given as x, y pairs in a flat list. */
+function overTriangle(px: number, py: number, flat: Float64Array, i: number, j: number, k: number): boolean {
+  const ax = flat[i * 2] ?? 0;
+  const ay = flat[i * 2 + 1] ?? 0;
+  const bx = flat[j * 2] ?? 0;
+  const by = flat[j * 2 + 1] ?? 0;
+  const cx = flat[k * 2] ?? 0;
+  const cy = flat[k * 2 + 1] ?? 0;
+  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+  const negative = d1 < 0 || d2 < 0 || d3 < 0;
+  const positive = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(negative && positive);
+}
 
 /** The shape settings every rock shares. Each size sets its own radius. */
 export type RockShapeSettings = Omit<AsteroidSettings, 'radius'>;
@@ -96,6 +114,8 @@ export class Rock {
   entering = false;
 
   readonly #settings: RockSettings;
+  /** Scratch space for the corners seen from above, reused by touches. */
+  #flat = new Float64Array(0);
   readonly #shape: RockShapeSettings;
   readonly #bounds: PlayBounds;
   readonly #pieceCount: number;
@@ -176,24 +196,28 @@ export class Rock {
 
   /**
    * Whether a point touches the rock as it is drawn now, turned the way it
-   * faces. Seen from above, the rock's outline in any direction reaches as
-   * far as its farthest corner that way; the point touches if it is within
-   * that reach, shrunk a little so a graze at a jagged corner is forgiven.
+   * faces: whether, seen from above, it lies over one of the rock's faces.
+   * The outline is shrunk a little, so a graze at a jagged corner is forgiven.
    */
   touches(x: number, y: number): boolean {
     const offset = this.offsetTo(x, y);
     const distance = Math.hypot(offset.x, offset.y);
     if (distance > this.#reach()) return false;
     if (distance === 0) return true;
-    const ux = offset.x / distance;
-    const uy = offset.y / distance;
-    let farthest = 0;
+    // The rock as drawn, seen from above: is the point over any of its faces? The point is
+    // moved out a little first, which shrinks the outline, so a graze at a corner is forgiven.
+    const px = offset.x / this.#settings.outlineShare;
+    const py = offset.y / this.#settings.outlineShare;
     const turn = this.asteroid.orientation;
-    for (const corner of this.asteroid.shape.vertices) {
+    const { vertices, faces } = this.asteroid.shape;
+    if (this.#flat.length !== vertices.length * 2) this.#flat = new Float64Array(vertices.length * 2);
+    const flat = this.#flat;
+    vertices.forEach((corner, i) => {
       local.set(...corner).applyQuaternion(turn);
-      farthest = Math.max(farthest, local.x * ux + local.y * uy);
-    }
-    return distance < farthest * this.#settings.outlineShare;
+      flat[i * 2] = local.x;
+      flat[i * 2 + 1] = local.y;
+    });
+    return faces.some(([i, j, k]) => overTriangle(px, py, flat, i, j, k));
   }
 
   /** How far the farthest corner is from the centre, any way: nothing farther can touch the rock. */
@@ -264,7 +288,8 @@ export class Rock {
     spinChange.set(-rz * dy, rz * dx, rx * dy - ry * dx).multiplyScalar(settings.spinKick[this.size] ?? 0);
     this.asteroid.kickSpin(spinChange);
     // The face struck glows. It faces the shot, tipped a little towards the viewer, so the glow shows.
-    const direction = this.#toLocal(offset.x, offset.y, (0.3 + tilt * 0.3) * Math.hypot(offset.x, offset.y));
+    const lift = settings.hitGlowTilt * (1 + tilt) * Math.max(Math.hypot(offset.x, offset.y), this.radius * 0.2);
+    const direction = this.#toLocal(offset.x, offset.y, lift);
     this.asteroid.reshape(heatFaces(this.asteroid.shape, direction, this.asteroid.age, settings.hitGlowSpread));
     return this.hits >= this.hitsNeeded;
   }
@@ -304,10 +329,16 @@ export class Rock {
     const size = this.#nextSize();
     if (this.#pieceCount === 0 || size === undefined) return [];
     const settings = this.#settings;
+    const target = settings.radius[size] ?? this.radius;
+    // Enough cracks for pieces about the next size, by volume, within the limit.
+    const needed = Math.ceil((this.radius / target) ** 3) + 2;
+    const most = Math.min(settings.mostCracks, Math.max(needed, this.#pieceCount * 2));
     const cracked = breakShape(
       this.asteroid.shape, this.#pieceCount, this.#random, settings.breakSurface, this.asteroid.age,
-      this.#toLocal(0, 0, 1), this.#toLocal(dx, dy, 0), settings.radius[size] ?? Infinity, Math.max(MOST_CRACKS, this.#pieceCount * 2),
+      this.#toLocal(0, 0, 1), this.#toLocal(dx, dy, 0), target, most,
     ).sort((a, b) => volumeOf(b) - volumeOf(a));
+    // If the rock would not crack, which is rare, it bursts rather than leave a whole rock labelled smaller.
+    if (cracked.length < 2) return [];
     const shapes = cracked.slice(0, this.#pieceCount);
     this.#crumbs = cracked.slice(this.#pieceCount).map((shape) => {
       local.set(...centreOf(shape)).applyQuaternion(this.asteroid.orientation);
