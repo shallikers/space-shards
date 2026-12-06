@@ -1,16 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** The share of pixels in a region that are not black, from 0 to 1. */
-interface Brightness {
-  centre: number;
-  corners: number;
-}
-
-/**
- * Measure a screenshot inside the browser, so the test needs no image library.
- * The centre and the corners are squares a fifth and a tenth as wide as the screen's short side.
- */
-async function measure(page: Page, png: Uint8Array): Promise<Brightness> {
+/** The share of a screenshot's pixels that are not black, from 0 to 1, measured in the browser so the test needs no image library. */
+async function litShare(page: Page, png: Uint8Array): Promise<number> {
   return page.evaluate(async (bytes) => {
     const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
     const canvas = document.createElement('canvas');
@@ -29,14 +20,7 @@ async function measure(page: Page, png: Uint8Array): Promise<Brightness> {
       return count / (w * h);
     };
 
-    const { width, height } = canvas;
-    const s = Math.floor(Math.min(width, height) / 10);
-    const c = s * 2;
-    return {
-      centre: lit(Math.floor((width - c) / 2), Math.floor((height - c) / 2), c, c),
-      corners:
-        (lit(0, 0, s, s) + lit(width - s, 0, s, s) + lit(0, height - s, s, s) + lit(width - s, height - s, s, s)) / 4,
-    };
+    return lit(0, 0, canvas.width, canvas.height);
   }, Array.from(png));
 }
 
@@ -61,16 +45,17 @@ async function playAreaShot(page: Page, path?: string): Promise<Uint8Array> {
   return page.locator('#game').screenshot(path === undefined ? {} : { path });
 }
 
-test('draws one rock in the middle of a black play area', async ({ page }) => {
+test('draws rocks drifting behind the menu, in a black play area', async ({ page }) => {
   const errors = await openRock(page, 42);
-  await expect(page.locator('#game')).toHaveAttribute('data-seed', '42');
-
-  const brightness = await measure(page, await playAreaShot(page));
-  await page.screenshot({ path: 'screenshots/frame-seed-42.png' });
+  await page.waitForTimeout(1500);
+  const shot = await playAreaShot(page);
+  await page.screenshot({ path: 'screenshots/menu-seed-42.png' });
 
   expect(errors).toEqual([]);
-  expect(brightness.centre, 'the rock should fill most of the centre').toBeGreaterThan(0.5);
-  expect(brightness.corners, 'the corners of the play area should be black').toBe(0);
+  // The menu's words and its drifting rocks light part of the play area, and most of it stays black.
+  const lit = await litShare(page, shot);
+  expect(lit, 'the menu and rocks should show').toBeGreaterThan(0.01);
+  expect(lit, 'most of the play area should be black space').toBeLessThan(0.5);
 });
 
 /** How many frames the game has drawn so far. */
@@ -78,7 +63,7 @@ async function framesDrawn(page: Page): Promise<number> {
   return page.evaluate(() => Number(document.querySelector<HTMLCanvasElement>('#game')?.dataset['frames']));
 }
 
-test('the rock spins', async ({ page }) => {
+test('the menu rocks drift and spin', async ({ page }) => {
   const errors = await openRock(page, 42);
   const framesBefore = await framesDrawn(page);
   const first = await playAreaShot(page);
@@ -87,10 +72,6 @@ test('the rock spins', async ({ page }) => {
 
   expect(errors).toEqual([]);
   expect(await framesDrawn(page), 'the game should keep drawing frames').toBeGreaterThan(framesBefore + 10);
-  // The rock stays in the middle while it turns.
-  expect((await measure(page, first)).centre).toBeGreaterThan(0.5);
-  expect((await measure(page, second)).centre).toBeGreaterThan(0.5);
-  expect((await measure(page, second)).corners).toBe(0);
-  // And the picture has changed, because it has turned.
+  // The picture has changed, because the rocks have moved and turned.
   expect(sameBytes(first, second)).toBe(false);
 });
