@@ -12,6 +12,7 @@ import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { FRAME_HEIGHT } from './shell/frame/frameArt';
 import { browserStore } from './shell/scores/highScores';
 import type { ScreenKit } from './shell/screens/screen';
+import { Settings } from './shell/settings';
 import { Shell } from './shell/shell';
 import { LetterFont } from './shell/text/letterFont';
 import { tuning } from './tuning';
@@ -73,6 +74,7 @@ const shell = new Shell({
   store: browserStore('space-shards.high-scores'),
   credits: CREDITS,
   version: `V${packageInfo.version}`,
+  settings: new Settings(browserStore('space-shards.settings')),
   company: 'SHALLIGAMES',
   tagline: 'POWERED BY AI',
   makeGame: () =>

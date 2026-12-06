@@ -4,11 +4,12 @@ import { Signal } from '../../core/signal';
 import { SelectableList, type ListLook } from './selectableList';
 import type { PlayAreaPoint, Screen, ScreenKit } from './screen';
 
-export type MenuChoice = 'start' | 'scores' | 'credits' | 'exit';
+export type MenuChoice = 'start' | 'scores' | 'options' | 'credits' | 'exit';
 
 const ITEMS: readonly { id: MenuChoice; label: string }[] = [
   { id: 'start', label: 'START' },
   { id: 'scores', label: 'HIGH SCORES' },
+  { id: 'options', label: 'OPTIONS' },
   { id: 'credits', label: 'CREDITS' },
   { id: 'exit', label: 'EXIT' },
 ];

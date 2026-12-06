@@ -7,6 +7,8 @@ import { AttractScreen, type AttractLook } from './screens/attractScreen';
 import { CreditsScreen, type CreditLine, type CreditsLook } from './screens/creditsScreen';
 import { HighScoresScreen, type HighScoresLook } from './screens/highScoresScreen';
 import { InitialsScreen } from './screens/initialsScreen';
+import { OptionsScreen } from './screens/optionsScreen';
+import type { Settings } from './settings';
 import { MenuScreen, type MenuChoice } from './screens/menuScreen';
 import { ReadyScreen } from './screens/readyScreen';
 import type { PlayAreaPoint, Screen, ScreenKit } from './screens/screen';
@@ -72,6 +74,8 @@ export interface ShellOptions {
   readonly version: string;
   /** The company shown at the bottom left of the frame. */
   readonly company: string;
+  /** The player's settings, such as sound on or off. */
+  readonly settings: Settings;
   /** A short line shown after the company, with a small gap. Optional. */
   readonly tagline?: string;
   readonly makeGame: () => GameScene;
@@ -171,6 +175,7 @@ export class Shell {
   #choose(choice: MenuChoice): void {
     if (choice === 'start') this.#startGame();
     else if (choice === 'scores') this.#showScores(null);
+    else if (choice === 'options') this.#showOptions();
     else if (choice === 'credits') this.#showCredits();
     else this.#exit();
   }
@@ -179,6 +184,13 @@ export class Shell {
     const screen = new HighScoresScreen(this.#options.kit, this.#scoresLook(), this.#table.entries, highlight, true);
     screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
     this.#show(screen, 'high scores');
+  }
+
+  #showOptions(): void {
+    const { kit, look, settings } = this.#options;
+    const screen = new OptionsScreen(kit, { ...look.menu, headingHeight: look.headingHeight }, settings);
+    screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
+    this.#show(screen, 'options');
   }
 
   #showCredits(): void {
