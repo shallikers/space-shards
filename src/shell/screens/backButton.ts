@@ -9,16 +9,18 @@ import type { PlayAreaPoint, ScreenKit } from './screen';
  */
 export class BackButton {
   readonly #list: SelectableList<'back'>;
+  readonly #height: number;
 
   constructor(kit: ScreenKit, look: ListLook, parent: Group) {
-    this.#list = new SelectableList(kit, { ...look, itemHeight: look.itemHeight * 0.75 }, [{ id: 'back', label: 'BACK' }]);
+    this.#height = look.itemHeight * 0.75;
+    this.#list = new SelectableList(kit, { ...look, itemHeight: this.#height }, [{ id: 'back', label: 'BACK' }]);
     this.#list.object.position.y = -kit.height / 2 + look.itemHeight * 0.9;
     parent.add(this.#list.object);
   }
 
   /** Where the button's top edge is, so content can stay above it. */
   get top(): number {
-    return this.#list.object.position.y + this.#list.object.scale.y;
+    return this.#list.object.position.y + this.#height;
   }
 
   update(seconds: number): void {

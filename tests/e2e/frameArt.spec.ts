@@ -124,8 +124,19 @@ async function tell(page: Page, action: 'flyIn' | 'shake' | 'recede' | 'pulseOff
 }
 
 test('the letters fly in from the edges and land in place', async ({ page }) => {
-  await openLanded(page);
+  // The page's clock is held still and moved on by the test, so the check just after the start does not depend on how busy the computer is.
+  // Moving the clock on draws every frame in between, which is slow without a graphics card, so this test is given longer.
+  test.setTimeout(120_000);
+  await page.clock.install();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?seed=42&debug');
+  await page.clock.runFor(4000);
+  await page.waitForFunction(() => {
+    const frame = (window as DebugWindow).spaceShards?.frame;
+    return frame !== undefined && !frame.isFlying;
+  });
   await stopPulse(page);
+  await page.clock.runFor(100);
   const band = await box(page, '#arcade-right-word');
   // The bottom of the right-hand band holds the last letter, which starts its flight last.
   const lastLetter = { ...band, y: band.y + band.height * 0.82, height: band.height * 0.18 };
@@ -133,14 +144,17 @@ test('the letters fly in from the edges and land in place', async ({ page }) => 
   const lastLanded = count(await goldMask(page, lastLetter));
 
   await tell(page, 'flyIn');
+  await page.clock.runFor(100);
   const flying = await page.evaluate(() => (window as DebugWindow).spaceShards?.frame.isFlying);
   const lastEarly = count(await goldMask(page, lastLetter));
-  await page.waitForFunction(() => !(window as DebugWindow).spaceShards?.frame.isFlying);
-  await page.waitForTimeout(100);
+  await page.clock.runFor(4000);
+  const flyingAfter = await page.evaluate(() => (window as DebugWindow).spaceShards?.frame.isFlying);
+  await page.clock.runFor(100);
   const relanded = await goldMask(page, band);
 
   expect(lastLanded).toBeGreaterThan(300);
   expect(flying).toBe(true);
+  expect(flyingAfter).toBe(false);
   // Just after the start, the last letter has not yet arrived.
   expect(lastEarly).toBeLessThan(lastLanded * 0.5);
   // Once landed, every letter is back where it was.
@@ -230,6 +244,8 @@ test('the letters recede into the distance and come back', async ({ page }) => {
 
 test('the letters pulse slowly while pulsing is on', async ({ page }) => {
   await openLanded(page);
+  // The letters pulse only during play, so turn the pulse on here.
+  await page.evaluate(() => (window as DebugWindow).spaceShards?.frame.setPulsing(true));
   const band = await box(page, '#arcade-left-word');
   const sizes: number[] = [];
   for (let i = 0; i < 5; i++) {
