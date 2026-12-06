@@ -74,6 +74,7 @@ const shell = new Shell({
   credits: CREDITS,
   version: `V${packageInfo.version}`,
   company: 'SHALLIGAMES',
+  tagline: 'POWERED BY AI',
   makeGame: () =>
     new PlaceholderGame(kit, seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius }, tuning.shell.noteHeight),
   backdrop: new MenuRocks(tuning.menuRocks, tuning.rock, width, PLAYFIELD_HEIGHT),

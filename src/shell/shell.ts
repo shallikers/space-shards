@@ -72,6 +72,8 @@ export interface ShellOptions {
   readonly version: string;
   /** The company shown at the bottom left of the frame. */
   readonly company: string;
+  /** A short line shown after the company, with a small gap. Optional. */
+  readonly tagline?: string;
   readonly makeGame: () => GameScene;
   readonly backdrop?: Backdrop;
 }
@@ -98,7 +100,7 @@ export class Shell {
     this.#options = options;
     const { places, starting } = options.look.highScores;
     this.#table = HighScoreTable.fromStore(options.store, starting, places);
-    options.frame.setCornerText('bottomLeft', options.company);
+    options.frame.setCornerText('bottomLeft', options.tagline ? `${options.company}   ${options.tagline}` : options.company);
     options.frame.setCornerText('bottomRight', options.version);
     options.frame.resetScore(0);
     options.frame.resetHighScore(this.#best());

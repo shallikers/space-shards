@@ -151,6 +151,14 @@ export const tuning = {
       { seed: 9, radius: 0.42, ring: 1, angle: 42 },
       { seed: 42, radius: 0.34, ring: 3, angle: 12 },
       { seed: 7, radius: 0.38, ring: 2, angle: 333 },
+      { seed: 15, radius: 0.3, ring: 4, angle: 95 },
+      { seed: 61, radius: 0.28, ring: 4, angle: 270 },
+      { seed: 88, radius: 0.36, ring: 5, angle: 140 },
+      { seed: 123, radius: 0.32, ring: 5, angle: 300 },
+      { seed: 256, radius: 0.26, ring: 6, angle: 20 },
+      { seed: 512, radius: 0.3, ring: 6, angle: 205 },
+      { seed: 777, radius: 0.42, ring: 7, angle: 70 },
+      { seed: 1984, radius: 0.38, ring: 7, angle: 250 },
     ],
 
     /** How fast the rocks drift round the innermost ring, in degrees per second. Outer rings drift more slowly. */
