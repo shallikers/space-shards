@@ -1,6 +1,7 @@
 import { Timer } from 'three';
 import packageInfo from '../package.json';
 import { CREDITS } from './credits';
+import { AmbientMusic } from './core/ambientMusic';
 import { AudioOut } from './core/audio';
 import { Input } from './core/input';
 import { randomSeed } from './core/random';
@@ -89,6 +90,7 @@ settings.changed.connect((changed) => {
   audio.enabled = changed.soundOn;
 });
 const sounds = new ShardsSounds(audio, tuning.sound);
+const music = new AmbientMusic(audio, tuning.sound.music);
 
 const shell = new Shell({
   kit,
@@ -152,6 +154,7 @@ const timer = new Timer();
 stage.renderer.setAnimationLoop((time) => {
   timer.update(time);
   shell.update(Math.min(timer.getDelta(), MAX_FRAME_SECONDS));
+  music.update();
   stage.render();
   canvas.dataset['frames'] = String(Number(canvas.dataset['frames'] ?? 0) + 1);
 });

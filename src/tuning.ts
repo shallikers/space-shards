@@ -426,7 +426,35 @@ export const tuning = {
     saucerExplosion: { thumpHz: 90, cutoffHz: 1600, seconds: 0.9, volume: 0.8 },
     /** The ship's explosion: the longest, deepest rumble. */
     shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
-  },
+
+    /**
+     * The background music: slow pads drifting through four chords in D
+     * minor, with chimes like distant stars, all in a long echo. Notes are
+     * MIDI numbers: 60 is middle C. See docs/design.md section 4.
+     */
+    music: {
+      /** The music's volume, under the sound effects. */
+      volume: 0.35,
+      /** D minor 9, B flat major 7, F major 9, G minor 9. */
+      chords: [
+        [38, 50, 57, 60, 64, 65],
+        [34, 46, 53, 57, 62],
+        [41, 53, 57, 60, 64, 67],
+        [43, 50, 53, 57, 58, 62],
+      ],
+      /** How long each chord lasts, in seconds. */
+      chordSeconds: 9,
+      /** How long each chord takes to swell in, and to fade, in seconds. */
+      swellSeconds: 3.5,
+      /** The chimes' notes: D minor pentatonic, high up. */
+      chimeNotes: [74, 77, 79, 81, 84, 86, 89],
+      /** Chimes during each chord. */
+      chimesPerChord: { fewest: 1, most: 3 },
+      /** How bright the pads are, in hertz: lower is softer. */
+      padBrightness: 1100,
+      /** How long the echo lasts, in seconds. */
+      reverbSeconds: 4,
+    },  },
 
   /** How the game plays. See docs/design.md section 2 for the rocks and section 4 for the ship. Speeds are in play-area units per second. */
   play: {

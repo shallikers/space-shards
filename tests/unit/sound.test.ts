@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { AmbientMusic, noteHz } from '../../src/core/ambientMusic';
 import { AudioOut } from '../../src/core/audio';
 import { ShardsSounds } from '../../src/game/sound/shardsSounds';
 import { tuning } from '../../src/tuning';
 
 /** A stand-in for the browser's audio context that records the pitches and volumes set on it. */
-function fakeContext(): { context: AudioContext; pitches: number[]; volumes: number[]; started: number } {
+function fakeContext(): { context: AudioContext; pitches: number[]; volumes: number[]; started: number; time: number } {
   const record = { pitches: [] as number[], volumes: [] as number[], started: 0 };
   const param = (into: number[]) => ({
     value: 0,
@@ -22,14 +23,22 @@ function fakeContext(): { context: AudioContext; pitches: number[]; volumes: num
     destination: node(),
     resume: () => Promise.resolve(),
     createGain: () => ({ ...node(), gain: param(record.volumes) }),
-    createOscillator: () => ({ ...source(), type: '', frequency: param(record.pitches) }),
+    createOscillator: () => ({ ...source(), type: '', frequency: param(record.pitches), detune: param([]) }),
     createBufferSource: () => ({ ...source(), buffer: null, loop: false }),
+    createConvolver: () => ({ ...node(), buffer: null }),
     createStereoPanner: () => ({ ...node(), pan: { value: 0 } }),
     createBiquadFilter: () => ({ ...node(), type: '', Q: { value: 0 }, frequency: param([]) }),
-    createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
+    createBuffer: (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
   };
   // A partial stand-in: only the parts the sounds use are here.
-  return { context: fake as unknown as AudioContext, ...record, get started() { return record.started; } };
+  return {
+    context: fake as unknown as AudioContext,
+    ...record,
+    get started() { return record.started; },
+    /** Move the audio clock on. */
+    get time() { return fake.currentTime; },
+    set time(seconds: number) { fake.currentTime = seconds; },
+  };
 }
 
 describe('AudioOut', () => {
@@ -124,5 +133,47 @@ describe('ShardsSounds', () => {
     sounds.saucerBeep(0.1, 0);
     sounds.saucerExploded();
     expect(fake.started).toBe(0);
+  });
+});
+
+describe('AmbientMusic', () => {
+  const settings = tuning.sound.music;
+
+  function makeMusic(enabled = true) {
+    const fake = fakeContext();
+    const audio = new AudioOut(enabled, 1, () => fake.context);
+    audio.wake();
+    return { fake, music: new AmbientMusic(audio, settings, () => 0.5) };
+  }
+
+  it('turns MIDI note numbers into pitches', () => {
+    expect(noteHz(69)).toBe(440);
+    expect(noteHz(81)).toBeCloseTo(880);
+  });
+
+  it('plays the first chord once sound is ready, and books each chord only once', () => {
+    const { fake, music } = makeMusic();
+    music.update();
+    music.update();
+    expect(music.chordsPlayed).toBe(1);
+    const first = settings.chords[0] ?? [];
+    for (const note of first) expect(fake.pitches).toContain(noteHz(note));
+  });
+
+  it('moves on through the chords as time passes, round the loop', () => {
+    const { fake, music } = makeMusic();
+    const loop = settings.chords.length;
+    for (let t = 0; t <= settings.chordSeconds * (loop + 1); t += 0.5) {
+      fake.time = t;
+      music.update();
+    }
+    expect(music.chordsPlayed).toBe(loop + 2);
+  });
+
+  it('plays nothing while sound is off', () => {
+    const { fake, music } = makeMusic(false);
+    music.update();
+    expect(fake.started).toBe(0);
+    expect(music.chordsPlayed).toBe(0);
   });
 });

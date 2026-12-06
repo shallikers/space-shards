@@ -165,7 +165,8 @@ Every sound is made in the browser as it plays, from tones and noise, as the sou
 - **Shot:** the classic arcade "pew", a short square-wave tone whose pitch falls fast.
 - **Rock hit:** a rumble, made of a low thump with deep noise over it. The bigger the rock, the deeper and longer the rumble. A hit that breaks the rock rumbles louder and longer than one that does not.
 - **Ship explosion:** the longest and deepest rumble.
-- The SOUND ON/OFF setting turns every sound on or off at once.
+- **Music:** slow, mellow space music, made as it plays, so it is original and needs no licence. Soft pads drift through four chords in D minor, each swelling in as the last fades. Now and then a high chime rings out, like a distant star. Everything sits in a long echo, like open space. It plays quietly under the sound effects, on every screen.
+- The SOUND ON/OFF setting turns every sound, and the music, on or off at once.
 - Browsers allow sound only after the player presses a key or clicks, so sound starts with the first press.
 
 Pitches, lengths and volumes are tuning values, confirmed by play-testing.
