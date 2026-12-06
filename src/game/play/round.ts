@@ -1,13 +1,15 @@
 import { Signal } from '../../core/signal';
 import { SeededRandom } from '../../core/random';
 import { Bullets, type BulletSettings } from './bullets';
-import { Rock, type RockSettings, type RockShapeSettings } from './rock';
+import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings } from './rock';
 import { Ship, type ShipControls, type ShipSettings } from './ship';
 import type { PlayBounds } from './wrap';
 
 /** The numbers for the round itself. Times are in seconds. */
 export interface RoundSettings {
   readonly firstLevelRocks: number;
+  /** For play-testing: every level starts with at least one rock of each material, if it has enough rocks. */
+  readonly everyMaterial: boolean;
   readonly extraRocksPerLevel: number;
   readonly mostRocks: number;
   readonly levelPauseSeconds: number;
@@ -30,7 +32,8 @@ export interface RoundSettings {
 
 /** Everything a round needs. The game passes in the values from the tuning file. */
 export interface RoundOptions {
-  readonly ship: ShipSettings & { readonly hitRadius: number };
+  /** The ship's settings, and the points round its outline that can hit a rock, in units, nose up. */
+  readonly ship: ShipSettings & { readonly hitPoints: readonly (readonly [number, number])[] };
   readonly bullets: BulletSettings;
   readonly rocks: RockSettings;
   readonly shape: RockShapeSettings;
@@ -136,6 +139,8 @@ export class Round {
   readonly rockHit = new Signal<RockHit>();
   /** A small rock burst into debris. */
   readonly rockBurst = new Signal<Rock>();
+  /** A rock broke, and some of its pieces were too small to keep and crumbled to dust: see rock.crumbs. */
+  readonly rockCrumbled = new Signal<Rock>();
   readonly shipFired = new Signal();
   readonly shipDestroyed = new Signal<ShipLoss>();
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
@@ -387,7 +392,7 @@ export class Round {
   #startLevel(): void {
     const round = this.#options.round;
     const count = Math.min(round.firstLevelRocks + (this.level - 1) * round.extraRocksPerLevel, round.mostRocks);
-    for (let i = 0; i < count; i++) this.#addRock(this.#newLargeRock());
+    for (const material of this.#levelMaterials(count)) this.#addRock(this.#newLargeRock(material));
     if (this.state === 'celebrating' && this.level === 1) this.#launch();
   }
 
@@ -396,7 +401,25 @@ export class Round {
    * near the middle, so it comes fully onto the screen. Rocks never start at
    * the top right corner, where the ship comes in.
    */
-  #newLargeRock(): Rock {
+  /** The materials for a level's rocks, each picked by how common it is. */
+  #levelMaterials(count: number): RockMaterial[] {
+    const materials = this.#options.rocks.materials;
+    const names = Object.keys(materials) as RockMaterial[];
+    const total = names.reduce((sum, name) => sum + materials[name].share, 0);
+    const pick = (): RockMaterial => {
+      let roll = this.#random.range(0, total);
+      for (const name of names) {
+        roll -= materials[name].share;
+        if (roll < 0) return name;
+      }
+      return names[names.length - 1] ?? 'grey';
+    };
+    // For play-testing, one of each material first, then the rest picked as usual.
+    const each = this.#options.round.everyMaterial && count >= names.length ? names : [];
+    return [...each, ...Array.from({ length: count - each.length }, pick)];
+  }
+
+  #newLargeRock(material: RockMaterial): Rock {
     const { bounds, rocks, shape } = this.#options;
     const random = this.#random;
     const radius = rocks.radius[0] ?? 2;
@@ -422,7 +445,7 @@ export class Round {
       y,
       vx: ((aimX - x) / distance) * speed,
       vy: ((aimY - y) / distance) * speed,
-    });
+    }, material);
     rock.entering = true;
     return rock;
   }
@@ -443,8 +466,9 @@ export class Round {
     this.#removeRock(rock);
     const pieces = rock.breakUp(dx, dy);
     if (pieces.length === 0) this.rockBurst.emit(rock);
+    if (rock.crumbs.length > 0) this.rockCrumbled.emit(rock);
     for (const piece of pieces) this.#addRock(piece);
-    this.#addScore(this.#options.rocks.score[rock.size] ?? 0);
+    this.#addScore(rock.score);
   }
 
   #addScore(points: number): void {
@@ -463,7 +487,7 @@ export class Round {
     for (const bullet of this.bullets.all) {
       if (!bullet.active) continue;
       // The first rock the bullet is inside takes the hit, counting the shortest way round the edges.
-      const rock = this.rocks.find((r) => r.distanceTo(bullet.x, bullet.y) < r.hitRadius);
+      const rock = this.rocks.find((r) => r.touches(bullet.x, bullet.y));
       if (!rock) continue;
       bullet.active = false;
       const speed = Math.hypot(bullet.vx, bullet.vy) || 1;
@@ -478,8 +502,11 @@ export class Round {
 
   #shipMeetsRocks(): void {
     const ship = this.ship;
-    const reach = this.#options.ship.hitRadius;
-    const rock = this.rocks.find((r) => r.distanceTo(ship.x, ship.y) < r.hitRadius + reach);
+    // Any point round the ship's outline touching a rock's outline is a crash.
+    const cos = Math.cos(ship.angle);
+    const sin = Math.sin(ship.angle);
+    const points = this.#options.ship.hitPoints.map(([x, y]) => [ship.x + x * cos - y * sin, ship.y + x * sin + y * cos] as const);
+    const rock = this.rocks.find((r) => points.some(([x, y]) => r.touches(x, y)));
     if (!rock) return;
     // The rock breaks as the ship strikes it, as in the classic game, and still scores.
     const offset = rock.offsetTo(ship.x, ship.y);
@@ -523,6 +550,7 @@ export class Round {
     this.rockRemoved.clear();
     this.rockHit.clear();
     this.rockBurst.clear();
+    this.rockCrumbled.clear();
     this.shipFired.clear();
     this.shipDestroyed.clear();
     this.gameOver.clear();

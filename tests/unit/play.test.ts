@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { Asteroid } from '../../src/game/asteroid/asteroid';
 import { Bullets } from '../../src/game/play/bullets';
-import { Rock, type RockSize } from '../../src/game/play/rock';
+import { Rock, type RockMaterial, type RockSize } from '../../src/game/play/rock';
 import { Round, type RoundOptions, type ShipFlight } from '../../src/game/play/round';
 import { Ship } from '../../src/game/play/ship';
 import { wrap } from '../../src/game/play/wrap';
@@ -18,8 +18,8 @@ function run(seconds: number, step: (dt: number) => void): void {
   for (let t = 0; t < seconds; t += STEP) step(STEP);
 }
 
-function rockAt(size: RockSize, seed = 7, place = { x: 0, y: 0, vx: 0, vy: 0 }): Rock {
-  return new Rock(seed, size, play.rocks, shape, bounds, place);
+function rockAt(size: RockSize, seed = 7, place = { x: 0, y: 0, vx: 0, vy: 0 }, material: RockMaterial = 'grey'): Rock {
+  return new Rock(seed, size, play.rocks, shape, bounds, place, material);
 }
 
 describe('wrap', () => {
@@ -141,8 +141,46 @@ describe('Asteroid spin after a hit', () => {
 });
 
 describe('Rock', () => {
+  it('breaks into pieces about the next size down, crumbling the rest to dust', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const large = rockAt(0, seed);
+      const pieces = large.breakUp(0, 1);
+      expect(large.crumbs.length).toBeGreaterThan(0);
+      for (const piece of pieces) {
+        expect(piece.radius).toBeGreaterThan(play.rocks.radius[2] * 0.8);
+        expect(piece.radius).toBeLessThan(play.rocks.radius[2] * 1.2);
+        for (const small of piece.breakUp(1, 0)) {
+          expect(small.radius).toBeGreaterThan(play.rocks.radius[3] * 0.75);
+          expect(small.radius).toBeLessThan(play.rocks.radius[3] * 1.25);
+        }
+      }
+    }
+  });
+
+  it('makes slate brittle, iron hard: hits, how they break, and points', () => {
+    const hits = (material: RockMaterial, size: RockSize): number => rockAt(size, 7, undefined, material).hitsNeeded;
+    expect([hits('slate', 0), hits('slate', 3)]).toEqual([2, 1]);
+    expect([hits('grey', 0), hits('grey', 2), hits('grey', 3)]).toEqual([3, 2, 1]);
+    expect([hits('iron', 0), hits('iron', 1), hits('iron', 2), hits('iron', 3)]).toEqual([4, 3, 3, 2]);
+    expect(rockAt(0, 7, undefined, 'iron').score).toBe(play.rocks.score[0] * 2);
+    expect(rockAt(0, 7, undefined, 'slate').score).toBe(play.rocks.score[0] / 2);
+    for (let seed = 1; seed <= 10; seed++) {
+      // Slate shatters straight into small pieces.
+      const slate = rockAt(0, seed, undefined, 'slate').breakUp(0, 1);
+      expect(slate.length).toBeGreaterThanOrEqual(4);
+      expect(slate.every((piece) => piece.size === 3 && piece.material === 'slate')).toBe(true);
+      // Iron splits in two, through every size.
+      let iron = [rockAt(0, seed, undefined, 'iron')];
+      for (const size of [1, 2, 3]) {
+        iron = iron.flatMap((rock) => rock.breakUp(0, 1));
+        expect(iron.every((piece) => piece.size === size && piece.material === 'iron')).toBe(true);
+      }
+      expect(iron[0]?.breakUp(0, 1)).toHaveLength(0);
+    }
+  });
+
   it('takes 3 hits when large, 2 when medium and 1 when small', () => {
-    for (const size of [0, 1, 2] as const) {
+    for (const size of [0, 2, 3] as const) {
       const rock = rockAt(size);
       const results = Array.from({ length: play.rocks.hits[size] }, () => rock.hit(0.5, 0, 0, 1, 0));
       expect(results.slice(0, -1).every((broke) => !broke)).toBe(true);
@@ -155,13 +193,13 @@ describe('Rock', () => {
       const large = rockAt(0, seed).breakUp(0, 1);
       expect(large.length).toBeGreaterThanOrEqual(2);
       expect(large.length).toBeLessThanOrEqual(3);
-      expect(large.every((piece) => piece.size === 1)).toBe(true);
-      const medium = rockAt(1, seed).breakUp(0, 1);
+      expect(large.every((piece) => piece.size === 2)).toBe(true);
+      const medium = rockAt(2, seed).breakUp(0, 1);
       expect(medium.length).toBeGreaterThanOrEqual(2);
       expect(medium.length).toBeLessThanOrEqual(4);
-      expect(medium.every((piece) => piece.size === 2)).toBe(true);
+      expect(medium.every((piece) => piece.size === 3)).toBe(true);
     }
-    expect(rockAt(2).breakUp(0, 1)).toHaveLength(0);
+    expect(rockAt(3).breakUp(0, 1)).toHaveLength(0);
   });
 
   it('breaks into the pieces cut when it was made, the same each time for its seed', () => {
@@ -205,7 +243,7 @@ describe('Rock', () => {
 
 function roundOptions(overrides: Partial<RoundOptions['round']> = {}): RoundOptions {
   return {
-    ship: { ...play.ship, hitRadius: play.ship.hitRadius * tuning.ship.length },
+    ship: { ...play.ship, hitPoints: play.ship.hitPoints.map(([x, y]): [number, number] => [x * tuning.ship.length, y * tuning.ship.length]) },
     bullets: play.bullets,
     rocks: play.rocks,
     shape,
@@ -288,6 +326,12 @@ describe('Round', () => {
     expect(places(8)).not.toEqual(places(9));
   });
 
+  it('starts each level with a rock of each material while play-testing', () => {
+    const round = new Round(9, roundOptions({ everyMaterial: true }));
+    round.start();
+    expect(new Set(round.rocks.map((rock) => rock.material))).toEqual(new Set(['slate', 'grey', 'iron']));
+  });
+
   it('scores a rock by its size when a bullet breaks it, and fires only while the player has the ship', () => {
     const waiting = new Round(2, roundOptions());
     waiting.start();
@@ -297,11 +341,11 @@ describe('Round', () => {
     const round = startPlaying(2);
     const scores: number[] = [];
     round.scoreChanged.connect((score) => scores.push(score));
-    onlyRock(round, rockAt(2, 5, { x: 0, y: 4, vx: 0, vy: 0 }));
+    onlyRock(round, rockAt(3, 5, { x: 0, y: 4, vx: 0, vy: 0 }));
     round.fire();
     run(0.5, (dt) => round.update(dt, still));
-    expect(round.score).toBe(play.rocks.score[2]);
-    expect(scores.at(-1)).toBe(play.rocks.score[2]);
+    expect(round.score).toBe(play.rocks.score[3]);
+    expect(scores.at(-1)).toBe(play.rocks.score[3]);
     expect(round.rocks).toHaveLength(0);
   });
 
@@ -317,8 +361,29 @@ describe('Round', () => {
     }
     expect(hits).toBe(3);
     expect(round.rocks.length).toBe(rock.pieceCount);
-    expect(round.rocks.every((piece) => piece.size === 1)).toBe(true);
+    expect(round.rocks.every((piece) => piece.size === 2)).toBe(true);
     expect(round.score).toBe(play.rocks.score[0]);
+  });
+
+  it('crashes when any part of the ship touches a rock as drawn, such as the nose, and not before', () => {
+    for (const [share, crashes] of [[0.9, true], [1.1, false]] as const) {
+      const round = startPlaying(4);
+      round.invulnerableLeft = 0;
+      const rock = rockAt(1, 5);
+      // How far the rock's outline reaches straight down, as it faces now.
+      let reach = 0;
+      while (rock.touches(0, -reach - 0.01)) reach += 0.01;
+      const nose = 0.55 * tuning.ship.length;
+      rock.x = round.ship.x;
+      rock.y = round.ship.y + nose + reach * share;
+      rock.vx = 0;
+      rock.vy = 0;
+      onlyRock(round, rock);
+      let lost = 0;
+      round.shipDestroyed.connect(() => lost++);
+      round.update(1 / 600, still);
+      expect(lost).toBe(crashes ? 1 : 0);
+    }
   });
 
   it('after a crash, pushes rocks away from the middle and sends the next ship once it is clear', () => {
@@ -425,7 +490,7 @@ describe('Round', () => {
 
   it('gives an extra life every 10,000 points', () => {
     const round = startPlaying(7, { extraLifeEvery: 100 });
-    onlyRock(round, rockAt(2, 5, { x: 0, y: 4, vx: 0, vy: 0 }));
+    onlyRock(round, rockAt(3, 5, { x: 0, y: 4, vx: 0, vy: 0 }));
     round.fire();
     run(0.5, (dt) => round.update(dt, still));
     expect(round.lives).toBe(4);
@@ -468,5 +533,45 @@ describe('Review fixes', () => {
     run(2.3, (dt) => round.update(dt, still));
     expect(round.state).toBe('launching');
     expect(launches).toHaveLength(1);
+  });
+});
+
+describe('Review fixes for breaking apart', () => {
+  it('keeps slate\'s pieces about the small size, so they look as easy as they are', () => {
+    for (const seed of [3, 8, 13]) {
+      const pieces = rockAt(0, seed, undefined, 'slate').breakUp(0, 1);
+      const average = pieces.reduce((sum, piece) => sum + piece.radius, 0) / pieces.length;
+      expect(average).toBeLessThan((play.rocks.radius[3] ?? 0) * 1.35);
+    }
+  });
+
+  it('hits only where the rock is drawn, not off the ends of a long rock', () => {
+    // Look all round each rock, just inside its outer circle. A lumpy rock does not fill that
+    // circle, so some of these points are off its drawn shape and must not count.
+    let missesOffTheCorners = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const rock = rockAt(0, seed);
+      for (let a = 0; a < 64; a++) {
+        const ux = Math.cos((a / 64) * Math.PI * 2);
+        const uy = Math.sin((a / 64) * Math.PI * 2);
+        const reach = rock.radius * 0.97;
+        if (!rock.touches(ux * reach, uy * reach)) missesOffTheCorners++;
+      }
+    }
+    expect(missesOffTheCorners).toBeGreaterThan(0);
+  });
+
+  it('a shot straight at the middle still heats only some faces', () => {
+    const rock = rockAt(0, 5);
+    rock.hit(0, 0, 0, 1, 0);
+    const heated = rock.asteroid.shape.heatedAt.filter((t) => t !== -1000).length;
+    expect(heated).toBeGreaterThan(0);
+    expect(heated).toBeLessThan(rock.asteroid.shape.faces.length / 2);
+  });
+
+  it('breaks a slate rock in good time', () => {
+    const started = performance.now();
+    rockAt(0, 21, undefined, 'slate').breakUp(1, 0);
+    expect(performance.now() - started).toBeLessThan(250);
   });
 });

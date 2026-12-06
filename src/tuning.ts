@@ -3,11 +3,12 @@
  *
  * Every number that sets the feel of the game lives here, so a play-test
  * result can be applied as a one-line change. The design document,
- * docs/design.md section 2.7, lists what belongs in this file.
+ * docs/design.md section 2.8, lists what belongs in this file.
  *
  * Distances are in world units. The playfield is 20 world units tall.
  * Times are in seconds.
  */
+
 export const tuning = {
   /** The arcade-machine screen. See docs/design.md section 3. */
   screen: {
@@ -401,7 +402,7 @@ export const tuning = {
     minSpinAxisShare: 0.2,
   },
 
-  /** How the game plays. See docs/design.md section 2 for the rocks and section 4 for the ship. Speeds are in play-area units per second. */
+  /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
   play: {
     ship: {
       /** How fast the ship turns, in degrees per second. */
@@ -417,8 +418,15 @@ export const tuning = {
       drag: 0.25,
       /** The brake's extra drag, on top of space's own, while the brake is held. A slow brake, not a sudden stop. */
       brake: 0.9,
-      /** The ship's size for hitting rocks: the radius of a circle round it, as a share of its length. */
-      hitRadius: 0.38,
+      /**
+       * The points round the ship's outline that can hit a rock, in ship
+       * lengths, nose up: the nose, along both arms, the wingtips, the notch
+       * at the back and the middle.
+       */
+      hitPoints: [
+        [0, 0.55], [0.13, 0.2], [-0.13, 0.2], [0.27, -0.13], [-0.27, -0.13],
+        [0.4, -0.45], [-0.4, -0.45], [0.18, -0.31], [-0.18, -0.31], [0, -0.2], [0, 0],
+      ] as [number, number][],
       /** How far the ship leans into a turn, in degrees, rolling about its long axis. */
       bank: 35,
       /** How quickly the ship rolls into and out of a lean: the share of the gap closed about this much per second. */
@@ -438,30 +446,89 @@ export const tuning = {
       colour: 0xffd24a,
     },
 
-    /** The three rock sizes, from large to small. */
+    /**
+     * The rock sizes, from large to small: large, large-medium, medium and
+     * small. Each list holds one value per size. Only iron uses
+     * large-medium: see materials.
+     */
     rocks: {
       /** Radius of each size. The large radius matches the rock settings above. */
-      radius: [2.2, 1.25, 0.7],
-      /** Hits each size takes to split or burst. See docs/design.md section 2.4. */
-      hits: [3, 2, 1],
-      /** Points for destroying a rock of each size, as in the classic game. */
-      score: [20, 50, 100],
+      radius: [2.2, 1.65, 1.25, 0.7],
+      /** Hits each size takes to split or burst, before a material's change. See docs/design.md section 2.4. */
+      hits: [3, 2, 2, 1],
+      /** Points for destroying a rock of each size, as in the classic game, before a material's share. */
+      score: [20, 35, 50, 100],
       /** Drift speed of each size. Smaller rocks drift faster. Each hit's knock eases back to this. */
-      driftSpeed: [1.6, 2.6, 3.8],
-      /** How many pieces each size breaks into: large into medium, medium into small. Small rocks burst into debris. */
-      pieces: [{ fewest: 2, most: 3 }, { fewest: 2, most: 4 }],
+      driftSpeed: [1.6, 2.1, 2.6, 3.8],
+      /** How many pieces each size breaks into, unless its material says otherwise. Small rocks burst into debris. */
+      pieces: [{ fewest: 2, most: 3 }, { fewest: 2, most: 3 }, { fewest: 2, most: 4 }],
       /** How hard a hit knocks a rock of each size, as a change in its speed. A large rock is knocked less than a medium one. Kept small, so a hit does not push a rock far out of the way. */
-      knock: [0.3, 0.6, 0],
+      knock: [0.3, 0.45, 0.6, 0],
       /** How hard a hit spins a rock of each size up, in radians per second. Hits off-centre spin it more. */
-      spinKick: [1.6, 2.6, 0],
+      spinKick: [1.6, 2.1, 2.6, 0],
+      /**
+       * What rocks are made of: the harder, the more it is worth. Each piece
+       * keeps its rock's material.
+       * - hitsChange: hits added at every size (at least one hit always).
+       * - scoreShare: the size's score is multiplied by this.
+       * - share: how common it is among new rocks.
+       * - sizes: the sizes it passes through as it breaks, ending with the
+       *   size that bursts.
+       * - pieces: how many pieces each break gives, if not the size's usual.
+       */
+      materials: {
+        /** Brittle: one hit fewer, and shatters from large straight into many small pieces. Half points. */
+        slate: { hitsChange: -1, scoreShare: 0.5, share: 1 / 6, sizes: [0, 3], pieces: { fewest: 4, most: 6 } },
+        /** Ordinary: large, then medium, then small, as in the classic game. */
+        grey: { hitsChange: 0, scoreShare: 1, share: 2 / 3, sizes: [0, 2, 3] },
+        /** Hard: one hit more, and splits into only two big pieces, so it takes an extra break. Double points. */
+        iron: { hitsChange: 1, scoreShare: 2, share: 1 / 6, sizes: [0, 1, 2, 3], pieces: { fewest: 2, most: 2 } },
+      },
       /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
       settle: 0.6,
       /** How fast pieces fly apart when a rock splits, on top of the rock's own movement. */
-      splitSpeed: 1.6,
+      splitSpeed: 3,
       /** A rock's size for hitting things, as a share of its radius. Rocks are lumpy, so a little less than the radius. */
       hitShare: 0.85,
-      /** Colour of the rocks in play. */
-      colour: 0x8c8c8c,
+      /**
+       * A ship or bullet hits a rock when it touches the rock's outline as
+       * drawn, shrunk to this share, so a graze at a jagged corner is forgiven.
+       */
+      outlineShare: 0.95,
+      /**
+       * The broken faces left when a rock breaks: rough surfaces of
+       * triangles. spacing is the distance between their corners, as a share
+       * of the rock's average edge, so the triangles match the rock's own.
+       * roughness is how far each corner stands out from flat, as a share of
+       * the spacing.
+       */
+      breakSurface: { spacing: 1, roughness: 0.3 },
+      /** How many faces round the one a shot strikes glow too: 0 for that face alone, up to 1 for every face turned that way. */
+      hitGlowSpread: 0.25,
+      /** How far the struck face's glow tips towards the viewer, so it shows. */
+      hitGlowTilt: 0.3,
+      /** The most pieces a rock cracks into before the smallest crumble to dust. Slate needs many to reach small. */
+      mostCracks: 24,
+    },
+
+    /** How the rocks in play are coloured. */
+    rockLook: {
+      /**
+       * Each material's colours. A rock picks its own colour between them,
+       * so rocks of one material vary a little but always read as that
+       * material.
+       */
+      colours: {
+        slate: [0x55657c, 0x64758e],
+        grey: [0x7d807a, 0x8c8c8c, 0x8e8371],
+        iron: [0x9a5233, 0xab6741],
+      },
+      /** How much each face's shade varies, as a share of its brightness. */
+      faceShade: 0.09,
+      /** How much lighter freshly broken rock is than the weathered surface. */
+      freshLighten: 0.28,
+      /** The glow of a fresh break: hot orange, cooling over this many seconds. */
+      heat: { colour: 0xff6a1a, seconds: 1.4 },
     },
 
     /** The debris a small rock bursts into, and the chips and sparks a hit throws off. */
@@ -484,6 +551,10 @@ export const tuning = {
       shipPieces: 42,
       /** How long the ship's pieces take to fade out, in seconds. Longer than rock debris, for a more dramatic end. */
       shipFadeSeconds: 2.6,
+      /** Dust from a crumbled piece: specks to start with, more for each unit of the piece's radius, and their size, in debris sizes. */
+      crumbleDust: { count: 3, perRadius: 5, size: 0.6 },
+      /** Grit chipped off a struck face, in the rock's colour: how many specks, and their size, in debris sizes. */
+      grit: { count: 2, size: 0.6 },
     },
 
     /** The flash and shock ring when the ship is destroyed. */
@@ -520,6 +591,8 @@ export const tuning = {
     round: {
       /** Rocks at the start of the first level. */
       firstLevelRocks: 4,
+      /** For play-testing: every level starts with at least one rock of each material. */
+      everyMaterial: true,
       /** Extra rocks at the start of each level after that. */
       extraRocksPerLevel: 1,
       /** The most rocks a level starts with. */

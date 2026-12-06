@@ -97,7 +97,7 @@ const shell = new Shell({
     const { ship, bullets, rocks, debris, round } = tuning.play;
     const { largeRadius: _large, ...shape } = tuning.rock;
     return new ShardsGame(kit, input, seedFromAddress(), {
-      ship: { ...ship, hitRadius: ship.hitRadius * tuning.ship.length },
+      ship: { ...ship, hitPoints: ship.hitPoints.map(([x, y]): [number, number] => [x * tuning.ship.length, y * tuning.ship.length]) },
       bullets,
       rocks,
       shape,
@@ -116,7 +116,11 @@ const shell = new Shell({
       },
       shipColours: tuning.ship,
       bullets,
-      rockColour: rocks.colour,
+      rocks: {
+        slate: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.slate },
+        grey: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.grey },
+        iron: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.iron },
+      },
       debris,
       explosion: tuning.play.explosion,
       headingHeight: tuning.shell.headingHeight,

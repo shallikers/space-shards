@@ -32,7 +32,17 @@ export const MAX_SPIN_AXIS_SHARE = 0.57;
  */
 export class Asteroid {
   readonly seed: number;
-  readonly shape: RockShape;
+  /** The rock's shape. It can change, for example when a face is struck: see reshape. */
+  shape: RockShape;
+  /** Goes up by one each time the shape changes, so a view knows to rebuild. */
+  shapeVersion = 0;
+  /** How long the rock has existed, in seconds. Broken faces record their time on this clock. */
+  age = 0;
+  /**
+   * Where the rock's colour sits in the range of rock colours, from 0 to 1.
+   * Pieces of a rock share its tone.
+   */
+  tone: number;
   /** The direction the rock spins about at first, of length 1. */
   readonly spinAxis: Vector3;
   /** How the rock is spinning now: its axis, with a length of its speed in radians per second. */
@@ -42,9 +52,14 @@ export class Asteroid {
   /** Which way the rock currently faces. */
   readonly orientation: Quaternion;
 
-  constructor(seed: number, settings: AsteroidSettings) {
+  /**
+   * @param shape The rock's shape, if it already has one, for example as a
+   * piece of a larger rock. Otherwise the seed makes one.
+   */
+  constructor(seed: number, settings: AsteroidSettings, shape?: RockShape) {
     this.seed = seed;
-    this.shape = generateRockShape(seed, settings);
+    this.shape = shape ?? generateRockShape(seed, settings);
+    this.tone = new SeededRandom(seed ^ 0x6a09e667).next();
 
     // The spin has its own random stream, so a change to the shape generator
     // does not change how existing seeds spin, and the reverse.
@@ -61,11 +76,26 @@ export class Asteroid {
 
   /** Move the rock on by the time passed since the last update, in seconds. */
   update(seconds: number): void {
+    this.age += seconds;
     const speed = this.spin.length();
     if (speed === 0) return;
     turn.setFromAxisAngle(axis.copy(this.spin).divideScalar(speed), speed * seconds);
     // Turn about a fixed axis in the world, not one that turns with the rock.
     this.orientation.premultiply(turn).normalize();
+  }
+
+  /** Give the rock a new shape, for example when a struck face starts to glow. */
+  reshape(shape: RockShape): void {
+    this.shape = shape;
+    this.shapeVersion += 1;
+  }
+
+  /** Carry on from another rock, as a piece of it: the same facing, spin, age and colour. */
+  continueFrom(parent: Asteroid): void {
+    this.orientation.copy(parent.orientation);
+    this.spin.copy(parent.spin);
+    this.age = parent.age;
+    this.tone = parent.tone;
   }
 
   /** Add to the spin, in radians per second about each axis, for example when the rock is hit. */

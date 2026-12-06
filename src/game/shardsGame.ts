@@ -6,11 +6,11 @@ import type { GameScene, GateFlight } from '../shell/shell';
 import type { ScreenKit } from '../shell/screens/screen';
 import { addText } from '../shell/screens/text';
 import type { TextView } from '../shell/text/textView';
-import { AsteroidView } from './asteroid/asteroidView';
+import { AsteroidView, rockColour, type AsteroidLook } from './asteroid/asteroidView';
 import { BulletsView } from './play/bulletsView';
 import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
-import type { Rock } from './play/rock';
+import type { Rock, RockMaterial } from './play/rock';
 import { RockView } from './play/rockView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
@@ -26,7 +26,8 @@ export interface ShardsLook {
   readonly ship: ShipViewSettings;
   readonly shipColours: ShipColours;
   readonly bullets: { readonly length: number; readonly colour: number };
-  readonly rockColour: number;
+  /** Each material's colours, and the glow of fresh breaks. */
+  readonly rocks: Readonly<Record<RockMaterial, AsteroidLook>>;
   readonly debris: {
     readonly burstPieces: number;
     readonly fadeSeconds: number;
@@ -37,6 +38,8 @@ export interface ShardsLook {
     readonly sparkColour: number;
     readonly shipPieces: number;
     readonly shipFadeSeconds: number;
+    readonly crumbleDust: { readonly count: number; readonly perRadius: number; readonly size: number };
+    readonly grit: { readonly count: number; readonly size: number };
   };
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
   readonly headingHeight: number;
@@ -105,7 +108,8 @@ export class ShardsGame implements GameScene {
 
   #connect(options: RoundOptions): void {
     const round = this.round;
-    const { debris, rockColour } = this.#look;
+    const { debris, rocks } = this.#look;
+    const colourOf = (rock: Rock): number => rockColour(rocks[rock.material], rock.asteroid.tone);
     round.scoreChanged.connect((score) => this.scoreChanged.emit(score));
     round.levelChanged.connect((level) => this.levelChanged.emit(level));
     round.reserveChanged.connect((reserve) => this.livesChanged.emit(reserve));
@@ -115,7 +119,7 @@ export class ShardsGame implements GameScene {
       this.levelCleared.emit(level);
     });
     round.rockAdded.connect((rock) => {
-      const view = new RockView(rock, new AsteroidView(rock.asteroid, rockColour), options.bounds);
+      const view = new RockView(rock, new AsteroidView(rock.asteroid, rocks[rock.material]), options.bounds);
       this.#rockViews.set(rock, view);
       this.#rockLayer.add(view.object);
     });
@@ -128,7 +132,7 @@ export class ShardsGame implements GameScene {
       // A puff of dust as the rock breaks apart.
       this.#debris.spray({
         x: rock.x, y: rock.y, vx: rock.vx, vy: rock.vy, count: 4, speed: debris.speed * 0.6,
-        size: debris.size * (rock.size === 0 ? 2 : 1.3), seconds: debris.fadeSeconds * 0.8, colour: rockColour, glow: DEBRIS_GLOW,
+        size: debris.size * (rock.size === 0 ? 2 : 1.3), seconds: debris.fadeSeconds * 0.8, colour: colourOf(rock), glow: DEBRIS_GLOW,
       });
     });
     round.rockHit.connect((hit) => {
@@ -137,16 +141,26 @@ export class ShardsGame implements GameScene {
         x: hit.x, y: hit.y, vx: -hit.dx * 3, vy: -hit.dy * 3, count: debris.sparks, speed: debris.speed * 1.4,
         size: debris.size * 0.5, seconds: debris.sparkSeconds, colour: debris.sparkColour, glow: 2,
       });
+      // A little grit from the face, in the rock's colour.
       this.#debris.spray({
-        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: 1, speed: debris.speed * 0.5,
-        size: debris.size, seconds: debris.fadeSeconds, colour: rockColour, glow: DEBRIS_GLOW,
+        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: debris.grit.count, speed: debris.speed * 0.5,
+        size: debris.size * debris.grit.size, seconds: debris.fadeSeconds, colour: colourOf(hit.rock), glow: DEBRIS_GLOW,
       });
     });
     round.rockBurst.connect((rock) => {
       this.#debris.spray({
         x: rock.x, y: rock.y, vx: rock.vx, vy: rock.vy, count: debris.burstPieces, speed: debris.speed,
-        size: debris.size, seconds: debris.fadeSeconds, colour: rockColour, glow: DEBRIS_GLOW,
+        size: debris.size, seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
       });
+    });
+    round.rockCrumbled.connect((rock) => {
+      // Each piece too small to keep crumbles into a puff of dust where it was.
+      for (const crumb of rock.crumbs) {
+        this.#debris.spray({
+          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(debris.crumbleDust.count + crumb.radius * debris.crumbleDust.perRadius), speed: debris.speed * 0.7,
+          size: debris.size * (debris.crumbleDust.size + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
+        });
+      }
     });
     round.shipDestroyed.connect((loss) => this.#explodeShip(loss.x, loss.y, loss.vx, loss.vy));
     round.gameOver.connect(() => this.#showMessage('GAME OVER'));

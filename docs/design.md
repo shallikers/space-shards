@@ -16,6 +16,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock motion | Constant drift | Each hit knocks the rock away. It then eases back to its drift speed |
 | Rock spin | Flat, or none | Full 3D tumble, sped up by each hit, easing back to a gentle rest spin |
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
+| Rock materials | One kind of rock | Slate, grey and iron, each with its own colour, hardness and points |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
 | Brake | None | A slow brake on the down arrow |
@@ -40,39 +41,34 @@ Each rock is generated, not modelled by hand.
 
 The generated shape must keep the low-poly look set out in the style guardrails.
 
-### 2.2 Structure
+### 2.2 Breaking Apart
 
-A rock is built from its own pieces. The pieces are cut in advance and fitted back together, so the rock can physically fall apart.
+A rock physically breaks apart. It is not swapped for new, smaller models.
 
-- A large rock is made of medium pieces. Each medium piece is made of small pieces.
-- The pieces' faces match exactly, because they were cut from the same shape.
-- When a rock splits, its pieces leave it and join the scene as rocks in their own right.
-- The fault lines between pieces can be shown on the surface, as fine cracks.
-
-This structure is a tree of game objects, in the way Steve knows from Godot.
+- When a rock breaks, its own shape is cut into pieces at that moment, and the pieces fly apart.
+- Each cut is a rough, uneven sheet of triangles, about the same size as the rock's own faces, so the broken faces look like real broken rock rather than clean slices.
+- The cuts always run upright to the screen, never flat across it. This is a 2D game with 3D graphics, so pieces always separate sideways where the player can see them.
+- The first cut runs across the direction of the blow.
+- Freshly broken faces are lighter than the weathered outside, as fresh rock is, and glow hot for a moment as the rock breaks.
+- Pieces too small to keep crumble into puffs of dust in the rock's colour, so every piece that stays is clearly the next size down.
 
 ### 2.3 Size Bands
 
-Every piece falls into one of three size bands: large, medium or small. The player can always tell which band a rock is in.
+Every piece falls into a size band. The player can always tell which band a rock is in.
 
-- The size of each band stays within a predictable range.
-- The number of pieces a rock breaks into varies.
-- The starting values are two or three medium pieces from a large rock, and two to four small pieces from a medium rock.
-- Scores are set by size band, as in the classic game.
+- The bands are large, medium and small. Iron also passes through a large-medium band, between large and medium.
+- The number of pieces a rock breaks into varies: two or three from a large rock, and two to four from a medium rock, unless its material says otherwise.
+- Scores are set by size band, as in the classic game, then changed by the material.
 
-The piece counts, size ranges and scores are tuning values, confirmed by play-testing.
+The piece counts, sizes and scores are tuning values, confirmed by play-testing.
 
 ### 2.4 Hits
 
-Larger rocks take more hits to split. Each hit shows the player progress towards the split.
+Larger rocks take more hits to break. Each hit shows the player it landed.
 
-| Size | Hits to split | First hit | Second hit | Third hit |
-| --- | --- | --- | --- | --- |
-| Large | 3 | The main fault line becomes visible | The cracks glow brighter | The rock splits |
-| Medium | 2 | Its cracks become visible | The rock splits | Not applicable |
-| Small | 1 | The rock bursts into debris | Not applicable | Not applicable |
-
-A piece that breaks away starts fresh. A medium piece from a large rock needs its own two hits, and its cracks stay hidden until it is first hit. This is a starting assumption, to be confirmed by play-testing.
+- Large rocks take 3 hits, medium 2 and small 1, before the material's change.
+- The face a shot strikes glows hot orange, and cools over about a second and a half.
+- A piece that breaks away starts fresh, and needs its own hits.
 
 The number of hits for each size is a tuning value, to be confirmed by play-testing.
 
@@ -101,7 +97,21 @@ When a small rock is destroyed, it bursts into debris.
 
 A finished object is returned to its pool and takes no further part in the game until it is reused.
 
-### 2.7 Tuning
+### 2.7 Materials
+
+Rocks are made of different materials. Each has its own colour, so the player can read how hard a rock is at a glance.
+
+| Material | Colour | Hits | Breaking | Points |
+| --- | --- | --- | --- | --- |
+| Slate | Blue-grey | One fewer | Shatters from large straight into four to six small pieces | Half |
+| Grey | Grey | As the size | Large, then medium, then small, as in the classic game | Normal |
+| Iron | Rust red | One more | Splits into two big pieces each time, so it takes an extra break | Double |
+
+Each rock's colour varies a little within its material, and each face is shaded a little lighter or darker. Pieces keep their rock's material.
+
+For play-testing, a tuning switch (`everyMaterial`) puts all three materials into every level. It is on for now, so all three can be tried. The levelling work (#27) turns it off, so materials arrive level by level.
+
+### 2.8 Tuning
 
 All the numbers that set the feel of the game live in one readable tuning file, separate from the code. A play-test result can then be applied as a one-line change.
 
@@ -191,6 +201,8 @@ Timings, sizes and colours are tuning values.
 - Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape ends the game.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.
+- The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
+- A bullet hits a rock only where the rock is drawn, not anywhere inside a circle round it.
 - Space fires one bullet per press, from the ship's nose. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
 
 ### 5.2 The Round
@@ -209,9 +221,7 @@ The speeds, timings, counts and colours are tuning values.
 
 These points are to be settled by play-testing or by later decisions.
 
-- How the fault lines look when they are hidden: invisible, or faint cracks from the start.
 - Whether three hits on a large rock feels good in play.
-- Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
 - Where the scores go, and what the bottom band holds.
 - The words shown when the player is told to get ready. Classic machines said "PLAYER ONE READY" or "PLAYER 1".
 - When the letters recede during play, for example between levels.
