@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** The shell's testing aid, available with ?debug in the address. */
-type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; screen: { round?: { score: number; state: string }; isPaused?: boolean } } } };
+type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; isPaused: boolean; screen: { round?: { score: number; state: string } } } } };
 
 async function screenName(page: Page): Promise<string | undefined> {
   return page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screenName);
@@ -36,35 +36,42 @@ async function playAreaPoint(page: Page, x: number, y: number): Promise<{ x: num
   return { x: area.x + area.width * x, y: area.y + area.height * y };
 }
 
-test('START on the menu leads through READY PLAYER ONE into the game; Escape pauses, and Enter then quits back', async ({ page }) => {
+test('START on the menu leads through READY PLAYER ONE into the game; Escape pauses, the sound can be set, and QUIT goes back', async ({ page }) => {
   const errors = await openMenu(page);
   await page.keyboard.press('Enter');
   expect(await screenName(page)).toBe('ready');
   await waitFor(page, 'game', 15000);
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'playing', null, { timeout: 15000 });
   await page.screenshot({ path: 'screenshots/game-start.png' });
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  // Escape pauses: the game stays, and nothing moves.
+  const isPaused = (): Promise<boolean | undefined> => page.evaluate(() => (window as DebugWindow).spaceShards?.shell.isPaused);
+  await press(page, 'Escape');
+  // Escape pauses: the game stays, with the pause menu in front.
   expect(await screenName(page)).toBe('game');
-  const paused = await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screen.isPaused);
-  expect(paused).toBe(true);
+  expect(await isPaused()).toBe(true);
   await page.screenshot({ path: 'screenshots/game-paused.png' });
   // Escape again carries on.
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screen.isPaused)).toBe(false);
-  // Pause, then Enter quits. No score was made, so the game goes straight back to the menu.
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  await page.keyboard.press('Enter');
+  await press(page, 'Escape');
+  expect(await isPaused()).toBe(false);
+  // Pause again. Return on the first item, CARRY ON, carries on.
+  await press(page, 'Escape');
+  await press(page, 'Enter');
+  expect(await isPaused()).toBe(false);
+  // Pause, and turn the volume down a step on the menu: CARRY ON, SOUND, MUSIC, VOLUME, QUIT.
+  await press(page, 'Escape');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await press(page, 'ArrowLeft');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('space-shards.settings') ?? '{}') as { volume?: number });
+  expect(saved.volume).toBe(6);
+  // Then QUIT. No score was made, so the game goes straight back to the menu.
+  await page.keyboard.press('ArrowDown');
+  await press(page, 'Enter');
   await waitFor(page, 'menu');
   expect(errors).toEqual([]);
 });
 
 test('the arrows and Return reach every screen, and Escape comes back from each', async ({ page }) => {
   const errors = await openMenu(page);
-  for (const [downs, name] of [[1, 'high scores'], [2, 'options'], [3, 'credits']] as const) {
+  for (const [downs, name] of [[1, 'high scores'], [2, 'options'], [3, 'controls'], [4, 'credits']] as const) {
     // The menu remembers the last item chosen, so go to the top first.
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
     for (let i = 0; i < downs; i++) await page.keyboard.press('ArrowDown');
@@ -115,7 +122,9 @@ test('a high score is entered with three letters, and survives a reload', async 
     const round = (window as DebugWindow).spaceShards?.shell.screen.round;
     if (round) round.score = 60000;
   });
+  // Quit from the pause menu: QUIT is its last item.
   await press(page, 'Escape');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
   await press(page, 'Enter');
   expect(await screenName(page)).toBe('initials');
   // Up once makes B, then move on; up twice makes C; then A.
@@ -133,11 +142,14 @@ test('a high score is entered with three letters, and survives a reload', async 
   expect(errors).toEqual([]);
 });
 
-test('EXIT goes to attract mode, and any key returns to the menu', async ({ page }) => {
-  const errors = await openMenu(page);
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
-  await press(page, 'Enter');
-  expect(await screenName(page)).toBe('attract');
+test('the menu left untouched goes to attract mode, and any key returns to the menu', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // A short wait, given in the address, rather than the tuning file's.
+  await page.goto('/?seed=42&debug&idle=2');
+  await waitFor(page, 'menu');
+  await waitFor(page, 'attract', 6000);
   await page.screenshot({ path: 'screenshots/attract.png' });
   await press(page, 'KeyQ');
   expect(await screenName(page)).toBe('menu');

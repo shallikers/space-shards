@@ -79,33 +79,30 @@ describe('Pausing', () => {
     return game;
   }
 
-  it('pauses on Escape, holding everything still, and carries on with Escape again', () => {
+  it('holds everything still while paused, and carries on after', () => {
     const game = playing();
-    const paused: boolean[] = [];
-    game.paused.connect((on) => paused.push(on));
-    game.onAction('back');
-    expect(game.isPaused).toBe(true);
+    game.setPaused(true);
     const rock = game.round.rocks[0]!;
     const where = [rock.x, rock.y];
     for (let t = 0; t < 1; t += STEP) game.update(STEP);
     expect([rock.x, rock.y]).toEqual(where);
-    game.onAction('back');
-    expect(game.isPaused).toBe(false);
-    expect(paused).toEqual([true, false]);
+    game.setPaused(false);
+    game.update(STEP);
+    expect([rock.x, rock.y]).not.toEqual(where);
     game.dispose();
   });
 
-  it('while paused, Return quits, but Space and clicks do nothing', () => {
+  it('does not fire while paused, and quits when asked', () => {
     const game = playing();
     let ended = 0;
     game.ended.connect(() => ended++);
-    game.onAction('back');
+    game.setPaused(true);
     game.onAction('select');
+    game.onAction('confirm');
     game.onPointerPress();
     expect(game.round.bullets.activeCount).toBe(0);
-    expect(game.isPaused).toBe(true);
-    game.onAction('confirm');
-    expect(game.isPaused).toBe(false);
+    game.setPaused(false);
+    game.quit();
     expect(game.round.state).toBe('ended');
     expect(ended).toBe(1);
     game.dispose();
@@ -115,8 +112,7 @@ describe('Pausing', () => {
     const { game } = makeGame();
     for (let t = 0; t < 10 && game.round.state !== 'launching'; t += STEP) game.update(STEP);
     expect(game.round.state).toBe('launching');
-    game.onAction('back');
-    expect(game.isPaused).toBe(false);
+    expect(game.canPause).toBe(false);
     game.dispose();
   });
 });

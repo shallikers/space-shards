@@ -1,3 +1,11 @@
+/** Somewhere sounds can be played: the context and the node to connect to, or nothing while it is off or not yet woken. */
+export interface AudioPort {
+  readonly output: { context: AudioContext; destination: AudioNode } | undefined;
+}
+
+/** How quickly volume changes take effect, in seconds: quick, but with no click. */
+const CHANGE_SECONDS = 0.02;
+
 /**
  * The game's way out to the speakers, through the browser's Web Audio API.
  *
@@ -10,11 +18,11 @@
  * everything at once. This holds no game rules, so any game in the series can
  * use it.
  */
-export class AudioOut {
+export class AudioOut implements AudioPort {
   #context: AudioContext | undefined;
   #master: GainNode | undefined;
   #enabled: boolean;
-  readonly #volume: number;
+  #volume: number;
   readonly #makeContext: () => AudioContext | undefined;
 
   /**
@@ -55,7 +63,24 @@ export class AudioOut {
     this.#enabled = on;
     const context = this.#context;
     if (!context || !this.#master) return;
-    this.#master.gain.setTargetAtTime(on ? this.#volume : 0, context.currentTime, 0.02);
+    this.#master.gain.setTargetAtTime(on ? this.#volume : 0, context.currentTime, CHANGE_SECONDS);
+  }
+
+  get volume(): number {
+    return this.#volume;
+  }
+
+  /** Set the master volume, from 0 to 1. */
+  set volume(volume: number) {
+    this.#volume = Math.max(0, Math.min(1, volume));
+    const context = this.#context;
+    if (!context || !this.#master) return;
+    this.#master.gain.setTargetAtTime(this.#enabled ? this.#volume : 0, context.currentTime, CHANGE_SECONDS);
+  }
+
+  /** A channel through the master volume, such as the sound effects or the music, with its own on and off. */
+  channel(enabled: boolean): AudioChannel {
+    return new AudioChannel(this, enabled);
   }
 
   /**
@@ -65,6 +90,42 @@ export class AudioOut {
   get output(): { context: AudioContext; destination: AudioNode } | undefined {
     if (!this.#enabled || !this.#context || !this.#master || this.#context.state !== 'running') return undefined;
     return { context: this.#context, destination: this.#master };
+  }
+}
+
+/**
+ * One channel of sound, such as the effects or the music. It goes through the
+ * master volume, and can be turned on and off on its own.
+ */
+export class AudioChannel implements AudioPort {
+  readonly #out: AudioPort;
+  #enabled: boolean;
+  #gain: { context: AudioContext; node: GainNode } | undefined;
+
+  constructor(out: AudioPort, enabled: boolean) {
+    this.#out = out;
+    this.#enabled = enabled;
+  }
+
+  get enabled(): boolean {
+    return this.#enabled;
+  }
+
+  set enabled(on: boolean) {
+    this.#enabled = on;
+    const gain = this.#gain;
+    if (gain) gain.node.gain.setTargetAtTime(on ? 1 : 0, gain.context.currentTime, CHANGE_SECONDS);
+  }
+
+  get output(): { context: AudioContext; destination: AudioNode } | undefined {
+    const out = this.#out.output;
+    if (!out || !this.#enabled) return undefined;
+    if (this.#gain?.context !== out.context) {
+      const node = out.context.createGain();
+      node.connect(out.destination);
+      this.#gain = { context: out.context, node };
+    }
+    return { context: out.context, destination: this.#gain.node };
   }
 }
 

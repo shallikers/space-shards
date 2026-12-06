@@ -66,7 +66,6 @@ export function makeShardsGame(kit: ScreenKit, controls: HeldActions, setup: Sha
     debris,
     explosion: tuning.play.explosion,
     saucer: SAUCER_LOOK,
-    pause: tuning.play.pause,
     points: saucers.points,
     saucerDebris: saucers.debris,
     headingHeight: tuning.shell.headingHeight,

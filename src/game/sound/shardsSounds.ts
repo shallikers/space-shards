@@ -1,4 +1,4 @@
-import type { AudioOut } from '../../core/audio';
+import type { AudioPort } from '../../core/audio';
 import type { RockSize } from '../play/rock';
 
 /** The sounds the game scene asks for. The game scene does not know how they are made. */
@@ -101,11 +101,11 @@ const SILENCE = 0.0001;
  * - The ship's explosion is a longer, deeper rumble.
  */
 export class ShardsSounds implements GameSounds {
-  readonly #audio: AudioOut;
+  readonly #audio: AudioPort;
   readonly #settings: ShardsSoundSettings;
   #noise: AudioBuffer | undefined;
 
-  constructor(audio: AudioOut, settings: ShardsSoundSettings) {
+  constructor(audio: AudioPort, settings: ShardsSoundSettings) {
     this.#audio = audio;
     this.#settings = settings;
   }

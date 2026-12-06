@@ -260,6 +260,12 @@ export const tuning = {
       scrollSpeed: 1.8,
     },
 
+    /** The controls screen's lines: their height, the distance between them, the gap between each key and what it does, and the tips' height, smaller so the longest fits. */
+    controls: { lineHeight: 0.9, lineSpacing: 1.55, gap: 1.8, tipHeight: 0.66 },
+
+    /** How long the menu waits untouched before attract mode starts, in seconds. */
+    idleSeconds: 40,
+
     attract: {
       /** How long the high scores show in attract mode, in seconds, before the credits. */
       highScoresSeconds: 7,
@@ -411,8 +417,10 @@ export const tuning = {
    * seconds, volumes from 0 to 1. See docs/design.md section 6.
    */
   sound: {
-    /** The master volume, for every sound at once. */
-    volume: 0.6,
+    /** The master volume at the loudest setting, for every sound at once. */
+    loudest: 0.85,
+    /** The volume setting a new player starts with, from 0 to 10. */
+    defaultVolume: 7,
     /** The shot: a square wave falling fast from one pitch to another, the classic "pew". */
     shot: { startHz: 1500, endHz: 220, seconds: 0.13, volume: 0.3 },
     /**
@@ -680,9 +688,6 @@ export const tuning = {
       /** How the shell and the glow breathe: breaths per second (in radians), and how much the shell swells, its opacity and the glow's strength, each a base plus a breathing part. */
       breathe: { rate: 3, swell: 0.04, opacity: 0.2, opacityBreath: 0.08, glow: 0.35, glowBreath: 0.35 },
     },
-
-    /** While the game is paused: the hint in the play area, its height, and how far below the middle it sits, as a share of the play area's height. */
-    pause: { hint: 'ESC TO CARRY ON     ENTER TO QUIT', height: 0.54, below: 0.2 },
 
     /** Flying saucers: rare, worth a lot, and gone if not shot. See docs/design.md section 8. */
     saucers: {

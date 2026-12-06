@@ -3,55 +3,25 @@ import type { Action } from '../../core/input';
 import { Signal } from '../../core/signal';
 import type { Settings } from '../settings';
 import { addText } from './text';
-import { SelectableList, type ListLook } from './selectableList';
+import type { ListLook } from './selectableList';
 import type { PlayAreaPoint, Screen, ScreenKit } from './screen';
+import { SettingsList } from './settingsList';
 import type { TextView } from '../text/textView';
 
-type OptionId = 'sound' | 'back';
-
 /**
- * The options screen: SOUND ON or OFF, and BACK. Choosing the sound item
- * switches it. Escape or BACK returns to the menu.
+ * The options screen: SOUND ON or OFF, MUSIC ON or OFF, VOLUME, and BACK.
+ * See SettingsList for how each works. Escape or BACK returns to the menu.
  */
 export class OptionsScreen implements Screen {
   readonly object = new Group();
   readonly back = new Signal();
-  readonly #kit: ScreenKit;
-  readonly #look: ListLook;
-  readonly #settings: Settings;
   readonly #heading: TextView;
-  #list: SelectableList<OptionId>;
+  readonly #list: SettingsList<'back'>;
 
   constructor(kit: ScreenKit, look: ListLook & { readonly headingHeight: number }, settings: Settings) {
-    this.#kit = kit;
-    this.#look = look;
-    this.#settings = settings;
     this.#heading = addText(kit, this.object, 'OPTIONS', look.headingHeight, kit.height / 2 - look.headingHeight * 2, kit.bright);
-    this.#list = this.#makeList(0);
-  }
-
-  /** The list, rebuilt when the sound item's words change, keeping the same item chosen. */
-  #makeList(chosen: number): SelectableList<OptionId> {
-    const list = new SelectableList<OptionId>(this.#kit, this.#look, [
-      { id: 'sound', label: this.#settings.soundOn ? 'SOUND ON' : 'SOUND OFF' },
-      { id: 'back', label: 'BACK' },
-    ]);
-    list.model.select(chosen);
-    list.update(0);
-    this.object.add(list.object);
-    return list;
-  }
-
-  #choose(): void {
-    if (this.#list.model.selected === 'back') {
-      this.back.emit();
-      return;
-    }
-    this.#settings.setSound(!this.#settings.soundOn);
-    const chosen = this.#list.model.selectedIndex;
-    this.object.remove(this.#list.object);
-    this.#list.dispose();
-    this.#list = this.#makeList(chosen);
+    this.#list = new SettingsList(kit, look, settings, { after: [{ id: 'back', label: 'BACK' }] });
+    this.object.add(this.#list.object);
   }
 
   update(seconds: number): void {
@@ -59,22 +29,15 @@ export class OptionsScreen implements Screen {
   }
 
   onAction(action: Action): void {
-    if (action === 'up') this.#list.model.move(-1);
-    else if (action === 'down') this.#list.model.move(1);
-    else if (action === 'select') this.#choose();
-    else if (action === 'back') this.back.emit();
+    if (action === 'back' || this.#list.onAction(action) === 'back') this.back.emit();
   }
 
   onPointerMove(point: PlayAreaPoint): void {
-    const index = this.#list.itemAt(point);
-    if (index !== null) this.#list.model.select(index);
+    this.#list.onPointerMove(point);
   }
 
   onPointerPress(point: PlayAreaPoint): void {
-    const index = this.#list.itemAt(point);
-    if (index === null) return;
-    this.#list.model.select(index);
-    this.#choose();
+    if (this.#list.onPointerPress(point) === 'back') this.back.emit();
   }
 
   dispose(): void {

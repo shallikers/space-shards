@@ -16,7 +16,7 @@ import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { FRAME_HEIGHT } from './shell/frame/frameArt';
 import { browserStore } from './shell/scores/highScores';
 import type { ScreenKit } from './shell/screens/screen';
-import { Settings } from './shell/settings';
+import { LOUDEST, Settings } from './shell/settings';
 import { Shell } from './shell/shell';
 import { LetterFont } from './shell/text/letterFont';
 import { tuning } from './tuning';
@@ -29,6 +29,12 @@ function seedFromAddress(): number {
   const text = new URLSearchParams(window.location.search).get('seed');
   if (text !== null && /^\d+$/.test(text)) return Number(text) >>> 0;
   return randomSeed();
+}
+
+/** Use ?idle=5 in the address to start attract mode after 5 untouched seconds on the menu, rather than the tuning file's wait. */
+function idleFromAddress(): number {
+  const text = new URLSearchParams(window.location.search).get('idle');
+  return text !== null && /^\d+$/.test(text) ? Number(text) : tuning.shell.idleSeconds;
 }
 
 /** Use ?shield=flash, ?shield=shield or ?shield=glow in the address to try each way of showing the ship cannot be hurt. */
@@ -82,25 +88,39 @@ const kit: ScreenKit = {
   height: PLAYFIELD_HEIGHT,
 };
 
-// Sound follows the SOUND ON/OFF setting, and starts on the player's first key press or click.
-const settings = new Settings(browserStore('space-shards.settings'));
-const audio = new AudioOut(settings.soundOn, tuning.sound.volume);
+// Sound starts on the player's first key press or click. The sound effects and the music each
+// have their own on and off, and both go through the volume setting.
+const settings = new Settings(browserStore('space-shards.settings'), tuning.sound.defaultVolume);
+const loudness = (volume: number): number => (tuning.sound.loudest * volume) / LOUDEST;
+const audio = new AudioOut(true, loudness(settings.volume));
 audio.listen(window);
+const effects = audio.channel(settings.soundOn);
+const musicChannel = audio.channel(settings.musicOn);
 settings.changed.connect((changed) => {
-  audio.enabled = changed.soundOn;
+  effects.enabled = changed.soundOn;
+  musicChannel.enabled = changed.musicOn;
+  audio.volume = loudness(changed.volume);
 });
-const sounds = new ShardsSounds(audio, tuning.sound);
-const music = new AmbientMusic(audio, tuning.sound.music);
+const sounds = new ShardsSounds(effects, tuning.sound);
+const music = new AmbientMusic(musicChannel, tuning.sound.music);
 
 const shell = new Shell({
   kit,
-  look: tuning.shell,
+  look: { ...tuning.shell, idleSeconds: idleFromAddress() },
   input,
   frame,
   scene: stage.scene,
   toPlayArea: (point) => stage.toWorld(point),
   store: browserStore('space-shards.high-scores'),
   credits: CREDITS,
+  controls: [
+    { keys: 'LEFT  RIGHT', does: 'TURN' },
+    { keys: 'UP', does: 'THRUST' },
+    { keys: 'DOWN', does: 'BRAKE' },
+    { keys: 'SPACE', does: 'FIRE' },
+    { keys: 'ESC', does: 'PAUSE' },
+  ],
+  tips: ['SHOOT EVERY ROCK TO CLEAR THE LEVEL', `SAUCERS ARE WORTH ${tuning.play.saucers.score}`],
   version: `V${version}`,
   settings,
   company: 'SHALLIGAMES',
