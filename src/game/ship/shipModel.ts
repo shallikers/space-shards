@@ -32,30 +32,37 @@ function ring(x: number, y: number, z: number, radius: number, sides = 6): Vec3[
  * keeps the faceted low-poly look and makes every face point outwards.
  *
  * The hull is the classic arrowhead: a sharp nose, two long swept arms, and a
- * notch cut into the back. Each half is one solid, with a raised spine along
- * the centre line; the two halves meet along it.
+ * notch cut into the back. It is a wedge: knife-thin at the nose and deepest
+ * at the back. Each half is one solid, with a raised spine along the centre
+ * line; the two halves meet along it.
  */
 const LEFT_HALF: Vec3[] = [
-  [0, 0.55, 0.03], [0, 0.55, -0.02],
-  [0, 0.12, 0.13], [0, 0.12, -0.07],
-  [0, -0.2, 0.09], [0, -0.2, -0.05],
-  [-0.4, -0.45, 0.015], [-0.4, -0.45, -0.015],
-  [-0.15, -0.05, 0.07],
+  [0, 0.55, 0.012], [0, 0.55, -0.008],
+  [0, 0.12, 0.1], [0, 0.12, -0.05],
+  [0, -0.2, 0.17], [0, -0.2, -0.08],
+  [-0.18, -0.31, 0.11], [-0.18, -0.31, -0.05],
+  [-0.4, -0.45, 0.05], [-0.4, -0.45, -0.03],
 ];
 
-const LEFT_ENGINE: Vec3[] = [...ring(-0.12, -0.02, 0.06, 0.025), ...ring(-0.12, -0.16, 0.06, 0.055), ...ring(-0.12, -0.38, 0.06, 0.05)];
-const LEFT_GLOW: Vec3[] = [...ring(-0.12, -0.38, 0.06, 0.038), [-0.12, -0.44, 0.06]];
+const TAIL_FIN: Vec3[] = [
+  [-0.012, 0.0, 0.13], [0.012, 0.0, 0.13],
+  [-0.012, -0.2, 0.16], [0.012, -0.2, 0.16],
+  [0, -0.24, 0.29], [0, -0.17, 0.29],
+];
+
+const LEFT_ENGINE: Vec3[] = [...ring(-0.12, -0.04, 0.12, 0.025), ...ring(-0.12, -0.17, 0.12, 0.055), ...ring(-0.12, -0.38, 0.12, 0.05)];
+const LEFT_GLOW: Vec3[] = [...ring(-0.12, -0.38, 0.12, 0.038), [-0.12, -0.44, 0.12]];
 
 const CANOPY: Vec3[] = [
-  [0, 0.36, 0.08],
-  [-0.05, 0.16, 0.11], [0.05, 0.16, 0.11],
-  [0, 0.1, 0.2], [0, 0.24, 0.17],
-  [0, 0.18, 0.07],
+  [0, 0.36, 0.05],
+  [-0.045, 0.16, 0.09], [0.045, 0.16, 0.09],
+  [0, 0.1, 0.17], [0, 0.24, 0.13],
+  [0, 0.18, 0.05],
 ];
 
 /**
  * A mock-up of the player's ship: the classic low-poly arrowhead, with a
- * raised spine, twin glowing engine pods set into the notch at the back, and
+ * wedge-shaped hull, a small tail fin, twin glowing engine pods set into the notch at the back, and
  * a gold canopy, one unit long. It stands in until the ship is designed, for
  * example as the lives in the frame.
  */
@@ -75,6 +82,7 @@ export class ShipModel {
 
     const parts: [Vec3[], MeshStandardMaterial][] = [
       [LEFT_HALF, hull], [mirror(LEFT_HALF), hull],
+      [TAIL_FIN, hull],
       [LEFT_ENGINE, engine], [mirror(LEFT_ENGINE), engine],
       [LEFT_GLOW, glow], [mirror(LEFT_GLOW), glow],
       [CANOPY, cockpit],
