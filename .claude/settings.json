@@ -148,7 +148,13 @@
       "Bash(git push *follow-tags*)",
       "Bash(git push origin)",
       "Bash(npm * -g*)",
-      "Bash(npm *--global*)"
+      "Bash(npm *--global*)",
+      "Bash(gh api repos/shallikers/space-shards/issues/* *comments*)",
+      "Bash(gh api --method GET *--method*)",
+      "Bash(gh api *state*)",
+      "Bash(gh api *base=*)",
+      "Bash(gh api *-H*)",
+      "Bash(gh api *--header*)"
     ],
     "disableBypassPermissionsMode": "disable"
   }
