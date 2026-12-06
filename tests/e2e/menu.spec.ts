@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** The shell's testing aid, available with ?debug in the address. */
-type DebugWindow = Window & { spaceShards?: { shell: { screenName: string } } };
+type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; screen: { round?: { score: number } } } } };
 
 async function screenName(page: Page): Promise<string | undefined> {
   return page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screenName);
@@ -96,8 +96,11 @@ test('a high score is entered with three letters, and survives a reload', async 
   await page.keyboard.press('Enter');
   await waitFor(page, 'game', 15000);
   await page.waitForTimeout(500);
-  // Score 60,000: each Space scores 1,000 in the stand-in game.
-  for (let i = 0; i < 60; i++) await page.keyboard.press('Space');
+  // Give the player a score that makes the table, as if they had played well.
+  await page.evaluate(() => {
+    const round = (window as DebugWindow).spaceShards?.shell.screen.round;
+    if (round) round.score = 60000;
+  });
   await press(page, 'Escape');
   expect(await screenName(page)).toBe('initials');
   // Up once makes B, then move on; up twice makes C; then A.
