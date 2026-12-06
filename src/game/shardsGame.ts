@@ -10,7 +10,7 @@ import { AsteroidView, rockColour, type AsteroidLook } from './asteroid/asteroid
 import { BulletsView } from './play/bulletsView';
 import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
-import type { Chip, Rock } from './play/rock';
+import type { Rock } from './play/rock';
 import { RockView } from './play/rockView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
@@ -28,8 +28,6 @@ export interface ShardsLook {
   readonly bullets: { readonly length: number; readonly colour: number };
   /** The rocks' colours, and the glow of fresh breaks. */
   readonly rocks: AsteroidLook;
-  /** How long a chip knocked off a rock takes to shrink away, in seconds. */
-  readonly chipSeconds: number;
   readonly debris: {
     readonly burstPieces: number;
     readonly fadeSeconds: number;
@@ -84,8 +82,6 @@ export class ShardsGame implements GameScene {
   readonly #explosion: ExplosionView;
   readonly #rockViews = new Map<Rock, RockView>();
   readonly #rockLayer = new Group();
-  /** Chips knocked off rocks, flying away and shrinking. */
-  #chips: { chip: Chip; view: AsteroidView; x: number; y: number; age: number }[] = [];
   /** Sparks still to come in the ship's explosion: when, and where. */
   #afterBursts: { at: number; x: number; y: number }[] = [];
   #clock = 0;
@@ -145,7 +141,6 @@ export class ShardsGame implements GameScene {
         x: hit.x, y: hit.y, vx: -hit.dx * 3, vy: -hit.dy * 3, count: debris.sparks, speed: debris.speed * 1.4,
         size: debris.size * 0.5, seconds: debris.sparkSeconds, colour: debris.sparkColour, glow: 2,
       });
-      if (hit.chip) this.#addChip(hit.chip);
       // A little grit from the face, in the rock's colour.
       this.#debris.spray({
         x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: 2, speed: debris.speed * 0.5,
@@ -161,34 +156,6 @@ export class ShardsGame implements GameScene {
     round.shipDestroyed.connect((loss) => this.#explodeShip(loss.x, loss.y, loss.vx, loss.vy));
     round.gameOver.connect(() => this.#showMessage('GAME OVER'));
     round.ended.connect((score) => this.ended.emit(score));
-  }
-
-  /** Show a chip flying off a rock. */
-  #addChip(chip: Chip): void {
-    const view = new AsteroidView(chip.asteroid, this.#look.rocks);
-    view.object.position.set(chip.x, chip.y, 0);
-    this.#rockLayer.add(view.object);
-    this.#chips.push({ chip, view, x: chip.x, y: chip.y, age: 0 });
-  }
-
-  /** Move the chips on, spinning and shrinking, and remove them once gone. */
-  #updateChips(seconds: number): void {
-    const life = this.#look.chipSeconds;
-    this.#chips = this.#chips.filter((flying) => {
-      flying.age += seconds;
-      flying.x += flying.chip.vx * seconds;
-      flying.y += flying.chip.vy * seconds;
-      flying.chip.asteroid.update(seconds);
-      const t = Math.min(1, flying.age / life);
-      flying.view.update();
-      flying.view.object.position.set(flying.x, flying.y, 0);
-      // Full size for the first part of its flight, then shrinking away.
-      flying.view.setScale(1 - Math.max(0, (t - 0.4) / 0.6) ** 2);
-      if (t < 1) return true;
-      this.#rockLayer.remove(flying.view.object);
-      flying.view.dispose();
-      return false;
-    });
   }
 
   /** The ship's end: a flash and a shock ring, the ship breaking into many pieces, and bursts of sparks that follow. */
@@ -250,7 +217,6 @@ export class ShardsGame implements GameScene {
     this.#shipView.update(seconds, round.invulnerableLeft);
     this.#bulletsView.update();
     for (const view of this.#rockViews.values()) view.update();
-    this.#updateChips(seconds);
     this.#afterBursts = this.#afterBursts.filter((burst) => {
       if (burst.at > this.#clock) return true;
       this.#sparks(burst.x, burst.y, 2);
@@ -279,8 +245,6 @@ export class ShardsGame implements GameScene {
     this.#explosion.dispose();
     for (const view of this.#rockViews.values()) view.dispose();
     this.#rockViews.clear();
-    for (const { view } of this.#chips) view.dispose();
-    this.#chips = [];
     this.#hideMessage();
     for (const signal of [this.scoreChanged, this.levelChanged, this.livesChanged, this.shipLaunched, this.shipLanding, this.levelCleared, this.ended]) {
       signal.clear();

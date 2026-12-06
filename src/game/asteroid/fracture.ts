@@ -122,20 +122,22 @@ function cut(shape: RockShape, sheet: CutSheet, at: number): [RockShape, RockSha
     return points.length - 1;
   };
 
-  type Part = { faces: Face[]; shades: number[]; brokenAt: number[] };
-  const front: Part = { faces: [], shades: [], brokenAt: [] };
-  const back: Part = { faces: [], shades: [], brokenAt: [] };
+  type Part = { faces: Face[]; shades: number[]; brokenAt: number[]; heatedAt: number[] };
+  const front: Part = { faces: [], shades: [], brokenAt: [], heatedAt: [] };
+  const back: Part = { faces: [], shades: [], brokenAt: [], heatedAt: [] };
   // The front piece's open edges, along the cut, each from its start corner to its end.
   const openEdges = new Map<number, number>();
 
   shape.faces.forEach((face, f) => {
     const shade = shape.shades[f] ?? 0;
     const broken = shape.brokenAt[f] ?? 0;
+    const heated = shape.heatedAt[f] ?? 0;
     const add = (part: Part, ...faces: Face[]): void => {
       for (const one of faces) {
         part.faces.push(one);
         part.shades.push(shade);
         part.brokenAt.push(broken);
+        part.heatedAt.push(heated);
       }
     };
     const inFront = face.map((i) => (side[i] ?? 0) > 0);
@@ -172,6 +174,8 @@ function cut(shape: RockShape, sheet: CutSheet, at: number): [RockShape, RockSha
     front.shades.push(shade);
     back.brokenAt.push(at);
     front.brokenAt.push(at);
+    back.heatedAt.push(at);
+    front.heatedAt.push(at);
   }
 
   const pieces = [front, back].map((part) => compact(shape.seed, points, part));
@@ -339,7 +343,7 @@ function edgeKey(a: number, b: number): string {
 }
 
 /** Keep only the corners a piece uses, numbered afresh. */
-function compact(seed: number, points: Vec3[], part: { faces: Face[]; shades: number[]; brokenAt: number[] }): RockShape {
+function compact(seed: number, points: Vec3[], part: { faces: Face[]; shades: number[]; brokenAt: number[]; heatedAt: number[] }): RockShape {
   const renumber = new Map<number, number>();
   const vertices: Vec3[] = [];
   const faces = part.faces.map((face) => face.map((i) => {
@@ -351,7 +355,7 @@ function compact(seed: number, points: Vec3[], part: { faces: Face[]; shades: nu
     }
     return j;
   }) as unknown as Face);
-  return { seed, vertices, faces, shades: part.shades, brokenAt: part.brokenAt };
+  return { seed, vertices, faces, shades: part.shades, brokenAt: part.brokenAt, heatedAt: part.heatedAt };
 }
 
 /** Whether a shape is a closed solid: every edge is shared by exactly two faces, one each way. */
@@ -418,13 +422,18 @@ function averageEdge(shape: RockShape): number {
 
 /**
  * Break a shape into a number of pieces. Each cut goes through the middle of
- * the biggest piece so far. The first cut runs along the given direction, if
- * any, as a crack runs on from a blow. Pieces keep the shape's place: they are
- * not moved to their own centres. If a clean cut cannot be found, it returns
- * fewer pieces, possibly just the shape itself.
+ * the biggest piece so far. Every cut stands roughly upright to the viewer,
+ * so the pieces lie side by side on screen, not one behind another. The first
+ * cut also runs along the given direction, as a crack runs on from a blow.
+ * Pieces keep the shape's place: they are not moved to their own centres. If
+ * a clean cut cannot be found, it returns fewer pieces, possibly just the
+ * shape itself.
+ *
+ * @param view The direction towards the viewer, in the shape's own frame.
+ * @param along The direction of the blow, in the shape's own frame.
  */
 export function breakShape(
-  shape: RockShape, count: number, random: SeededRandom, settings: BreakSettings, at: number, along?: Vec3,
+  shape: RockShape, count: number, random: SeededRandom, settings: BreakSettings, at: number, view: Vec3, along: Vec3,
 ): RockShape[] {
   const pieces = [shape];
   const smallest = volumeOf(shape) * 0.12;
@@ -438,7 +447,11 @@ export function breakShape(
     let done = false;
     for (let attempt = 0; attempt < 12 && !done; attempt++) {
       const lean = random.direction();
-      const normal = pieces.length === 1 && along ? cross(along, lean) : lean;
+      // Across the blow for the first cut, any way for later ones; then mostly upright to the viewer.
+      const across = pieces.length === 1 ? cross(along, view) : lean;
+      const wobble: Vec3 = [across[0] + lean[0] * 0.3, across[1] + lean[1] * 0.3, across[2] + lean[2] * 0.3];
+      const towards = dot(wobble, view) * 0.85;
+      const normal: Vec3 = [wobble[0] - view[0] * towards, wobble[1] - view[1] * towards, wobble[2] - view[2] * towards];
       if (length(normal) < 0.2) continue;
       const shift = random.range(-0.15, 0.15) * size;
       const n = normalise(normal);
@@ -454,34 +467,22 @@ export function breakShape(
 }
 
 /**
- * Knock a chip off a shape, from the side facing a direction. The chip is
- * about the given depth into the rock, as a share of the rock's size. Returns
- * what is left and the chip, both in the shape's place, or null if no clean
- * chip could be cut.
+ * The same shape with the faces facing a direction marked as struck now, so
+ * they glow and cool. The face that faces it most squarely always glows, and
+ * so do any others nearly as square on.
  */
-export function chipShape(
-  shape: RockShape, direction: Vec3, depth: number, random: SeededRandom, settings: BreakSettings, at: number,
-): { rest: RockShape; chip: RockShape } | null {
-  const whole = volumeOf(shape);
+export function heatFaces(shape: RockShape, direction: Vec3, at: number, spread: number): RockShape {
   const d = normalise(direction);
-  const reach = Math.max(...shape.vertices.map((p) => dot(p, d)));
-  // A chip's broken face is finer than a break's, and never rougher than the chip is deep,
-  // or the surface would dip deep into the rock.
-  const spacing = averageEdge(shape) * settings.spacing * 0.6;
-  const roughness = Math.min(settings.roughness, (0.4 * depth * equalRadius(shape)) / spacing);
-  for (let attempt = 0; attempt < 8; attempt++) {
-    // Tilt the cut a little each time, so chips vary.
-    const tilt = random.direction();
-    const n = normalise([d[0] + tilt[0] * 0.3, d[1] + tilt[1] * 0.3, d[2] + tilt[2] * 0.3]);
-    const into = reach - depth * equalRadius(shape) * (1 - attempt * 0.08);
-    const origin: Vec3 = [d[0] * into, d[1] * into, d[2] * into];
-    const halves = cut(shape, makeSheet(origin, n, spacing, roughness, random), at);
-    if (!halves) continue;
-    const [chip, rest] = halves;
-    const share = volumeOf(chip) / whole;
-    if (share > 0.002 && share < 0.12) return { rest, chip };
-  }
-  return null;
+  const facing = shape.faces.map(([i, j, k]) => {
+    const a = vertex(shape.vertices, i);
+    const b = vertex(shape.vertices, j);
+    const c = vertex(shape.vertices, k);
+    // How far out the face's middle reaches that way, and how squarely it faces it.
+    const middle: Vec3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+    return dot(middle, d) * Math.max(0, dot(normalise(cross(subtract(b, a), subtract(c, a))), d));
+  });
+  const best = Math.max(...facing);
+  return { ...shape, heatedAt: shape.heatedAt.map((t, f) => ((facing[f] ?? 0) >= best * (1 - spread) ? at : t)) };
 }
 
 function vertex(points: readonly Vec3[], i: number): Vec3 {

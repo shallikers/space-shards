@@ -32,7 +32,7 @@ export const MAX_SPIN_AXIS_SHARE = 0.57;
  */
 export class Asteroid {
   readonly seed: number;
-  /** The rock's shape. It changes as the rock is chipped: see reshape. */
+  /** The rock's shape. It can change, for example when a face is struck: see reshape. */
   shape: RockShape;
   /** Goes up by one each time the shape changes, so a view knows to rebuild. */
   shapeVersion = 0;
@@ -84,7 +84,7 @@ export class Asteroid {
     this.orientation.premultiply(turn).normalize();
   }
 
-  /** Give the rock a new shape, for example when a chip is knocked off it. */
+  /** Give the rock a new shape, for example when a struck face starts to glow. */
   reshape(shape: RockShape): void {
     this.shape = shape;
     this.shapeVersion += 1;

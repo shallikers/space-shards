@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { SeededRandom } from '../../core/random';
 import { Asteroid, type AsteroidSettings } from '../asteroid/asteroid';
-import { breakShape, centreOf, chipShape, equalRadius, moveShape, type BreakSettings } from '../asteroid/fracture';
+import { breakShape, centreOf, equalRadius, heatFaces, moveShape, type BreakSettings } from '../asteroid/fracture';
 import type { RockShape, Vec3 } from '../asteroid/rockShape';
 import { type PlayBounds, wrap, wrapDelta } from './wrap';
 
@@ -21,21 +21,10 @@ export interface RockSettings {
   readonly settle: number;
   readonly splitSpeed: number;
   readonly hitShare: number;
-  /** How the broken faces of chips and pieces look. */
+  /** How the broken faces of pieces look. */
   readonly breakSurface: BreakSettings;
-  /** How deep a hit chips into a rock, as a share of its size. */
-  readonly chipDepth: number;
-  /** How fast a chip flies off. */
-  readonly chipSpeed: number;
-}
-
-/** A chip knocked off a rock by a hit: its shape and spin, where it is and how it moves. */
-export interface Chip {
-  readonly asteroid: Asteroid;
-  readonly x: number;
-  readonly y: number;
-  readonly vx: number;
-  readonly vy: number;
+  /** How many faces round the one struck glow too: 0 for that face alone, up to 1 for every face turned that way. */
+  readonly hitGlowSpread: number;
 }
 
 /** The shape settings every rock shares. Each size sets its own radius. */
@@ -56,8 +45,7 @@ const facing = new Quaternion();
  * and changes its tumble, and both then settle back: its speed to its size's
  * drift speed, and its spin to its rest spin. After enough hits it breaks.
  *
- * Each hit that does not break it knocks a chip off the side it was hit
- * from. When it breaks, its own shape is cut into pieces, one size down,
+ * Each hit makes the face it strikes glow hot. When it breaks, its own shape is cut into pieces, one size down,
  * which fly apart. Each piece's size for hitting things comes from its shape.
  */
 export class Rock {
@@ -81,7 +69,6 @@ export class Rock {
   readonly #bounds: PlayBounds;
   readonly #pieceCount: number;
   readonly #random: SeededRandom;
-  #chip: Chip | null = null;
 
   constructor(
     seed: number,
@@ -139,13 +126,6 @@ export class Rock {
     return this.#pieceCount;
   }
 
-  /** The chip the last hit knocked off, if any. Taking it clears it. */
-  takeChip(): Chip | null {
-    const chip = this.#chip;
-    this.#chip = null;
-    return chip;
-  }
-
   get speed(): number {
     return Math.hypot(this.vx, this.vy);
   }
@@ -195,30 +175,10 @@ export class Rock {
     const rz = tilt * 0.6;
     spinChange.set(-rz * dy, rz * dx, rx * dy - ry * dx).multiplyScalar(settings.spinKick[this.size] ?? 0);
     this.asteroid.kickSpin(spinChange);
-    const broken = this.hits >= this.hitsNeeded;
-    if (!broken) this.#knockChip(offset.x, offset.y, tilt);
-    return broken;
-  }
-
-  /** Knock a chip off the side facing a point, given from the rock's centre. */
-  #knockChip(ox: number, oy: number, tilt: number): void {
-    const settings = this.#settings;
-    // Chip from the edge facing the shot, angled up towards the viewer, so the scar shows.
-    const result = chipShape(
-      this.asteroid.shape, this.#toLocal(ox, oy, (0.3 + tilt * 0.3) * Math.hypot(ox, oy)),
-      settings.chipDepth, this.#random, settings.breakSurface, this.asteroid.age,
-    );
-    if (!result) return;
-    this.asteroid.reshape(result.rest);
-    const chip = this.#makePiece(result.chip);
-    const out = Math.hypot(chip.ox, chip.oy) || 1;
-    this.#chip = {
-      asteroid: chip.asteroid,
-      x: this.x + chip.ox,
-      y: this.y + chip.oy,
-      vx: this.vx + (chip.ox / out) * settings.chipSpeed,
-      vy: this.vy + (chip.oy / out) * settings.chipSpeed,
-    };
+    // The face struck glows. It faces the shot, tipped a little towards the viewer, so the glow shows.
+    const direction = this.#toLocal(offset.x, offset.y, (0.3 + tilt * 0.3) * Math.hypot(offset.x, offset.y));
+    this.asteroid.reshape(heatFaces(this.asteroid.shape, direction, this.asteroid.age, settings.hitGlowSpread));
+    return this.hits >= this.hitsNeeded;
   }
 
   /** A direction in the play area, turned into the rock's own frame, as it is facing now. */
@@ -256,7 +216,8 @@ export class Rock {
     const size = (this.size + 1) as RockSize;
     const settings = this.#settings;
     const shapes = breakShape(
-      this.asteroid.shape, this.#pieceCount, this.#random, settings.breakSurface, this.asteroid.age, this.#toLocal(dx, dy, 0),
+      this.asteroid.shape, this.#pieceCount, this.#random, settings.breakSurface, this.asteroid.age,
+      this.#toLocal(0, 0, 1), this.#toLocal(dx, dy, 0),
     );
     return shapes.map((shape) => {
       const piece = this.#makePiece(shape);

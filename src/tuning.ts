@@ -455,23 +455,19 @@ export const tuning = {
       /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
       settle: 0.6,
       /** How fast pieces fly apart when a rock splits, on top of the rock's own movement. */
-      splitSpeed: 1.6,
+      splitSpeed: 3,
       /** A rock's size for hitting things, as a share of its radius. Rocks are lumpy, so a little less than the radius. */
       hitShare: 0.85,
       /**
-       * The broken faces left by chips and breaks: rough surfaces of
+       * The broken faces left when a rock breaks: rough surfaces of
        * triangles. spacing is the distance between their corners, as a share
        * of the rock's average edge, so the triangles match the rock's own.
        * roughness is how far each corner stands out from flat, as a share of
        * the spacing.
        */
       breakSurface: { spacing: 1, roughness: 0.3 },
-      /** How deep each hit chips into a rock, as a share of its size. */
-      chipDepth: 0.08,
-      /** How fast a chip flies off the rock. */
-      chipSpeed: 2.5,
-      /** How long a chip takes to shrink away, in seconds. */
-      chipSeconds: 0.9,
+      /** How many faces round the one a shot strikes glow too: 0 for that face alone, up to 1 for every face turned that way. */
+      hitGlowSpread: 0.25,
     },
 
     /** How the rocks in play are coloured. */

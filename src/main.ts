@@ -124,7 +124,6 @@ const shell = new Shell({
       shipColours: tuning.ship,
       bullets,
       rocks: { ...tuning.play.rockLook, colours: rockPalette() },
-      chipSeconds: rocks.chipSeconds,
       debris,
       explosion: tuning.play.explosion,
       headingHeight: tuning.shell.headingHeight,

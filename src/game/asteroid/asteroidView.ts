@@ -28,9 +28,10 @@ const next = new Color();
  * facing.
  *
  * Each face is coloured from the rock's tone, shaded a little lighter or
- * darker. Broken faces are lighter, as fresh rock is, and glow hot when they
- * first break, cooling over a second or so. The glow is worked out on the
- * graphics card, from the time each face broke and the rock's age.
+ * darker. Broken faces are lighter, as fresh rock is. Faces glow hot when
+ * they break open or a shot strikes them, cooling over a second or so. The
+ * glow is worked out on the graphics card, from the time each face was
+ * heated and the rock's age.
  */
 export class AsteroidView {
   /** The three.js object to add to a scene. */
@@ -51,8 +52,8 @@ export class AsteroidView {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float brokenAt;\nuniform float age;\nuniform float heatSeconds;\nvarying float vHeat;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = clamp(1.0 - (age - brokenAt) / heatSeconds, 0.0, 1.0);');
+        .replace('#include <common>', '#include <common>\nattribute float heatedAt;\nuniform float age;\nuniform float heatSeconds;\nvarying float vHeat;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = clamp(1.0 - (age - heatedAt) / heatSeconds, 0.0, 1.0);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 heatColour;\nvarying float vHeat;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += heatColour * vHeat * vHeat;');
@@ -73,11 +74,6 @@ export class AsteroidView {
     this.#mesh.quaternion.copy(asteroid.orientation);
   }
 
-  /** Make the mesh smaller or larger, for example as a chip fades away. */
-  setScale(scale: number): void {
-    this.#mesh.scale.setScalar(scale);
-  }
-
   /** Free the graphics memory. Call when the rock is removed for good. */
   dispose(): void {
     this.#mesh.geometry.dispose();
@@ -92,12 +88,12 @@ export class AsteroidView {
    */
   #build(): void {
     const asteroid = this.#asteroid;
-    const { vertices, faces, shades, brokenAt } = asteroid.shape;
+    const { vertices, faces, shades, brokenAt, heatedAt } = asteroid.shape;
     const look = this.#look;
     const base = toneColour(look.colours, asteroid.tone);
     const positions: number[] = [];
     const colours: number[] = [];
-    const broken: number[] = [];
+    const heated: number[] = [];
     faces.forEach((face, f) => {
       const fresh = (brokenAt[f] ?? NEVER_BROKEN) > NEVER_BROKEN;
       const brightness = 1 + look.faceShade * (shades[f] ?? 0) + (fresh ? look.freshLighten : 0);
@@ -106,7 +102,7 @@ export class AsteroidView {
         if (!corner) throw new Error(`Rock ${asteroid.seed}: face uses missing corner ${index}`);
         positions.push(...corner);
         colours.push(base.r * brightness, base.g * brightness, base.b * brightness);
-        broken.push(brokenAt[f] ?? 0);
+        heated.push(heatedAt[f] ?? NEVER_BROKEN);
       }
     });
     const geometry = this.#mesh.geometry;
@@ -114,13 +110,13 @@ export class AsteroidView {
     geometry.dispose();
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
-    geometry.setAttribute('brokenAt', new Float32BufferAttribute(broken, 1));
+    geometry.setAttribute('heatedAt', new Float32BufferAttribute(heated, 1));
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
   }
 }
 
-/** A rock's colour, as a number such as 0x8c8c8c, from its tone. Dust and chips use it to match the rock. */
+/** A rock's colour, as a number such as 0x8c8c8c, from its tone. Dust and grit use it to match the rock. */
 export function rockColour(look: AsteroidLook, tone: number): number {
   return toneColour(look.colours, tone).getHex();
 }

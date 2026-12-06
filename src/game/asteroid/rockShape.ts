@@ -22,6 +22,11 @@ export interface RockShape {
    * NEVER_BROKEN for the rock's weathered outer surface.
    */
   readonly brokenAt: readonly number[];
+  /**
+   * For each face, when it last glowed hot, in seconds of the rock's age: when
+   * it broke open, or when a shot struck it. NEVER_BROKEN if never.
+   */
+  readonly heatedAt: readonly number[];
 }
 
 /** The brokenAt value of a face that has never been broken: long enough ago that any glow has cooled. */
@@ -108,7 +113,7 @@ export function generateRockShape(seed: number, options: RockShapeOptions): Rock
   });
 
   const shades = ball.faces.map(() => random.range(-1, 1));
-  return { seed, vertices, faces: ball.faces, shades, brokenAt: ball.faces.map(() => NEVER_BROKEN) };
+  return { seed, vertices, faces: ball.faces, shades, brokenAt: ball.faces.map(() => NEVER_BROKEN), heatedAt: ball.faces.map(() => NEVER_BROKEN) };
 }
 
 /**
