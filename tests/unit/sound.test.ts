@@ -65,6 +65,37 @@ describe('AudioOut', () => {
     expect(fake.volumes.at(-1)).toBe(0.5);
   });
 
+  it('gives each channel its own on and off, through the master', () => {
+    const fake = fakeContext();
+    const audio = new AudioOut(true, 0.5, () => fake.context);
+    const effects = audio.channel(true);
+    const music = audio.channel(false);
+    expect(effects.output).toBeUndefined();
+    audio.wake();
+    expect(effects.output?.context).toBe(fake.context);
+    expect(music.output).toBeUndefined();
+    music.enabled = true;
+    expect(music.output).toBeDefined();
+    effects.enabled = false;
+    expect(effects.output).toBeUndefined();
+    expect(fake.volumes.at(-1)).toBe(0);
+    // The master off silences every channel.
+    audio.enabled = false;
+    expect(music.output).toBeUndefined();
+  });
+
+  it('keeps the master volume between silent and full', () => {
+    const fake = fakeContext();
+    const audio = new AudioOut(true, 0.5, () => fake.context);
+    audio.wake();
+    audio.volume = 2;
+    expect(audio.volume).toBe(1);
+    audio.volume = -1;
+    expect(audio.volume).toBe(0);
+    audio.volume = 0.3;
+    expect(fake.volumes.at(-1)).toBe(0.3);
+  });
+
   it('plays nothing, and does not fail, where the browser has no audio', () => {
     const audio = new AudioOut(true, 0.5, () => undefined);
     audio.wake();
