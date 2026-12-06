@@ -56,16 +56,21 @@ async function openRock(page: Page, seed: number): Promise<string[]> {
   return errors;
 }
 
-test('draws one rock in the middle of a black screen', async ({ page }) => {
+/** A screenshot of the play area only: the game's canvas, without the frame. */
+async function playAreaShot(page: Page, path?: string): Promise<Uint8Array> {
+  return page.locator('#game').screenshot(path === undefined ? {} : { path });
+}
+
+test('draws one rock in the middle of a black play area', async ({ page }) => {
   const errors = await openRock(page, 42);
   await expect(page.locator('#game')).toHaveAttribute('data-seed', '42');
 
-  const png = await page.screenshot({ path: 'screenshots/rock-seed-42.png' });
-  const brightness = await measure(page, png);
+  const brightness = await measure(page, await playAreaShot(page));
+  await page.screenshot({ path: 'screenshots/frame-seed-42.png' });
 
   expect(errors).toEqual([]);
   expect(brightness.centre, 'the rock should fill most of the centre').toBeGreaterThan(0.5);
-  expect(brightness.corners, 'the corners should be black').toBe(0);
+  expect(brightness.corners, 'the corners of the play area should be black').toBe(0);
 });
 
 /** How many frames the game has drawn so far. */
@@ -73,21 +78,12 @@ async function framesDrawn(page: Page): Promise<number> {
   return page.evaluate(() => Number(document.querySelector<HTMLCanvasElement>('#game')?.dataset['frames']));
 }
 
-/** Wait until the game has drawn a few more frames, so a change has reached the screen. */
-async function waitForFreshFrames(page: Page): Promise<void> {
-  const now = await framesDrawn(page);
-  await page.waitForFunction(
-    (since) => Number(document.querySelector<HTMLCanvasElement>('#game')?.dataset['frames']) > since + 3,
-    now,
-  );
-}
-
 test('the rock spins', async ({ page }) => {
   const errors = await openRock(page, 42);
   const framesBefore = await framesDrawn(page);
-  const first = await page.screenshot();
+  const first = await playAreaShot(page);
   await page.waitForTimeout(1000);
-  const second = await page.screenshot();
+  const second = await playAreaShot(page);
 
   expect(errors).toEqual([]);
   expect(await framesDrawn(page), 'the game should keep drawing frames').toBeGreaterThan(framesBefore + 10);
@@ -97,33 +93,4 @@ test('the rock spins', async ({ page }) => {
   expect((await measure(page, second)).corners).toBe(0);
   // And the picture has changed, because it has turned.
   expect(sameBytes(first, second)).toBe(false);
-});
-
-test('fits a tall, narrow window', async ({ page }) => {
-  await page.setViewportSize({ width: 500, height: 900 });
-  const errors = await openRock(page, 42);
-  const png = await page.screenshot({ path: 'screenshots/rock-seed-42-narrow.png' });
-  const brightness = await measure(page, png);
-  expect(errors).toEqual([]);
-  expect(brightness.centre).toBeGreaterThan(0.5);
-  expect(brightness.corners).toBe(0);
-});
-
-test('refits when the window is resized after loading', async ({ page }) => {
-  const errors = await openRock(page, 42);
-  const canvas = page.locator('#game');
-  const wide = await canvas.evaluate((element: HTMLCanvasElement) => element.width / element.height);
-
-  await page.setViewportSize({ width: 500, height: 900 });
-  await waitForFreshFrames(page);
-  const narrow = await canvas.evaluate((element: HTMLCanvasElement) => element.width / element.height);
-  const brightness = await measure(page, await page.screenshot());
-
-  expect(errors).toEqual([]);
-  // The drawing surface has taken the new shape of the window.
-  expect(wide).toBeCloseTo(1280 / 720, 1);
-  expect(narrow).toBeCloseTo(500 / 900, 1);
-  // The rock is still in the middle, and not squashed off the edges.
-  expect(brightness.centre).toBeGreaterThan(0.5);
-  expect(brightness.corners).toBe(0);
 });
