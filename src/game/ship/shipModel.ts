@@ -80,7 +80,8 @@ const CANOPY: Vec3[] = [
 
 /**
  * A mock-up of the player's ship: the classic low-poly arrowhead, with a
- * wedge-shaped hull, a small tail fin, two dark skids underneath, twin glowing engine pods set into the notch at the back, and
+ * wedge-shaped hull, a small tail fin, two dark skids underneath, twin glowing engine pods set into the notch at the back,
+ * centred in the hull's depth so they push through the middle of the ship, and
  * a gold canopy, one unit long. It stands in until the ship is designed, for
  * example as the lives in the frame.
  */
@@ -89,7 +90,7 @@ export class ShipModel {
   readonly #materials: MeshStandardMaterial[];
   readonly #geometries: BufferGeometry[] = [];
 
-  constructor(colours: ShipColours, place: EnginePlace = { x: -0.12, z: 0.12, radius: 0.055, front: -0.04, back: -0.38 }) {
+  constructor(colours: ShipColours, place: EnginePlace = { x: -0.12, z: 0.035, radius: 0.075, front: -0.17, back: -0.43 }) {
     const LEFT_ENGINE = leftEngine(place);
     const LEFT_GLOW = leftGlow(place);
     const hull = new MeshStandardMaterial({ color: colours.hull, roughness: 0.45, metalness: 0.35, flatShading: true });
