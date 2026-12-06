@@ -12,6 +12,7 @@ export interface AsteroidSettings extends RockShapeOptions {
 
 /** Reused on every update, so spinning a rock creates no new objects each frame. */
 const turn = new Quaternion();
+const axis = new Vector3();
 
 /**
  * The largest possible value for minSpinAxisShare. A direction cannot have
@@ -23,14 +24,19 @@ export const MAX_SPIN_AXIS_SHARE = 0.57;
 /**
  * A rock's rules: its shape, which way it faces and how it spins.
  *
+ * A rock starts at its rest spin. A hit can change its spin with kickSpin, and
+ * settleSpin then eases the speed back to the rest spin, about the new axis.
+ *
  * This class holds no drawing code. It uses three.js only for its rotation
  * maths. AsteroidView draws it, and this class does not know the view exists.
  */
 export class Asteroid {
   readonly seed: number;
   readonly shape: RockShape;
-  /** The direction the rock spins about, of length 1. */
+  /** The direction the rock spins about at first, of length 1. */
   readonly spinAxis: Vector3;
+  /** How the rock is spinning now: its axis, with a length of its speed in radians per second. */
+  readonly spin: Vector3;
   /** How fast the rock spins when nothing has hit it, in turns per second. */
   readonly restSpinSpeed: number;
   /** Which way the rock currently faces. */
@@ -45,6 +51,7 @@ export class Asteroid {
     const random = new SeededRandom(seed ^ 0x5bd1e995);
     this.spinAxis = pickTiltedAxis(random, settings.minSpinAxisShare);
     this.restSpinSpeed = random.range(settings.restSpinSpeed.slowest, settings.restSpinSpeed.fastest);
+    this.spin = this.spinAxis.clone().multiplyScalar(this.restSpinSpeed * Math.PI * 2);
     // Start each rock facing a different way, so the same face is not always to the front.
     this.orientation = new Quaternion().setFromAxisAngle(
       new Vector3(...random.direction()),
@@ -54,10 +61,31 @@ export class Asteroid {
 
   /** Move the rock on by the time passed since the last update, in seconds. */
   update(seconds: number): void {
-    const angle = this.restSpinSpeed * Math.PI * 2 * seconds;
-    turn.setFromAxisAngle(this.spinAxis, angle);
+    const speed = this.spin.length();
+    if (speed === 0) return;
+    turn.setFromAxisAngle(axis.copy(this.spin).divideScalar(speed), speed * seconds);
     // Turn about a fixed axis in the world, not one that turns with the rock.
     this.orientation.premultiply(turn).normalize();
+  }
+
+  /** Add to the spin, in radians per second about each axis, for example when the rock is hit. */
+  kickSpin(change: Vector3): void {
+    this.spin.add(change);
+  }
+
+  /**
+   * Ease the spin speed back towards the rest spin, keeping its current axis.
+   * @param rate How quickly it settles: the share of the gap closed is about this much per second, for small steps.
+   */
+  settleSpin(seconds: number, rate: number): void {
+    const speed = this.spin.length();
+    const rest = this.restSpinSpeed * Math.PI * 2;
+    if (speed === 0) {
+      this.spin.copy(this.spinAxis).multiplyScalar(rest);
+      return;
+    }
+    const next = rest + (speed - rest) * Math.exp(-rate * seconds);
+    this.spin.multiplyScalar(next / speed);
   }
 }
 

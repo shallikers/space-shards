@@ -300,7 +300,7 @@ export const tuning = {
 
   /** The lives, shown as small ships in the frame above SHARDS. */
   lives: {
-    /** How many lives the mock-up shows. */
+    /** How many lives the player starts with. */
     count: 3,
     /** Distance between the ships, as a multiple of a ship's length. */
     spacing: 1.25,
@@ -393,6 +393,111 @@ export const tuning = {
      * Must be between 0 and 0.57. Higher values give a more even tumble.
      */
     minSpinAxisShare: 0.2,
+  },
+
+  /** How the game plays. See docs/design.md section 2 for the rocks and section 4 for the ship. Speeds are in play-area units per second. */
+  play: {
+    ship: {
+      /** How fast the ship turns, in degrees per second. */
+      turnSpeed: 300,
+      /** How quickly thrust speeds the ship up, in units per second, every second. */
+      thrust: 16,
+      /** The ship's top speed. */
+      topSpeed: 14,
+      /**
+       * The gentle drag of space: with no thrust, the ship loses about this
+       * share of its speed each second, so it coasts slowly to a halt.
+       */
+      drag: 0.25,
+      /** The brake's extra drag, on top of space's own, while the brake is held. A slow brake, not a sudden stop. */
+      brake: 0.9,
+      /** The ship's size for hitting rocks: the radius of a circle round it, as a share of its length. */
+      hitRadius: 0.38,
+      /** How far the ship leans into a turn, in degrees, rolling about its long axis. */
+      bank: 35,
+      /** How quickly the ship rolls into and out of a lean: the share of the gap closed about this much per second. */
+      bankRate: 8,
+    },
+
+    bullets: {
+      /** How fast a bullet flies, on top of the ship's own speed. */
+      speed: 26,
+      /** How long a bullet flies before it fades, in seconds. With the speed, this sets its range. */
+      lifetime: 0.85,
+      /** The most bullets in flight at once, as in the classic game. */
+      most: 4,
+      /** The bullet's length, for drawing. */
+      length: 0.5,
+      /** Colour: the game's gold. */
+      colour: 0xffd24a,
+    },
+
+    /** The three rock sizes, from large to small. */
+    rocks: {
+      /** Radius of each size. The large radius matches the rock settings above. */
+      radius: [2.2, 1.25, 0.7],
+      /** Hits each size takes to split or burst. See docs/design.md section 2.4. */
+      hits: [3, 2, 1],
+      /** Points for destroying a rock of each size, as in the classic game. */
+      score: [20, 50, 100],
+      /** Drift speed of each size. Smaller rocks drift faster. Each hit's knock eases back to this. */
+      driftSpeed: [1.6, 2.6, 3.8],
+      /** How many pieces each size breaks into: large into medium, medium into small. Small rocks burst into debris. */
+      pieces: [{ fewest: 2, most: 3 }, { fewest: 2, most: 4 }],
+      /** How hard a hit knocks a rock of each size, as a change in its speed. A large rock is knocked less than a small one. */
+      knock: [1.2, 2.4, 0],
+      /** How hard a hit spins a rock of each size up, in radians per second. Hits off-centre spin it more. */
+      spinKick: [2.5, 4, 0],
+      /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
+      settle: 0.6,
+      /** How fast pieces fly apart when a rock splits, on top of the rock's own movement. */
+      splitSpeed: 1.6,
+      /** A rock's size for hitting things, as a share of its radius. Rocks are lumpy, so a little less than the radius. */
+      hitShare: 0.85,
+      /** Colour of the rocks in play. */
+      colour: 0x8c8c8c,
+    },
+
+    /** The debris a small rock bursts into, and the chips and sparks a hit throws off. */
+    debris: {
+      /** How many pieces a small rock bursts into. */
+      burstPieces: 10,
+      /** How long debris takes to fade out, in seconds. */
+      fadeSeconds: 1,
+      /** How fast debris flies out. */
+      speed: 4,
+      /** Size of each piece of debris. */
+      size: 0.16,
+      /** How many sparks a hit throws off. */
+      sparks: 5,
+      /** How long a spark lasts, in seconds. */
+      sparkSeconds: 0.3,
+      /** Colour of the sparks: hot orange. */
+      sparkColour: 0xffa640,
+      /** How many pieces the ship breaks into when it is hit. */
+      shipPieces: 14,
+    },
+
+    round: {
+      /** Rocks at the start of the first level. */
+      firstLevelRocks: 4,
+      /** Extra rocks at the start of each level after that. */
+      extraRocksPerLevel: 1,
+      /** The most rocks a level starts with. */
+      mostRocks: 11,
+      /** New rocks never start closer than this to the ship. */
+      startDistance: 7,
+      /** The pause after the last rock goes, before the next level starts, in seconds. */
+      levelPauseSeconds: 2,
+      /** The pause after the ship is hit, before it comes back, in seconds. */
+      respawnSeconds: 2,
+      /** The ship comes back in the middle only once no rock is closer than this to it. */
+      safeDistance: 4.5,
+      /** An extra life every this many points. */
+      extraLifeEvery: 10000,
+      /** How long GAME OVER shows before the shell takes over, in seconds. */
+      gameOverSeconds: 3,
+    },
   },
 } as const;
 
