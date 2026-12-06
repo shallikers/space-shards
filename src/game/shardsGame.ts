@@ -1,3 +1,4 @@
+import { cueSounds } from './sound/soundCues';
 import { Group } from 'three';
 import type { Action, HeldActions } from '../core/input';
 import { SeededRandom } from '../core/random';
@@ -10,7 +11,7 @@ import { AsteroidView, rockColour, type AsteroidLook } from './asteroid/asteroid
 import { BulletsView } from './play/bulletsView';
 import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
-import type { Rock, RockMaterial, RockSize } from './play/rock';
+import type { Rock, RockMaterial } from './play/rock';
 import { RockView } from './play/rockView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
@@ -39,6 +40,8 @@ export interface ShardsLook {
     readonly sparkColour: number;
     readonly shipPieces: number;
     readonly shipFadeSeconds: number;
+    readonly crumbleDust: { readonly count: number; readonly perRadius: number; readonly size: number };
+    readonly grit: { readonly count: number; readonly size: number };
   };
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
   readonly headingHeight: number;
@@ -136,11 +139,8 @@ export class ShardsGame implements GameScene {
         size: debris.size * (rock.size === 0 ? 2 : 1.3), seconds: debris.fadeSeconds * 0.8, colour: colourOf(rock), glow: DEBRIS_GLOW,
       });
     });
-    round.shipFired.connect(() => this.#sounds.shot());
-    round.rocksBumped.connect(({ a, b, strength }) => this.#sounds.rockBump(Math.min(a.size, b.size) as RockSize, strength));
+    cueSounds(round, this.#sounds);
     round.rockHit.connect((hit) => {
-      // A rumble, deeper for a bigger rock, and louder if the hit breaks it.
-      this.#sounds.rockHit(hit.rock.size, hit.broken);
       // Sparks fly back from the face that was struck, with a chip of the rock.
       this.#debris.spray({
         x: hit.x, y: hit.y, vx: -hit.dx * 3, vy: -hit.dy * 3, count: debris.sparks, speed: debris.speed * 1.4,
@@ -148,8 +148,8 @@ export class ShardsGame implements GameScene {
       });
       // A little grit from the face, in the rock's colour.
       this.#debris.spray({
-        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: 2, speed: debris.speed * 0.5,
-        size: debris.size * 0.6, seconds: debris.fadeSeconds, colour: colourOf(hit.rock), glow: DEBRIS_GLOW,
+        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: debris.grit.count, speed: debris.speed * 0.5,
+        size: debris.size * debris.grit.size, seconds: debris.fadeSeconds, colour: colourOf(hit.rock), glow: DEBRIS_GLOW,
       });
     });
     round.rockBurst.connect((rock) => {
@@ -162,8 +162,8 @@ export class ShardsGame implements GameScene {
       // Each piece too small to keep crumbles into a puff of dust where it was.
       for (const crumb of rock.crumbs) {
         this.#debris.spray({
-          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(3 + crumb.radius * 5), speed: debris.speed * 0.7,
-          size: debris.size * (0.6 + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
+          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(debris.crumbleDust.count + crumb.radius * debris.crumbleDust.perRadius), speed: debris.speed * 0.7,
+          size: debris.size * (debris.crumbleDust.size + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
         });
       }
     });
@@ -176,7 +176,6 @@ export class ShardsGame implements GameScene {
   #explodeShip(x: number, y: number, vx: number, vy: number): void {
     const { debris, shipColours, explosion } = this.#look;
     this.#explosion.burst(x, y);
-    this.#sounds.shipExploded();
     const drift = { vx: vx * 0.3, vy: vy * 0.3 };
     for (const colour of [shipColours.hull, shipColours.engine, shipColours.cockpit]) {
       this.#debris.spray({

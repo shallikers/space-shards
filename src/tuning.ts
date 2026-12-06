@@ -428,6 +428,8 @@ export const tuning = {
     rockBump: { seconds: 0.16, volume: 0.3, fullAt: 5 },
     /** The ship's explosion: the longest, deepest rumble. */
     shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
+    /** The shape of every rumble: how the thump falls and fades, and how the noise darkens. */
+    rumble: { thumpRise: 1.5, thumpFall: 0.4, thumpFade: 0.6, darken: 0.4, filterQ: 1.5 },
   },
 
   /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
@@ -535,6 +537,10 @@ export const tuning = {
       hitGlowSpread: 0.25,
       /** How bouncy rocks are when they bump into each other: 1 keeps all their speed along the bump, 0 none. */
       bounce: 0.9,
+      /** How far the struck face's glow tips towards the viewer, so it shows. */
+      hitGlowTilt: 0.3,
+      /** The most pieces a rock cracks into before the smallest crumble to dust. Slate needs many to reach small. */
+      mostCracks: 24,
     },
 
     /** How the rocks in play are coloured. */
@@ -577,6 +583,10 @@ export const tuning = {
       shipPieces: 42,
       /** How long the ship's pieces take to fade out, in seconds. Longer than rock debris, for a more dramatic end. */
       shipFadeSeconds: 2.6,
+      /** Dust from a crumbled piece: specks to start with, more for each unit of the piece's radius, and their size, in debris sizes. */
+      crumbleDust: { count: 3, perRadius: 5, size: 0.6 },
+      /** Grit chipped off a struck face, in the rock's colour: how many specks, and their size, in debris sizes. */
+      grit: { count: 2, size: 0.6 },
     },
 
     /** The flash and shock ring when the ship is destroyed. */
