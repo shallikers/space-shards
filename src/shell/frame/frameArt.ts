@@ -163,16 +163,14 @@ export interface GateFlight {
 }
 
 /**
- * A life icon's flight between its place in the counter and the play area's
+ * A life icon's flight from its place in the counter to the play area's
  * corner. It follows a smooth curve that starts and ends at the given
- * velocities, in frame units per second. The ship always points the way it
- * is going, and leans upright again only at rest in the counter.
+ * velocities, in frame units per second, and the ship points the way it is
+ * going.
  */
 interface Flight {
-  readonly kind: 'launch' | 'land';
   readonly from: { x: number; y: number };
-  /** The far end. A landing flight ends at the icon's place, which may move, so it has none. */
-  readonly to: { x: number; y: number } | null;
+  readonly to: { x: number; y: number };
   readonly startVelocity: { x: number; y: number };
   readonly endVelocity: { x: number; y: number };
   readonly seconds: number;
@@ -188,8 +186,6 @@ interface Flight {
 const HANDOVER_SECONDS = 0.25;
 /** The share of a launch spent turning from upright to face the way it goes. */
 const LAUNCH_TURN = 0.35;
-/** The share of a landing, at its end, spent turning back upright. */
-const LAND_TURN = 0.4;
 
 function smoothstep(t: number): number {
   const c = Math.min(1, Math.max(0, t));
@@ -401,28 +397,10 @@ export class FrameArt {
     const to = this.#playPoint(flight.x, flight.y);
     const velocity = this.#limitSpeed(this.#playVector(flight.vx, flight.vy), from, to, flight.seconds);
     slot.flight = {
-      kind: 'launch', from, to, startVelocity: { x: 0, y: 0 }, endVelocity: velocity,
+      from, to, startVelocity: { x: 0, y: 0 }, endVelocity: velocity,
       seconds: flight.seconds, startRoll: slot.icon.object.rotation.y, age: 0,
     };
     this.#leavingIcons.push(slot);
-  }
-
-  /** Bring a ship flying from the play area's top right corner to the left-hand end of the lives counter. */
-  landLife(flight: GateFlight): void {
-    const total = this.#lifeIcons.length + 1;
-    const slot = this.#makeIcon(0, total);
-    const from = this.#playPoint(flight.x, flight.y);
-    const place = this.#lifeSlot(0, total);
-    const velocity = this.#limitSpeed(this.#playVector(flight.vx, flight.vy), from, place, flight.seconds);
-    slot.holder.position.set(from.x, from.y, 0);
-    slot.holder.rotation.z = headingOf(velocity.x, velocity.y);
-    slot.icon.object.rotation.y = 0;
-    slot.icon.setThrust?.(1);
-    slot.flight = {
-      kind: 'land', from, to: null, startVelocity: velocity, endVelocity: { x: 0, y: 0 },
-      seconds: flight.seconds, startRoll: 0, age: 0,
-    };
-    this.#lifeIcons.unshift(slot);
   }
 
   #makeIcon(i: number, total: number): LifeSlot {
@@ -490,22 +468,17 @@ export class FrameArt {
     this.#lifeIcons.forEach((slot, i) => {
       const place = this.#lifeSlot(i, total);
       const position = slot.holder.position;
-      if (slot.flight) {
-        slot.flight.age += seconds;
-        if (this.#fly(slot, slot.flight, place)) slot.flight = null;
-      } else {
-        const ease = 1 - Math.exp(-8 * seconds);
-        position.x += (place.x - position.x) * ease;
-        position.y += (place.y - position.y) * ease;
-      }
+      const ease = 1 - Math.exp(-8 * seconds);
+      position.x += (place.x - position.x) * ease;
+      position.y += (place.y - position.y) * ease;
     });
     this.#leavingIcons = this.#leavingIcons.filter((slot) => {
       const flight = slot.flight;
       if (!flight) return false;
       flight.age += seconds;
-      const to = flight.to ?? flight.from;
+      const to = flight.to;
       if (flight.age <= flight.seconds) {
-        this.#fly(slot, flight, to);
+        this.#fly(slot, flight);
         return true;
       }
       // Past the corner: carry straight on, hidden under the play area, while the game takes over.
@@ -517,10 +490,10 @@ export class FrameArt {
     });
   }
 
-  /** Place, turn and light an icon on its flight. Returns true once the flight is over. */
-  #fly(slot: LifeSlot, flight: Flight, to: { x: number; y: number }): boolean {
+  /** Place, turn and light an icon on its flight. */
+  #fly(slot: LifeSlot, flight: Flight): void {
     const t = Math.min(1, flight.age / flight.seconds);
-    const { from, startVelocity: v0, endVelocity: v1, seconds } = flight;
+    const { from, to, startVelocity: v0, endVelocity: v1, seconds } = flight;
     slot.holder.position.set(
       curvePoint(t, from.x, to.x, v0.x * seconds, v1.x * seconds),
       curvePoint(t, from.y, to.y, v0.y * seconds, v1.y * seconds),
@@ -533,18 +506,11 @@ export class FrameArt {
     const heading = moving ? headingOf(dx, dy) : slot.holder.rotation.z;
     const upright = (-this.#settings.lives.lean * Math.PI) / 180;
     const icon = slot.icon;
-    if (flight.kind === 'launch') {
-      slot.holder.rotation.z = blendAngle(upright, heading, smoothstep(t / LAUNCH_TURN));
-      // Stop spinning and level out, to match the ship in the game.
-      const level = Math.round(flight.startRoll / (Math.PI * 2)) * Math.PI * 2;
-      icon.object.rotation.y = flight.startRoll + (level - flight.startRoll) * smoothstep(t / 0.8);
-      icon.setThrust?.(smoothstep(t / 0.2));
-    } else {
-      slot.holder.rotation.z = blendAngle(heading, upright, smoothstep((t - (1 - LAND_TURN)) / LAND_TURN));
-      // The engines go out as it slows into place.
-      icon.setThrust?.(1 - smoothstep(t / 0.4));
-    }
-    return t >= 1;
+    slot.holder.rotation.z = blendAngle(upright, heading, smoothstep(t / LAUNCH_TURN));
+    // Stop spinning and level out, to match the ship in the game.
+    const level = Math.round(flight.startRoll / (Math.PI * 2)) * Math.PI * 2;
+    icon.object.rotation.y = flight.startRoll + (level - flight.startRoll) * smoothstep(t / 0.8);
+    icon.setThrust?.(smoothstep(t / 0.2));
   }
 
   /** Roll the high score on to a new number, for example as the player beats it. */
@@ -674,7 +640,7 @@ export class FrameArt {
     for (const letter of this.#allLetters) letter.update(seconds);
     // Resting icons spin slowly. A launching one levels out instead.
     for (const { icon, speed, flight } of [...this.#lifeIcons, ...this.#leavingIcons]) {
-      if (flight?.kind !== 'launch') icon.object.rotation.y += speed * Math.PI * 2 * seconds;
+      if (!flight) icon.object.rotation.y += speed * Math.PI * 2 * seconds;
     }
     this.#moveLifeIcons(seconds);
     for (const counter of [this.#score, this.#highScore, this.#level]) {

@@ -31,8 +31,6 @@ export interface GameScene extends Screen {
   readonly shipLost: Signal;
   /** A ship leaves the lives counter for the play area. */
   readonly shipLaunched: Signal<GateFlight>;
-  /** The ship leaves the play area for the lives counter. */
-  readonly shipLanding: Signal<GateFlight>;
   /** A level was cleared. The payload is the new level's number. */
   readonly levelCleared: Signal<number>;
   /** The game is over, with its final score. */
@@ -59,7 +57,6 @@ export interface ShellFrame {
   resetLevel(level?: number): void;
   setLives(count: number): void;
   launchLife(flight: GateFlight): void;
-  landLife(flight: GateFlight): void;
   shake(): void;
   recede(): void;
 }
@@ -263,7 +260,6 @@ export class Shell {
     // The frame's letters shake when the ship is destroyed.
     game.shipLost.connect(() => this.#options.frame.shake());
     game.shipLaunched.connect((flight) => this.#options.frame.launchLife(flight));
-    game.shipLanding.connect((flight) => this.#options.frame.landLife(flight));
     // The frame's letters recede into the distance and come back to celebrate a cleared level.
     game.levelCleared.connect(() => this.#options.frame.recede());
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));

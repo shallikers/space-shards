@@ -97,11 +97,6 @@ export class ArcadeFrame {
     this.#art.launchLife(flight);
   }
 
-  /** Bring a ship flying from the play area's top right corner back into the lives counter. */
-  landLife(flight: GateFlight): void {
-    this.#art.landLife(flight);
-  }
-
   /** Roll the level on to a new number. */
   setLevel(level: number): void {
     this.#art.setLevel(level);

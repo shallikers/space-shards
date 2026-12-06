@@ -524,11 +524,11 @@ export const tuning = {
       launchSeconds: 0.7,
       /** How long the ship then takes to fly from the edge into the middle, in seconds. */
       arriveSeconds: 1.3,
-      /** How long the ship takes to fly from where it is to the edge, when a level is cleared, in seconds. */
-      departSeconds: 1.2,
-      /** How long it then takes to fly from the edge back to its place in the lives counter, in seconds. The frame draws this part. */
-      landSeconds: 0.7,
-      /** How fast the ship crosses the play area's corner, in or out, in units per second. The frame and the game match it, so the handover is smooth. */
+      /** How long the ship's celebration lap round the screen takes when a level is cleared, in seconds. */
+      lapSeconds: 3.2,
+      /** How big the lap is: the oval's size as a share of the play area. */
+      lapSize: 0.72,
+      /** How fast the ship crosses the play area's corner on its way in, in units per second. The frame and the game match it, so the handover is smooth. */
       gateSpeed: 7,
       /** The pause after the ship is destroyed, while it explodes, before the next ship sets off, in seconds. */
       respawnSeconds: 2.6,
