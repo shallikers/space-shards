@@ -170,11 +170,12 @@ test('each word has one letter per line, every letter inside its band', async ({
   for (const { selector, letters, inner } of words) {
     const band = await box(page, selector);
     expect(await goldRuns(page, band), `${selector}: separate letters`).toBe(letters);
-    // No gold spills over the band's edge into the play area, nor reaches the screen's outer edge.
-    const strip = 8;
-    const intoPlay = inner === 'right' ? { ...band, x: band.x + band.width, width: strip } : { ...band, x: band.x - strip, width: strip };
+    // No gold reaches the bevel on the band's inner edge, nor the screen's outer edge.
+    // (The game's canvas covers the play area itself, so the bevel is the last place gold could show.)
+    const strip = 12;
+    const intoPlay = inner === 'right' ? { ...band, x: band.x + band.width - strip, width: strip } : { ...band, width: strip };
     const outerEdge = inner === 'right' ? { ...band, width: strip } : { ...band, x: band.x + band.width - strip, width: strip };
-    expect(count(await goldMask(page, intoPlay)), `${selector}: gold over the play area`).toBe(0);
+    expect(count(await goldMask(page, intoPlay)), `${selector}: gold on the bevel`).toBe(0);
     expect(count(await goldMask(page, outerEdge)), `${selector}: gold at the screen's edge`).toBe(0);
   }
   expect(errors).toEqual([]);

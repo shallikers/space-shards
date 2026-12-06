@@ -25,7 +25,8 @@ import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
  * Something that rides round one of the rings, such as one of the game's own
  * rocks. The game makes these and passes them in, so the frame itself knows
  * nothing about any one game. The frame places each rider and, when it is
- * disposed, disposes them too.
+ * disposed, disposes them too. If the frame cannot be made, because its
+ * settings are wrong, the riders stay the caller's to dispose.
  */
 export interface FrameRider {
   /** The three.js object to draw. Its size is in frame units: the screen is 9 frame units tall. */
@@ -118,6 +119,7 @@ export class FrameArt {
   readonly #bevel: Mesh<BufferGeometry, MeshBasicMaterial>;
   readonly #timer = new Timer();
   readonly #width: number;
+  #disposed = false;
 
   constructor(settings: FrameArtSettings) {
     // Check the settings first, so a mistake stops here, before any graphics memory is taken.
@@ -210,6 +212,8 @@ export class FrameArt {
 
   /** Stop drawing and free all graphics memory, including the riders'. The frame cannot be used afterwards. */
   dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
     this.#renderer.setAnimationLoop(null);
     this.#backdrop.geometry.dispose();
     this.#background.dispose();
