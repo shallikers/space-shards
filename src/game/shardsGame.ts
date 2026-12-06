@@ -38,6 +38,8 @@ export interface ShardsLook {
     readonly sparkColour: number;
     readonly shipPieces: number;
     readonly shipFadeSeconds: number;
+    readonly crumbleDust: { readonly count: number; readonly perRadius: number; readonly size: number };
+    readonly grit: { readonly count: number; readonly size: number };
   };
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
   readonly headingHeight: number;
@@ -141,8 +143,8 @@ export class ShardsGame implements GameScene {
       });
       // A little grit from the face, in the rock's colour.
       this.#debris.spray({
-        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: 2, speed: debris.speed * 0.5,
-        size: debris.size * 0.6, seconds: debris.fadeSeconds, colour: colourOf(hit.rock), glow: DEBRIS_GLOW,
+        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: debris.grit.count, speed: debris.speed * 0.5,
+        size: debris.size * debris.grit.size, seconds: debris.fadeSeconds, colour: colourOf(hit.rock), glow: DEBRIS_GLOW,
       });
     });
     round.rockBurst.connect((rock) => {
@@ -155,8 +157,8 @@ export class ShardsGame implements GameScene {
       // Each piece too small to keep crumbles into a puff of dust where it was.
       for (const crumb of rock.crumbs) {
         this.#debris.spray({
-          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(3 + crumb.radius * 5), speed: debris.speed * 0.7,
-          size: debris.size * (0.6 + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
+          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(debris.crumbleDust.count + crumb.radius * debris.crumbleDust.perRadius), speed: debris.speed * 0.7,
+          size: debris.size * (debris.crumbleDust.size + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
         });
       }
     });

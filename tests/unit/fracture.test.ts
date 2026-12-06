@@ -83,3 +83,26 @@ describe('heatFaces', () => {
     expect(heated.faces).toBe(shape.faces);
   });
 });
+
+describe('Review fixes: cutting from any side, and heating nothing with no direction', () => {
+  it('cuts closed pieces that keep the volume, whichever way the rock is turned', () => {
+    const random = new SeededRandom(77);
+    for (let trial = 0; trial < 12; trial++) {
+      const view = random.direction();
+      // Any direction square to the view will do for the blow.
+      const along: [number, number, number] = Math.abs(view[2]) < 0.9 ? [view[1], -view[0], 0] : [0, view[2], -view[1]];
+      const shape = rock(trial + 20);
+      const parts = breakShape(shape, 3, new SeededRandom(trial), settings, 1, view, along);
+      expect(parts.length).toBeGreaterThanOrEqual(2);
+      for (const part of parts) expect(isClosed(part)).toBe(true);
+      const total = parts.reduce((sum, part) => sum + volumeOf(part), 0);
+      expect(total / volumeOf(shape)).toBeCloseTo(1, 2);
+    }
+  });
+
+  it('heats no face when the direction has no length', () => {
+    const shape = rock(5);
+    const heated = heatFaces(shape, [0, 0, 0], 3, 0.25);
+    expect(heated.heatedAt.every((t) => t === NEVER_BROKEN)).toBe(true);
+  });
+});

@@ -481,6 +481,8 @@ export function breakShape(
  * so do any others nearly as square on.
  */
 export function heatFaces(shape: RockShape, direction: Vec3, at: number, spread: number): RockShape {
+  // No direction, no face to heat.
+  if (Math.hypot(...direction) === 0) return shape;
   const d = normalise(direction);
   const facing = shape.faces.map(([i, j, k]) => {
     const a = vertex(shape.vertices, i);
@@ -491,6 +493,7 @@ export function heatFaces(shape: RockShape, direction: Vec3, at: number, spread:
     return dot(middle, d) * Math.max(0, dot(normalise(cross(subtract(b, a), subtract(c, a))), d));
   });
   const best = Math.max(...facing);
+  if (!(best > 0)) return shape;
   return { ...shape, heatedAt: shape.heatedAt.map((t, f) => ((facing[f] ?? 0) >= best * (1 - spread) ? at : t)) };
 }
 

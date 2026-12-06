@@ -535,3 +535,43 @@ describe('Review fixes', () => {
     expect(launches).toHaveLength(1);
   });
 });
+
+describe('Review fixes for breaking apart', () => {
+  it('keeps slate\'s pieces about the small size, so they look as easy as they are', () => {
+    for (const seed of [3, 8, 13]) {
+      const pieces = rockAt(0, seed, undefined, 'slate').breakUp(0, 1);
+      const average = pieces.reduce((sum, piece) => sum + piece.radius, 0) / pieces.length;
+      expect(average).toBeLessThan((play.rocks.radius[3] ?? 0) * 1.35);
+    }
+  });
+
+  it('hits only where the rock is drawn, not off the ends of a long rock', () => {
+    // Look all round each rock, just inside its outer circle. A lumpy rock does not fill that
+    // circle, so some of these points are off its drawn shape and must not count.
+    let missesOffTheCorners = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const rock = rockAt(0, seed);
+      for (let a = 0; a < 64; a++) {
+        const ux = Math.cos((a / 64) * Math.PI * 2);
+        const uy = Math.sin((a / 64) * Math.PI * 2);
+        const reach = rock.radius * 0.97;
+        if (!rock.touches(ux * reach, uy * reach)) missesOffTheCorners++;
+      }
+    }
+    expect(missesOffTheCorners).toBeGreaterThan(0);
+  });
+
+  it('a shot straight at the middle still heats only some faces', () => {
+    const rock = rockAt(0, 5);
+    rock.hit(0, 0, 0, 1, 0);
+    const heated = rock.asteroid.shape.heatedAt.filter((t) => t !== -1000).length;
+    expect(heated).toBeGreaterThan(0);
+    expect(heated).toBeLessThan(rock.asteroid.shape.faces.length / 2);
+  });
+
+  it('breaks a slate rock in good time', () => {
+    const started = performance.now();
+    rockAt(0, 21, undefined, 'slate').breakUp(1, 0);
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+});
