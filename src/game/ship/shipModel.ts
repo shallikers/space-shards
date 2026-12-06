@@ -9,6 +9,8 @@ export interface ShipColours {
   readonly hull: number;
   /** The engine pods. */
   readonly engine: number;
+  /** The skids under the hull. */
+  readonly skid: number;
   /** The canopy: the game's gold. */
   readonly cockpit: number;
   /** The engines' glow. */
@@ -50,6 +52,11 @@ const TAIL_FIN: Vec3[] = [
   [0, -0.24, 0.29], [0, -0.17, 0.29],
 ];
 
+/** A slim rail under the left of the hull, front to back, turned up at the front like a ski. It stands only a little proud of the hull. */
+const LEFT_SKID: Vec3[] = [-0.102, -0.078].flatMap((x): Vec3[] => [
+  [x, 0.28, -0.005], [x, 0.22, -0.035], [x, -0.25, -0.09], [x, -0.25, -0.04],
+]);
+
 const LEFT_ENGINE: Vec3[] = [...ring(-0.12, -0.04, 0.12, 0.025), ...ring(-0.12, -0.17, 0.12, 0.055), ...ring(-0.12, -0.38, 0.12, 0.05)];
 const LEFT_GLOW: Vec3[] = [...ring(-0.12, -0.38, 0.12, 0.038), [-0.12, -0.44, 0.12]];
 
@@ -62,7 +69,7 @@ const CANOPY: Vec3[] = [
 
 /**
  * A mock-up of the player's ship: the classic low-poly arrowhead, with a
- * wedge-shaped hull, a small tail fin, twin glowing engine pods set into the notch at the back, and
+ * wedge-shaped hull, a small tail fin, two dark skids underneath, twin glowing engine pods set into the notch at the back, and
  * a gold canopy, one unit long. It stands in until the ship is designed, for
  * example as the lives in the frame.
  */
@@ -78,11 +85,13 @@ export class ShipModel {
       color: colours.cockpit, emissive: colours.cockpit, emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.1, flatShading: true,
     });
     const glow = new MeshStandardMaterial({ color: colours.glow, emissive: colours.glow, emissiveIntensity: 0.9, flatShading: true });
-    this.#materials = [hull, engine, cockpit, glow];
+    const skid = new MeshStandardMaterial({ color: colours.skid, roughness: 0.7, metalness: 0.3, flatShading: true });
+    this.#materials = [hull, engine, skid, cockpit, glow];
 
     const parts: [Vec3[], MeshStandardMaterial][] = [
       [LEFT_HALF, hull], [mirror(LEFT_HALF), hull],
       [TAIL_FIN, hull],
+      [LEFT_SKID, skid], [mirror(LEFT_SKID), skid],
       [LEFT_ENGINE, engine], [mirror(LEFT_ENGINE), engine],
       [LEFT_GLOW, glow], [mirror(LEFT_GLOW), glow],
       [CANOPY, cockpit],
