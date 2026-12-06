@@ -39,6 +39,9 @@ export interface ScreenLayout {
  */
 export function layoutScreen(windowWidth: number, windowHeight: number, settings: ScreenSettings): ScreenLayout {
   const { aspect, playAreaAspect, bandHeight } = settings;
+  if (!(aspect > 0 && playAreaAspect > 0 && Number.isFinite(aspect) && Number.isFinite(playAreaAspect))) {
+    throw new Error(`aspect and playAreaAspect must be positive numbers, but are ${aspect} and ${playAreaAspect}`);
+  }
   if (!(bandHeight >= 0 && bandHeight < 0.5)) {
     throw new Error(`bandHeight must be at least 0 and below 0.5, but is ${bandHeight}`);
   }

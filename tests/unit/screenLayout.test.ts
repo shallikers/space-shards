@@ -69,6 +69,13 @@ describe('layoutScreen', () => {
     expect(() => layoutScreen(1600, 900, { ...settings, playAreaAspect: 3 })).toThrow(/too wide/);
   });
 
+  it('refuses shapes that are zero, negative or not numbers', () => {
+    for (const bad of [0, -16 / 9, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => layoutScreen(1600, 900, { ...settings, aspect: bad })).toThrow(/positive/);
+      expect(() => layoutScreen(1600, 900, { ...settings, playAreaAspect: bad })).toThrow(/positive/);
+    }
+  });
+
   it('refuses bands that would leave no play area', () => {
     expect(() => layoutScreen(1600, 900, { ...settings, bandHeight: 0.5 })).toThrow(/bandHeight/);
   });

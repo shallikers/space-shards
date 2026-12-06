@@ -59,12 +59,60 @@ async function checkFrame(page: Page, windowWidth: number, windowHeight: number)
   expect(Math.abs(top.width - play.width)).toBeLessThan(px);
   expect(Math.abs(top.y + top.height - play.y)).toBeLessThan(px);
 
-  // The canvas draws at the play area's size, so the rock is not stretched.
-  const drawingShape = await page.evaluate(() => {
+  // The canvas draws at its on-screen size, so the rock is sharp and not stretched.
+  const drawing = await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#game');
-    return canvas ? canvas.width / canvas.height : 0;
+    const ratio = Math.min(window.devicePixelRatio, 2);
+    return canvas
+      ? { width: canvas.width, height: canvas.height, wanted: [canvas.clientWidth * ratio, canvas.clientHeight * ratio] }
+      : { width: 0, height: 0, wanted: [1, 1] };
   });
-  expect(drawingShape).toBeCloseTo(4 / 3, 1);
+  expect(Math.abs(drawing.width - (drawing.wanted[0] ?? 0))).toBeLessThan(2);
+  expect(Math.abs(drawing.height - (drawing.wanted[1] ?? 0))).toBeLessThan(2);
+
+  // The letters spread over the full height of the play area, inside their side bands.
+  for (const [selector, band] of [['#arcade-left-word', left], ['#arcade-right-word', right]] as const) {
+    const letters = await page.locator(`${selector} span`).evaluateAll((spans) =>
+      spans.map((span) => {
+        const r = span.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      }),
+    );
+    const first = letters[0];
+    const last = letters[letters.length - 1];
+    if (!first || !last) throw new Error(`${selector} has no letters`);
+    expect(first.top - play.y).toBeLessThan(play.height * 0.05);
+    expect(play.y + play.height - last.bottom).toBeLessThan(play.height * 0.05);
+    for (const letter of letters) {
+      expect(letter.left).toBeGreaterThanOrEqual(band.x - px);
+      expect(letter.right).toBeLessThanOrEqual(band.x + band.width + px);
+    }
+  }
+
+  // The spare space outside the screen is black, and the frame is coloured, not black.
+  const shot = await page.screenshot();
+  const colourAt = async (x: number, y: number): Promise<number> => pixelBrightness(page, shot, x, y);
+  expect(await colourAt(screen.x + 4, screen.y + 4), 'the frame should be coloured').toBeGreaterThan(30);
+  if (screen.x > 4) expect(await colourAt(screen.x / 2, windowHeight / 2), 'spare space at the side').toBe(0);
+  if (screen.y > 4) expect(await colourAt(windowWidth / 2, screen.y / 2), 'spare space above').toBe(0);
+}
+
+/** The red, green and blue values of one pixel of a screenshot, added together. */
+async function pixelBrightness(page: Page, png: Uint8Array, x: number, y: number): Promise<number> {
+  return page.evaluate(
+    async ({ bytes, x, y }) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('No 2D context');
+      context.drawImage(image, 0, 0);
+      const [r = 0, g = 0, b = 0] = context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data;
+      return r + g + b;
+    },
+    { bytes: Array.from(png), x, y },
+  );
 }
 
 const shapes: ReadonlyArray<readonly [string, number, number]> = [
@@ -112,7 +160,10 @@ test('refits the frame when the window is resized after loading', async ({ page 
   await page.setViewportSize({ width: 600, height: 900 });
   await waitForFreshFrames(page);
   const after = await box(page, '#game');
+  const bufferWidth = await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game')?.width ?? 0);
 
   expect(after.width).toBeLessThan(before.width);
+  // The drawing surface has shrunk with it, so the rock is redrawn at the new size.
+  expect(bufferWidth).toBeLessThan(before.width);
   await checkFrame(page, 600, 900);
 });

@@ -70,7 +70,8 @@ export class ArcadeFrame {
     place(this.#leftWord, layout.leftWord);
     place(this.#rightWord, layout.rightWord);
 
-    // One letter size for both sides, so the two words match.
+    // One letter size for both sides, so the two words match. Placeholder sizing until the art test:
+    // letters up to 60% of the band's width, and up to 80% of each letter's share of its height.
     const longest = Math.max(this.#leftWord.childElementCount, this.#rightWord.childElementCount, 1);
     const size = Math.min(layout.leftWord.width * 0.6, (layout.leftWord.height / longest) * 0.8);
     this.#leftWord.style.fontSize = `${size}px`;
