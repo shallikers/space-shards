@@ -59,16 +59,18 @@ async function checkFrame(page: Page, windowWidth: number, windowHeight: number)
   expect(Math.abs(top.width - play.width)).toBeLessThan(px);
   expect(Math.abs(top.y + top.height - play.y)).toBeLessThan(px);
 
-  // The canvas draws at its on-screen size, so the rock is sharp and not stretched.
-  const drawing = await page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('#game');
-    const ratio = Math.min(window.devicePixelRatio, 2);
-    return canvas
-      ? { width: canvas.width, height: canvas.height, wanted: [canvas.clientWidth * ratio, canvas.clientHeight * ratio] }
-      : { width: 0, height: 0, wanted: [1, 1] };
-  });
-  expect(Math.abs(drawing.width - (drawing.wanted[0] ?? 0))).toBeLessThan(2);
-  expect(Math.abs(drawing.height - (drawing.wanted[1] ?? 0))).toBeLessThan(2);
+  // Both canvases draw at their on-screen size, so the rock and the artwork are sharp and not stretched.
+  for (const selector of ['#game', 'canvas[data-role="frame-art"]']) {
+    const drawing = await page.evaluate((query) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(query);
+      const ratio = Math.min(window.devicePixelRatio, 2);
+      return canvas
+        ? { width: canvas.width, height: canvas.height, wanted: [canvas.clientWidth * ratio, canvas.clientHeight * ratio] }
+        : { width: 0, height: 0, wanted: [1, 1] };
+    }, selector);
+    expect(Math.abs(drawing.width - (drawing.wanted[0] ?? 0)), `${selector} drawing width`).toBeLessThan(2);
+    expect(Math.abs(drawing.height - (drawing.wanted[1] ?? 0)), `${selector} drawing height`).toBeLessThan(2);
+  }
 
   // The spare space outside the screen is black, and the frame is coloured, not black.
   const shot = await page.screenshot();

@@ -21,6 +21,14 @@ export interface RingSettings {
   readonly colour: number;
   /** How bright the rings are, from 0 (hidden) to 1. */
   readonly brightness: number;
+  /** Width of the soft glow round each ring, as a multiple of its line's thickness. */
+  readonly glowWidth: number;
+  /** How bright the glow is, compared with the line. */
+  readonly glowStrength: number;
+  /** Where round the rings they glow brightest, in degrees, measured as for pointOnRing. */
+  readonly streakAngle: number;
+  /** How bright the rings are away from their brightest stretch, from 0 (hidden) to 1 (even all round). */
+  readonly streakFloor: number;
 }
 
 /** The largest number of rings the background shader can draw. */

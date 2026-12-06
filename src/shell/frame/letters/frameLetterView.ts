@@ -18,6 +18,10 @@ export interface LetterLook {
   readonly turn: number;
   /** How far each letter tips back, in radians, so its bevelled top edge shows. */
   readonly tip: number;
+  /** How far the bevel cuts in from the letter's outline, as a share of its height. */
+  readonly bevelSize: number;
+  /** How far the bevel cuts back from the letter's face, as a share of its height. */
+  readonly bevelDepth: number;
 }
 
 /**
@@ -26,8 +30,7 @@ export interface LetterLook {
  * rocks. The face and the edge have different colours, which gives the dark
  * outlined, bevelled look of 1980s cabinet lettering.
  *
- * The geometry and materials are shared by every view of the same letter,
- * because they never change.
+ * Each view owns its geometry and materials, and frees them in dispose().
  */
 export class FrameLetterView {
   readonly object: Mesh<ExtrudeGeometry, MeshStandardMaterial[]>;
@@ -51,16 +54,15 @@ export class FrameLetterView {
     this.object.rotation.z = tilt;
     this.object.scale.setScalar(scale);
   }
+
+  /** Free the graphics memory. Call when the letter is removed for good. */
+  dispose(): void {
+    this.object.geometry.dispose();
+    for (const material of this.object.material) material.dispose();
+  }
 }
 
-const geometryCache = new Map<string, ExtrudeGeometry>();
-const materialCache = new Map<string, MeshStandardMaterial[]>();
-
 function buildGeometry(letter: string, look: LetterLook): ExtrudeGeometry {
-  const key = `${letter}:${look.height}:${look.slant}:${look.depth}`;
-  const cached = geometryCache.get(key);
-  if (cached) return cached;
-
   const glyph = glyphFor(letter);
   const shape = new Shape(glyph.outline.map(toVector));
   shape.holes = glyph.holes.map((hole) => new Path(hole.map(toVector)));
@@ -72,8 +74,8 @@ function buildGeometry(letter: string, look: LetterLook): ExtrudeGeometry {
     bevelEnabled: true,
     // One bevel step keeps the edge a single flat cut, in the low-poly style.
     bevelSegments: 1,
-    bevelThickness: 0.06,
-    bevelSize: 0.05,
+    bevelThickness: look.bevelDepth * GLYPH_HEIGHT,
+    bevelSize: look.bevelSize * GLYPH_HEIGHT,
   });
   // Centre the letter on its own middle, so it rests, flies and tilts about its centre.
   geometry.translate(-GLYPH_WIDTH / 2, -GLYPH_HEIGHT / 2, -depth / scale);
@@ -81,17 +83,12 @@ function buildGeometry(letter: string, look: LetterLook): ExtrudeGeometry {
   geometry.applyMatrix4(new Matrix4().makeShear(0, 0, look.slant, 0, 0, 0));
   geometry.scale(scale, scale, scale);
   geometry.computeVertexNormals();
-
-  geometryCache.set(key, geometry);
   return geometry;
 }
 
 function materialsFor(look: LetterLook): MeshStandardMaterial[] {
-  const key = `${look.faceColour}:${look.edgeColour}`;
-  const cached = materialCache.get(key);
-  if (cached) return cached;
   // ExtrudeGeometry draws its front and back with the first material, and its sides and bevel with the second.
-  const materials = [
+  return [
     new MeshStandardMaterial({
       color: look.faceColour,
       emissive: look.faceColour,
@@ -102,8 +99,6 @@ function materialsFor(look: LetterLook): MeshStandardMaterial[] {
     }),
     new MeshStandardMaterial({ color: look.edgeColour, roughness: 0.6, metalness: 0.2, flatShading: true }),
   ];
-  materialCache.set(key, materials);
-  return materials;
 }
 
 function toVector([x, y]: Point): Vector2 {

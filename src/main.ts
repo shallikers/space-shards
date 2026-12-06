@@ -3,6 +3,7 @@ import { randomSeed } from './core/random';
 import { Stage } from './core/stage';
 import { Asteroid } from './game/asteroid/asteroid';
 import { AsteroidView } from './game/asteroid/asteroidView';
+import { makeFrameRocks } from './game/asteroid/frameRocks';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { tuning } from './tuning';
 
@@ -20,12 +21,14 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
 // The frame goes first, so the canvas already has its play-area size when the stage starts.
+const { rocks, rockColour, rockDriftSpeed, ...frameLook } = tuning.frame;
 const frame = new ArcadeFrame(document.body, canvas, {
   leftWord: 'SPACE',
   rightWord: 'SHARDS',
   screen: tuning.screen,
-  ...tuning.frame,
-  rockSettings: tuning.rock,
+  ...frameLook,
+  riders: makeFrameRocks(rocks, tuning.rock, rockColour),
+  driftSpeed: rockDriftSpeed,
 });
 // The letters fly in as the game starts, then pulse slowly. Later, the game will trigger these:
 // the fly-in when the player is told to get ready, and the pulse while the player is playing.

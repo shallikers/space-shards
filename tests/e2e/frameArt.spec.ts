@@ -6,6 +6,7 @@ interface DebugFrame {
   shake(): void;
   recede(): void;
   setPulsing(on: boolean): void;
+  dispose(): void;
   readonly isFlying: boolean;
 }
 type DebugWindow = Window & { spaceShards?: { frame: DebugFrame } };
@@ -28,6 +29,11 @@ async function box(page: Page, selector: string): Promise<Area> {
  * Only the letters are gold: the stars, rings and rocks are not.
  */
 async function goldMask(page: Page, area: Area): Promise<string> {
+  return (await goldImage(page, area)).mask;
+}
+
+/** As goldMask, with the image's width and height, so rows can be read. */
+async function goldImage(page: Page, area: Area): Promise<{ mask: string; width: number; height: number }> {
   const png: Uint8Array = await page.screenshot({ clip: area });
   return page.evaluate(async (bytes) => {
     const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
@@ -45,11 +51,40 @@ async function goldMask(page: Page, area: Area): Promise<string> {
       const b = data[i + 2] ?? 0;
       mask += r > 170 && g > 110 && b < 90 && r > b + 100 ? '1' : '0';
     }
-    return mask;
+    return { mask, width: image.width, height: image.height };
   }, Array.from(png));
 }
 
 const count = (mask: string): number => mask.split('').filter((bit) => bit === '1').length;
+
+/**
+ * How many pixels differ between two masks of the same area. Twinkling stars
+ * and drifting rocks behind a letter's soft edge can tip a few edge pixels
+ * either way, so comparisons allow a small number of differences.
+ */
+function differences(a: string, b: string): number {
+  let found = Math.abs(a.length - b.length);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) found++;
+  return found;
+}
+
+/** True when two masks match apart from a few soft-edge pixels: under 1% of the gold. */
+function sameLetters(a: string, b: string): boolean {
+  return differences(a, b) < Math.max(count(a), count(b)) * 0.01;
+}
+
+/** How many separate gold shapes run down an area, counting rows that hold any gold. */
+async function goldRuns(page: Page, area: Area): Promise<number> {
+  const { mask, width, height } = await goldImage(page, area);
+  let runs = 0;
+  let inRun = false;
+  for (let row = 0; row < height; row++) {
+    const gold = mask.slice(row * width, (row + 1) * width).includes('1');
+    if (gold && !inRun) runs++;
+    inRun = gold;
+  }
+  return runs;
+}
 
 /** Open the game with the testing aid, and wait until the letters have landed. */
 async function openLanded(page: Page): Promise<string[]> {
@@ -67,6 +102,15 @@ async function openLanded(page: Page): Promise<string[]> {
   return errors;
 }
 
+/**
+ * Stop the pulse, and wait for the letters to come to rest. A stopping letter
+ * finishes its swell or shrink first, which takes up to half a pulse: 2 seconds.
+ */
+async function stopPulse(page: Page): Promise<void> {
+  await tell(page, 'pulseOff');
+  await page.waitForTimeout(2300);
+}
+
 /** Tell the frame to do something, through the testing aid. */
 async function tell(page: Page, action: 'flyIn' | 'shake' | 'recede' | 'pulseOff'): Promise<void> {
   await page.evaluate((name) => {
@@ -81,7 +125,7 @@ async function tell(page: Page, action: 'flyIn' | 'shake' | 'recede' | 'pulseOff
 
 test('the letters fly in from the edges and land in place', async ({ page }) => {
   await openLanded(page);
-  await tell(page, 'pulseOff');
+  await stopPulse(page);
   const band = await box(page, '#arcade-right-word');
   // The bottom of the right-hand band holds the last letter, which starts its flight last.
   const lastLetter = { ...band, y: band.y + band.height * 0.82, height: band.height * 0.18 };
@@ -99,8 +143,8 @@ test('the letters fly in from the edges and land in place', async ({ page }) => 
   expect(flying).toBe(true);
   // Just after the start, the last letter has not yet arrived.
   expect(lastEarly).toBeLessThan(lastLanded * 0.5);
-  // Once landed, every letter is back exactly where it was.
-  expect(relanded).toEqual(landed);
+  // Once landed, every letter is back where it was.
+  expect(sameLetters(relanded, landed), `${differences(relanded, landed)} pixels differ`).toBe(true);
 });
 
 test('the letters spread over the height of the play area on both sides', async ({ page }) => {
@@ -116,10 +160,48 @@ test('the letters spread over the height of the play area on both sides', async 
   expect(errors).toEqual([]);
 });
 
+test('each word has one letter per line, every letter inside its band', async ({ page }) => {
+  const errors = await openLanded(page);
+  await stopPulse(page);
+  const words = [
+    { selector: '#arcade-left-word', letters: 5, inner: 'right' },
+    { selector: '#arcade-right-word', letters: 6, inner: 'left' },
+  ] as const;
+  for (const { selector, letters, inner } of words) {
+    const band = await box(page, selector);
+    expect(await goldRuns(page, band), `${selector}: separate letters`).toBe(letters);
+    // No gold spills over the band's edge into the play area, nor reaches the screen's outer edge.
+    const strip = 8;
+    const intoPlay = inner === 'right' ? { ...band, x: band.x + band.width, width: strip } : { ...band, x: band.x - strip, width: strip };
+    const outerEdge = inner === 'right' ? { ...band, width: strip } : { ...band, x: band.x + band.width - strip, width: strip };
+    expect(count(await goldMask(page, intoPlay)), `${selector}: gold over the play area`).toBe(0);
+    expect(count(await goldMask(page, outerEdge)), `${selector}: gold at the screen's edge`).toBe(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('disposing the frame stops its drawing and removes it', async ({ page }) => {
+  await openLanded(page);
+  const result = await page.evaluate(async () => {
+    const art = document.querySelector<HTMLCanvasElement>('canvas[data-role="frame-art"]');
+    const frame = (window as DebugWindow).spaceShards?.frame;
+    if (!art || !frame) throw new Error('No frame');
+    const frames = (): number => Number(art.dataset['frames'] ?? 0);
+    const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+    const before = frames();
+    await wait(200);
+    const running = frames() > before;
+    frame.dispose();
+    const atDispose = frames();
+    await wait(300);
+    return { running, stopped: frames() === atDispose, removed: document.querySelector('#arcade-screen') === null };
+  });
+  expect(result).toEqual({ running: true, stopped: true, removed: true });
+});
+
 test('the letters shake, then settle back exactly where they were', async ({ page }) => {
   await openLanded(page);
-  await tell(page, 'pulseOff');
-  await page.waitForTimeout(200);
+  await stopPulse(page);
   const band = await box(page, '#arcade-right-word');
   const before = await goldMask(page, band);
   await tell(page, 'shake');
@@ -127,13 +209,13 @@ test('the letters shake, then settle back exactly where they were', async ({ pag
   const during = await goldMask(page, band);
   await page.waitForTimeout(900);
   const after = await goldMask(page, band);
-  expect(during).not.toEqual(before);
-  expect(after).toEqual(before);
+  expect(sameLetters(during, before)).toBe(false);
+  expect(sameLetters(after, before), `${differences(after, before)} pixels differ`).toBe(true);
 });
 
 test('the letters recede into the distance and come back', async ({ page }) => {
   await openLanded(page);
-  await tell(page, 'pulseOff');
+  await stopPulse(page);
   const band = await box(page, '#arcade-left-word');
   const before = count(await goldMask(page, band));
   await tell(page, 'recede');

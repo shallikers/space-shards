@@ -4,7 +4,7 @@ import { SeededRandom } from '../../../core/random';
 export interface FrameLetterMotion {
   /** How long a letter takes to fly in, in seconds. */
   readonly flyInSeconds: number;
-  /** How far a letter overshoots its place before settling, as a share of the distance. 0 means none. */
+  /** Strength of the bounce as a letter lands. 0 means none. 0.17 overshoots by about a tenth of the distance. */
   readonly flyInOvershoot: number;
   /** How long a shake lasts, in seconds. */
   readonly shakeSeconds: number;
@@ -43,7 +43,7 @@ export interface LetterPose {
 export class FrameLetter {
   readonly letter: string;
   /** Where the letter rests, in frame units. */
-  rest: { x: number; y: number };
+  readonly rest: { readonly x: number; readonly y: number };
 
   readonly #motion: FrameLetterMotion;
   readonly #random: SeededRandom;
@@ -55,6 +55,8 @@ export class FrameLetter {
   #recedeElapsed: number | null = null;
   #pulsing = false;
   #pulseClock = 0;
+  /** While a pulse is stopping: the half-pulse at whose end the letter is back at normal size. */
+  #pulseStopAt: number | null = null;
   readonly #order: number;
   #pose: LetterPose;
 
@@ -108,10 +110,32 @@ export class FrameLetter {
     return this.#recedeElapsed !== null;
   }
 
-  /** Start or stop the slow pulse. When stopped, the letter returns to its normal size. */
+  /**
+   * Start or stop the slow pulse. Each letter's pulse starts from normal size,
+   * once its lag has passed. When stopped, a letter finishes its current swell
+   * or shrink and comes to rest at normal size, so it never jumps.
+   */
   setPulsing(on: boolean): void {
-    this.#pulsing = on;
-    if (!on) this.#pulseClock = 0;
+    if (on) {
+      this.#pulsing = true;
+      this.#pulseStopAt = null;
+      return;
+    }
+    if (!this.#pulsing) return;
+    const turn = this.#pulseTurn();
+    if (turn <= 0) this.#endPulse();
+    else this.#pulseStopAt = Math.floor(turn * 2) + 1;
+  }
+
+  /** How many pulses this letter has made so far. Below 0 while it waits for its lag. */
+  #pulseTurn(): number {
+    return this.#pulseClock / this.#motion.pulseSeconds - this.#order * this.#motion.pulseLag;
+  }
+
+  #endPulse(): void {
+    this.#pulsing = false;
+    this.#pulseClock = 0;
+    this.#pulseStopAt = null;
   }
 
   /** Move the letter on by the time passed since the last update, in seconds. */
@@ -160,8 +184,9 @@ export class FrameLetter {
 
     if (this.#pulsing) {
       this.#pulseClock += seconds;
-      const turn = this.#pulseClock / this.#motion.pulseSeconds - this.#order * this.#motion.pulseLag;
-      scale *= 1 + this.#motion.pulseAmount * Math.sin(turn * Math.PI * 2);
+      const turn = this.#pulseTurn();
+      if (this.#pulseStopAt !== null && turn * 2 >= this.#pulseStopAt) this.#endPulse();
+      else if (turn > 0) scale *= 1 + this.#motion.pulseAmount * Math.sin(turn * Math.PI * 2);
     }
 
     this.#pose = { x, y, tilt, scale };

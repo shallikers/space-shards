@@ -79,7 +79,7 @@ describe('FrameLetter', () => {
     expect(letter.pose.scale).toBe(1);
   });
 
-  it('pulses gently within the tuned amount, and returns to normal size when the pulse stops', () => {
+  it('pulses gently within the tuned amount', () => {
     const letter = new FrameLetter('S', rest, motion, 1);
     letter.setPulsing(true);
     const sizes: number[] = [];
@@ -89,8 +89,38 @@ describe('FrameLetter', () => {
     }
     expect(Math.max(...sizes)).toBeCloseTo(1 + motion.pulseAmount, 2);
     expect(Math.min(...sizes)).toBeCloseTo(1 - motion.pulseAmount, 2);
+  });
+
+  /** The biggest change in size from one frame to the next. */
+  function biggestStep(sizes: number[]): number {
+    return Math.max(...sizes.slice(1).map((size, i) => Math.abs(size - (sizes[i] ?? size))));
+  }
+  // At 60 frames a second, a smooth pulse changes size by well under this much per frame.
+  const smooth = (motion.pulseAmount * 2 * Math.PI) / (motion.pulseSeconds * 60) * 1.5;
+
+  it("starts a lagging letter's pulse from normal size, with no jump", () => {
+    const letter = new FrameLetter('S', rest, motion, 1, 5);
+    letter.setPulsing(true);
+    const sizes = [1];
+    for (let t = 0; t < motion.pulseSeconds * 2; t += step) {
+      letter.update(step);
+      sizes.push(letter.pose.scale);
+    }
+    expect(biggestStep(sizes)).toBeLessThan(smooth);
+    expect(Math.max(...sizes)).toBeGreaterThan(1 + motion.pulseAmount * 0.9);
+  });
+
+  it('eases back to normal size when the pulse stops, with no jump', () => {
+    const letter = new FrameLetter('S', rest, motion, 1, 2);
+    letter.setPulsing(true);
+    run(letter, motion.pulseSeconds * 0.6);
     letter.setPulsing(false);
-    letter.update(step);
+    const sizes = [letter.pose.scale];
+    for (let t = 0; t < motion.pulseSeconds; t += step) {
+      letter.update(step);
+      sizes.push(letter.pose.scale);
+    }
+    expect(biggestStep(sizes)).toBeLessThan(smooth);
     expect(letter.pose.scale).toBe(1);
   });
 

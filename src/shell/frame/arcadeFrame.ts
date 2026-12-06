@@ -1,7 +1,7 @@
 import { FrameArt, type FrameArtSettings } from './frameArt';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
 
-/** What the frame shows. A later game in the series passes its own words, colours and rocks. */
+/** What the frame shows. A later game in the series passes its own words, colours and riders. */
 export type ArcadeFrameOptions = FrameArtSettings;
 
 /**
@@ -77,9 +77,10 @@ export class ArcadeFrame {
     return this.#art.isFlying;
   }
 
-  /** Remove the frame from the page and stop following the window's size. */
+  /** Remove the frame from the page, stop following the window's size, and free the artwork's graphics memory. */
   dispose(): void {
     this.#observer.disconnect();
+    this.#art.dispose();
     for (const part of [this.element, this.#playArea, this.topInfo, this.#leftWord, this.#rightWord]) part.remove();
   }
 

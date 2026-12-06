@@ -41,6 +41,10 @@ export const tuning = {
       turn: 0.38,
       /** How far each letter tips back, in radians, so its bevelled top edge shows. */
       tip: 0.22,
+      /** How far the bevel cuts in from each letter's outline, as a share of its height. */
+      bevelSize: 0.038,
+      /** How far the bevel cuts back from each letter's face, as a share of its height. */
+      bevelDepth: 0.046,
 
       /** How long a letter takes to fly in, in seconds. */
       flyInSeconds: 0.7,
@@ -91,6 +95,20 @@ export const tuning = {
       starDensity: 26,
       /** How quickly the stars twinkle. 0 means they stay still. */
       twinkleSpeed: 1.6,
+      /** How much a star dims as it twinkles, from 0 (steady) to 1 (fades out completely). */
+      twinkleDepth: 0.35,
+      /** The share of places in the starfield that hold a star, from 0 to 1. */
+      starShare: 0.28,
+      /** The smallest and largest star, as a share of the space between stars. */
+      starSize: { smallest: 0.04, largest: 0.12 },
+    },
+
+    /** The light falling on the letters and the frame's rocks. */
+    lights: {
+      /** Strength of the main light, from above and in front. */
+      key: 3,
+      /** Strength of the soft light from every side, so the shadowed faces are not black. */
+      ambient: 0.45,
     },
 
     /**
@@ -112,6 +130,14 @@ export const tuning = {
       colour: 0xbfd4ff,
       /** How bright the rings are, from 0 (hidden) to 1. */
       brightness: 0.7,
+      /** Width of the soft glow round each ring, as a multiple of its line's thickness. */
+      glowWidth: 6,
+      /** How bright the glow is, compared with the line. */
+      glowStrength: 0.35,
+      /** Where round the rings they glow brightest, in degrees. */
+      streakAngle: -34,
+      /** How bright the rings are away from their brightest stretch, from 0 (hidden) to 1 (even all round). */
+      streakFloor: 0.35,
     },
 
     /**
