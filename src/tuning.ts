@@ -3,7 +3,7 @@
  *
  * Every number that sets the feel of the game lives here, so a play-test
  * result can be applied as a one-line change. The design document,
- * docs/design.md section 2.7, lists what belongs in this file.
+ * docs/design.md section 2.8, lists what belongs in this file.
  *
  * Distances are in world units. The playfield is 20 world units tall.
  * Times are in seconds.
@@ -190,6 +190,8 @@ export const tuning = {
       digits: 6,
       /** Height of the score's letters. */
       height: 0.3,
+      /** How much the numbers and labels light themselves, from 0 to 1. */
+      glow: 0.12,
       wheels: {
         /** The fastest a digit's wheel turns, in digits per second. */
         maxSpeed: 7,
@@ -205,12 +207,14 @@ export const tuning = {
       /** Colours: dim, so they stay in the background. */
       dimFace: 0x8f5d10,
       dimEdge: 0x3a1606,
+      /** How much the letters light themselves, from 0 to 1: barely, so they stay dim. */
+      glow: 0.03,
     },
   },
 
 
   /**
-   * The menu and its screens, shown in the play area. See docs/design.md section 5.
+   * The menu and its screens, shown in the play area. See docs/design.md section 4.
    * Sizes are in play-area units: the play area is 20 tall and about 26.7 wide.
    */
   shell: {
@@ -259,6 +263,8 @@ export const tuning = {
       highScoresSeconds: 7,
       /** How long PRESS ANY KEY takes to blink on and off, in seconds. */
       blinkSeconds: 1,
+      /** The share of each blink that PRESS ANY KEY is showing. */
+      blinkOnShare: 0.6,
     },
 
     /** How long READY PLAYER ONE shows before play starts, in seconds. */
@@ -398,7 +404,7 @@ export const tuning = {
 
   /**
    * The sound effects, made in the browser. Pitches are in hertz, times in
-   * seconds, volumes from 0 to 1. See docs/design.md section 4.
+   * seconds, volumes from 0 to 1. See docs/design.md section 6.
    */
   sound: {
     /** The master volume, for every sound at once. */
@@ -424,7 +430,7 @@ export const tuning = {
     shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
   },
 
-  /** How the game plays. See docs/design.md section 2 for the rocks and section 4 for the ship. Speeds are in play-area units per second. */
+  /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
   play: {
     ship: {
       /** How fast the ship turns, in degrees per second. */
@@ -626,6 +632,8 @@ export const tuning = {
       lapSeconds: 3.2,
       /** How big the lap is: the oval's size as a share of the play area. */
       lapSize: 0.72,
+      /** How far round the screen the lap goes, in turns: a full lap, then a quarter more as it spirals into the middle. */
+      lapTurns: 1.25,
       /** How fast the ship crosses the play area's corner on its way in, in units per second. The frame and the game match it, so the handover is smooth. */
       gateSpeed: 7,
       /** The pause after the ship is destroyed, while it explodes, before the next ship sets off, in seconds. */
