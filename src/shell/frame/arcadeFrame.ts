@@ -77,6 +77,16 @@ export class ArcadeFrame {
     this.#art.setCornerText(corner, text);
   }
 
+  /** Roll the score on to a new number. */
+  setScore(score: number): void {
+    this.#art.setScore(score);
+  }
+
+  /** Show a score straight away, with no rolling. */
+  resetScore(score = 0): void {
+    this.#art.resetScore(score);
+  }
+
   /** True while the letters are still flying in. */
   get isFlying(): boolean {
     return this.#art.isFlying;

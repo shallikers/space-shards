@@ -35,6 +35,8 @@ export interface ShellFrame {
   flyIn(): void;
   setPulsing(on: boolean): void;
   setCornerText(corner: FrameCorner, text: string): void;
+  setScore(score: number): void;
+  resetScore(score?: number): void;
 }
 
 /** The shell's look and timing. Set from the tuning file. */
@@ -47,7 +49,6 @@ export interface ShellLook {
   readonly attract: Omit<AttractLook, 'noteHeight'>;
   readonly readySeconds: number;
   readonly inputPause: number;
-  readonly scoreDigits: number;
   readonly highScores: { readonly places: number; readonly starting: readonly { initials: string; score: number }[] };
 }
 
@@ -90,7 +91,7 @@ export class Shell {
     const { places, starting } = options.look.highScores;
     this.#table = HighScoreTable.fromStore(options.store, starting, places);
     options.frame.setCornerText('bottomRight', options.version);
-    this.#showScore(0);
+    options.frame.resetScore(0);
     if (options.backdrop) options.scene.add(options.backdrop.object);
 
     const { input } = options;
@@ -177,7 +178,7 @@ export class Shell {
   /** Exit: clear the score and go to attract mode. */
   #exit(): void {
     const { kit, look, credits } = this.#options;
-    this.#showScore(0);
+    this.#options.frame.resetScore(0);
     const attract = new AttractScreen(
       kit,
       { ...look.attract, noteHeight: look.noteHeight },
@@ -191,7 +192,7 @@ export class Shell {
 
   #startGame(): void {
     const { kit, look, frame } = this.#options;
-    this.#showScore(0);
+    frame.resetScore(0);
     frame.flyIn();
     const ready = new ReadyScreen(kit, look.headingHeight, look.readySeconds);
     ready.done.connect(() => queueMicrotask(() => this.#play()));
@@ -200,7 +201,7 @@ export class Shell {
 
   #play(): void {
     const game = this.#options.makeGame();
-    game.scoreChanged.connect((score) => this.#showScore(score));
+    game.scoreChanged.connect((score) => this.#options.frame.setScore(score));
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));
     this.#options.frame.setPulsing(true);
     this.#show(game, 'game');
@@ -208,7 +209,6 @@ export class Shell {
 
   #gameOver(score: number): void {
     this.#options.frame.setPulsing(false);
-    this.#showScore(score);
     if (!this.#table.qualifies(score)) {
       this.#showMenu();
       return;
@@ -223,11 +223,6 @@ export class Shell {
       }),
     );
     this.#show(entry, 'initials');
-  }
-
-  #showScore(score: number): void {
-    const digits = String(Math.max(0, Math.floor(score))).padStart(this.#options.look.scoreDigits, '0');
-    this.#options.frame.setCornerText('topLeft', `SCORE ${digits}`);
   }
 
   #scoresLook(): HighScoresLook {

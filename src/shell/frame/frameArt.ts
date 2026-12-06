@@ -19,6 +19,8 @@ import { FrameLetter, type FrameLetterMotion } from './letters/frameLetter';
 import { FrameLetterView, type LetterLook } from './letters/frameLetterView';
 import { LetterFont } from '../text/letterFont';
 import { TextView, type TextAlign } from '../text/textView';
+import { NumberDrumsView } from '../text/numberDrumsView';
+import { NumberWheels, type WheelMotion } from '../scores/numberWheels';
 import { bevelFaces } from './bevel';
 import { MAX_RINGS, pointOnRing, type RingSettings } from './rings';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
@@ -105,6 +107,14 @@ export interface FrameArtSettings {
     readonly dimFace: number;
     readonly dimEdge: number;
   };
+  /** The score, at the top right, its digits on rolling number wheels. */
+  readonly score: {
+    readonly label: string;
+    readonly digits: number;
+    /** Height of the score's letters, in frame units. */
+    readonly height: number;
+    readonly wheels: WheelMotion;
+  };
 }
 
 /** A corner of the frame that can hold a line of text. */
@@ -137,6 +147,9 @@ export class FrameArt {
   readonly #layout: ReturnType<typeof layoutScreen>;
   readonly #cornerFont: LetterFont;
   readonly #cornerText = new Map<FrameCorner, TextView>();
+  readonly #scoreWheels: NumberWheels;
+  readonly #scoreDrums: NumberDrumsView;
+  readonly #scoreLabel: TextView;
   #disposed = false;
 
   constructor(settings: FrameArtSettings) {
@@ -147,6 +160,8 @@ export class FrameArt {
     this.canvas.dataset['role'] = 'frame-art';
     this.#renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true });
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Lets the score's number wheels hide all but the front of each drum.
+    this.#renderer.localClippingEnabled = true;
 
     this.#width = FRAME_HEIGHT * settings.screen.aspect;
     this.#camera = new OrthographicCamera(-this.#width / 2, this.#width / 2, FRAME_HEIGHT / 2, -FRAME_HEIGHT / 2, 0.1, 100);
@@ -185,6 +200,34 @@ export class FrameArt {
       right: this.#makeWord(settings.rightWord, layout.rightWord, 1000, -1),
     };
     this.#allLetters = [...this.#letters.left, ...this.#letters.right];
+
+    // The score: its label, then its number wheels, lined up with the play area's right edge.
+    const { score, letters } = settings;
+    const paint = { face: letters.faceColour, edge: letters.edgeColour, glow: 0.12 };
+    this.#scoreWheels = new NumberWheels(score.digits, score.wheels);
+    this.#scoreDrums = new NumberDrumsView(this.#cornerFont, this.#scoreWheels, paint);
+    const right = layout.playArea.x + layout.playArea.width;
+    const middle = layout.topInfo.y + layout.topInfo.height / 2;
+    const drumsAt = this.#toFrame(right - this.#scoreDrums.width * score.height, middle);
+    this.#scoreDrums.object.position.set(drumsAt.x, drumsAt.y, 0);
+    this.#scoreDrums.object.scale.setScalar(score.height);
+    this.#scene.add(this.#scoreDrums.object);
+    this.#scoreDrums.clip();
+    this.#scoreLabel = new TextView(this.#cornerFont, score.label, paint, 'right');
+    this.#scoreLabel.object.position.set(drumsAt.x - score.height * 0.8, drumsAt.y, 0);
+    this.#scoreLabel.object.scale.setScalar(score.height);
+    this.#scene.add(this.#scoreLabel.object);
+  }
+
+  /** Roll the score's number wheels on to a new score. */
+  setScore(score: number): void {
+    this.#scoreWheels.rollTo(score);
+  }
+
+  /** Show a score straight away, with no rolling, for example 0 at the start of a game. */
+  resetScore(score = 0): void {
+    this.#scoreWheels.setTo(score);
+    this.#scoreDrums.update();
   }
 
   /** Fly every letter in from the nearest side edge of the screen, one after another. */
@@ -271,6 +314,8 @@ export class FrameArt {
     for (const { rider } of this.#riders) rider.dispose();
     for (const view of this.#letterViews) view.dispose();
     for (const view of this.#cornerText.values()) view.dispose();
+    this.#scoreDrums.dispose();
+    this.#scoreLabel.dispose();
     this.#cornerFont.dispose();
     this.#timer.dispose();
     this.#renderer.dispose();
@@ -287,6 +332,8 @@ export class FrameArt {
     }
     this.#placeRiders();
     for (const letter of this.#allLetters) letter.update(seconds);
+    this.#scoreWheels.update(seconds);
+    this.#scoreDrums.update();
     for (const view of this.#letterViews) view.update();
     this.#renderer.render(this.#scene, this.#camera);
     this.canvas.dataset['frames'] = String(Number(this.canvas.dataset['frames'] ?? 0) + 1);

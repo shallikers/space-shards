@@ -159,7 +159,22 @@ export const tuning = {
     /** Colour of the rocks in the frame: dusky violet, so they sit back behind the game. */
     rockColour: 0x55477a,
 
-    /** The text in the frame's corners: the score at the top left and the version at the bottom right. */
+    /** The score, at the top right of the frame. Its digits roll up on number wheels when it changes. */
+    score: {
+      label: 'SCORE',
+      /** How many digits the score shows, with zeros in front. */
+      digits: 6,
+      /** Height of the score's letters. */
+      height: 0.36,
+      wheels: {
+        /** The fastest a digit's wheel turns, in digits per second. */
+        maxSpeed: 7,
+        /** How gently a wheel slows as it reaches its digit: higher slows later and more sharply. */
+        ease: 3,
+      },
+    },
+
+    /** The text in the frame's corners: the version number at the bottom right. */
     corners: {
       /** Height of the score's letters. */
       topLeftHeight: 0.36,
@@ -184,9 +199,9 @@ export const tuning = {
 
     menu: {
       /** Height of each menu item's letters. */
-      itemHeight: 1.7,
+      itemHeight: 1.15,
       /** Distance from one menu item to the next, top to bottom. */
-      itemSpacing: 2.9,
+      itemSpacing: 2.1,
       /** How much the chosen item swells and shrinks, as a share of its size. */
       pulseAmount: 0.06,
       /** How long one swell and shrink of the chosen item takes, in seconds. */
@@ -197,18 +212,22 @@ export const tuning = {
       tipSeconds: 0.15,
     },
 
-    /** Height of headings, such as HIGH SCORES. */
-    headingHeight: 1.4,
+    /**
+     * Height of the largest text: READY PLAYER ONE and headings such as HIGH
+     * SCORES. READY PLAYER ONE fits on one line in about 70% of the play
+     * area's width, leaving padding either side. Every other size is smaller.
+     */
+    headingHeight: 1.35,
     /** Height of the lines of the high score table. */
-    tableHeight: 0.9,
+    tableHeight: 0.85,
     /** Height of small notes, such as PRESS ANY KEY. */
-    noteHeight: 0.7,
+    noteHeight: 0.6,
 
     credits: {
       /** Height of the credits' letters. */
-      lineHeight: 0.72,
+      lineHeight: 0.62,
       /** Distance from one line of the credits to the next. */
-      lineSpacing: 1.25,
+      lineSpacing: 1.1,
       /** How fast the credits scroll up, in play-area units per second. */
       scrollSpeed: 1.8,
     },
@@ -226,8 +245,6 @@ export const tuning = {
     /** After the screen changes, input is ignored for this long, in seconds, so one key press does not count twice. */
     inputPause: 0.3,
 
-    /** How many digits the score shows, with zeros in front. */
-    scoreDigits: 6,
 
     highScores: {
       /** How many places the table has. */
