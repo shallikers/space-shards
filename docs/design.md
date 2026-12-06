@@ -287,7 +287,7 @@ The game plays on phones, held sideways. It keeps its look.
 
 - **The screen.** The play area stays 4:3. The frame takes the phone's shape, about 2:1, so the side panels widen. The top and bottom bands are just tall enough for their text.
 - **The words.** SPACE and SHARDS stay full size, but stand close to the play area's edges. The outer part of each side panel is left clear for the thumbs.
-- **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere in an item's row counts.
+- **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere on an item's button counts, even beside its words.
 - **Held upright,** the game asks the player to turn the phone sideways.
 - **Controls.** They show only while a game is being played, in the outer bottom corners of the side panels. On a squarer phone they shrink to stay clear of the words.
     - **Fire,** under the left thumb: a gold console button in a dark bezel with a lilac rim. It sinks when pressed. Each press fires one shot, as Space does.
@@ -295,7 +295,7 @@ The game plays on phones, held sideways. It keeps its look.
     - **Steering.** The ship turns towards where the stick points, at its usual turn speed, and eases as it lines up so it does not wobble past. Pushed more than about half way, it also thrusts. A resting thumb does nothing.
     - **No brake** on phones.
     - **Pause.** A tap on the top band, where the scores are, pauses. Another tap carries on. Leaving the game for another app also pauses it.
-- **Full screen.** The first tap asks the browser for full screen, held sideways. Browsers that refuse, such as Safari on iPhone, keep the page as it is.
+- **Full screen.** A tap asks the browser for full screen, held sideways, until it works. Browsers that refuse, such as Safari on iPhone, keep the page as it is.
 - On a desktop, nothing changes.
 
 ## 11. Open Questions

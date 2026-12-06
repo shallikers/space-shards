@@ -32,8 +32,7 @@ describe('the phone layout', () => {
     const aspect = phoneAspect(844, 390, phone.narrowest, phone.widest);
     const frameHeight = 9;
     const layout = layoutScreen(frameHeight * aspect, frameHeight, { ...tuning.screen, aspect, bandHeight: phone.bandHeight });
-    // A letter is about two thirds as wide as it is tall.
-    const letterHalf = tuning.frame.letters.height * 0.4;
+    const letterHalf = tuning.frame.letters.height * phone.controls.letterHalf;
     const clear = layout.leftWord.width - phone.wordInset - letterHalf;
     // At least a thumb's worth: a third of the screen's height.
     expect(clear).toBeGreaterThan(frameHeight / 3);
@@ -68,5 +67,27 @@ describe('menu buttons', () => {
     expect((look.itemSpacing / PLAYFIELD_HEIGHT) * playAreaPoints).toBeGreaterThanOrEqual(44);
     // The longest menus: five items on the main menu and the pause menu.
     expect(look.itemSpacing * 5).toBeLessThan(PLAYFIELD_HEIGHT * 0.8);
+  });
+});
+
+describe('the BACK button on a phone', () => {
+  it('sits wholly inside the play area, and says where its top is', async () => {
+    const { Group } = await import('three');
+    const { BackButton } = await import('../../src/shell/screens/backButton');
+    const { buttonReach } = await import('../../src/shell/screens/buttonPlate');
+    const kit = {
+      font: new LetterFont({ ...tuning.frame.letters, height: 1 }),
+      bright: tuning.shell.bright,
+      dim: tuning.shell.dim,
+      width: PLAYFIELD_HEIGHT * tuning.screen.playAreaAspect,
+      height: PLAYFIELD_HEIGHT,
+    };
+    const look = { ...tuning.shell.menu, ...phone.menu, buttons: phone.buttons };
+    const parent = new Group();
+    const back = new BackButton(kit, look, parent);
+    const reach = buttonReach(look.itemSpacing * phone.buttons.height, phone.buttons);
+    const middle = back.top - reach;
+    expect(middle - reach).toBeGreaterThan(-PLAYFIELD_HEIGHT / 2);
+    back.dispose();
   });
 });

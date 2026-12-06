@@ -11,11 +11,15 @@ export interface ControlSpot {
 export interface ControlPlacing {
   /** The controls' width across, if there is room. */
   readonly size: number;
+  /** The most of the clear strip beside the words the controls may fill, as a share. */
+  readonly fill: number;
   /** How far above the screen's bottom edge each control's middle sits. */
   readonly fromBottom: number;
+  /** The least gap below each control. */
+  readonly bottomGap: number;
   /** How far each side word's letters stand in from the play area's edge, to their middle. */
   readonly wordInset: number;
-  /** Half a letter's width: the letters reach this far either side of their middle. */
+  /** Half a letter's width, in frame units: the letters reach this far either side of their middle. */
   readonly letterHalf: number;
   /** How many frame units tall the screen is. */
   readonly unitsTall: number;
@@ -34,9 +38,9 @@ export function controlSpots(layout: ScreenLayout, placing: ControlPlacing): { f
   const unit = screen.height / placing.unitsTall;
   // The outer strip of each side panel that the letters leave clear.
   const clear = Math.max(0, leftWord.width - (placing.wordInset + placing.letterHalf) * unit);
-  const size = Math.min(placing.size * unit, clear * 0.92);
+  const size = Math.min(placing.size * unit, clear * placing.fill);
   const across = clear / 2;
-  const y = screen.y + screen.height - Math.max(placing.fromBottom * unit, size / 2 + unit * 0.2);
+  const y = screen.y + screen.height - Math.max(placing.fromBottom * unit, size / 2 + unit * placing.bottomGap);
   return {
     fire: { x: screen.x + across, y, size },
     stick: { x: screen.x + screen.width - across, y, size },

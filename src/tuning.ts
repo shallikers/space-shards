@@ -42,8 +42,11 @@ export const tuning = {
     wordInset: 0.85,
     /** Menu items: bigger and further apart, so a finger can press them. */
     menu: { itemHeight: 1.3, itemSpacing: 2.8 },
-    /** The raised button behind each menu item: a purple face, a lilac rim that turns gold when chosen. */
-    buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1 },
+    /**
+     * The raised button behind each menu item: a purple face, a lilac rim that turns gold when chosen.
+     * Its bevel and corner radius are shares of its height. Roughness and metalness set its sheen.
+     */
+    buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1, bevel: 0.06, corner: 0.22, roughness: 0.55, metalness: 0.08 },
     /**
      * How the right thumb's stick steers. The ship turns towards where the
      * stick points, at its usual turn speed. Pushed past thrustShare of the
@@ -53,11 +56,16 @@ export const tuning = {
      */
     stick: { deadZone: 0.2, thrustShare: 0.55, easeDegrees: 12 },
     /**
-     * The fire button and the stick: their size and where they sit, in frame
-     * units. Each sits in an outer bottom corner of the side panels, this far
-     * in from the screen's side and bottom edges, to its middle.
+     * The fire button and the stick, in frame units unless stated.
+     * - size: their width across, where there is room. On a squarer phone they shrink to fit beside the words.
+     * - fill: the most of the clear strip beside the words they may fill, as a share.
+     * - fromBottom: how far above the screen's bottom edge their middles sit.
+     * - bottomGap: the least gap below them, so they never touch the edge.
+     * - reach: how far a thumb moves the stick to push it all the way, as a share of its width.
+     * - slack: a margin round each control, as a share of its width, that still catches a thumb.
+     * - letterHalf: half a side letter's width, as a share of its height, so the controls keep clear of the letters.
      */
-    controls: { size: 2.3, fromSide: 1.55, fromBottom: 1.75 },
+    controls: { size: 2.3, fill: 0.92, fromBottom: 1.75, bottomGap: 0.2, reach: 0.3, slack: 0.25, letterHalf: 0.45 },
   },
 
   /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */

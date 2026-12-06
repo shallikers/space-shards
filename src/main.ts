@@ -59,11 +59,13 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
 // On a phone, the frame takes the phone's shape, held sideways, with slimmer bands, and the words hug the play area.
+// The shape comes from the phone's whole screen, not the browser's window, so it is the same whether the page
+// loads upright or sideways, and fits exactly once the game goes full screen.
 const phone = isPhone();
 document.body.classList.toggle('phone', phone);
 const { phone: phoneLook } = tuning;
 const screen = phone
-  ? { ...tuning.screen, aspect: phoneAspect(window.innerWidth, window.innerHeight, phoneLook.narrowest, phoneLook.widest), bandHeight: phoneLook.bandHeight }
+  ? { ...tuning.screen, aspect: phoneAspect(window.screen.width, window.screen.height, phoneLook.narrowest, phoneLook.widest), bandHeight: phoneLook.bandHeight }
   : tuning.screen;
 
 // The frame goes first, so the canvas already has its play-area size when the stage starts.
@@ -100,12 +102,11 @@ const input = new Input(canvas);
 // On a phone: a fire button for the left thumb and a stick for the right, in the side panels' outer
 // bottom corners. A tap on the top band pauses, as Escape does.
 if (phone) {
-  const touch = new TouchControls(document.body);
+  const touch = new TouchControls(document.body, phoneLook.controls);
   const placing = {
     ...phoneLook.controls,
     wordInset: phoneLook.wordInset,
-    // A letter is about two thirds as wide as it is tall, and it leans.
-    letterHalf: tuning.frame.letters.height * 0.45,
+    letterHalf: tuning.frame.letters.height * phoneLook.controls.letterHalf,
     unitsTall: FRAME_HEIGHT,
   };
   const place = (): void => {
@@ -117,19 +118,35 @@ if (phone) {
   touch.fire.connect(() => input.press('fire'));
   input.useStick(touch);
   frame.topInfo.addEventListener('pointerdown', () => input.press('pause'));
-  // The first tap goes full screen and holds the phone sideways, where the browser allows it.
-  window.addEventListener('pointerdown', () => void goFullScreen(), { once: true });
+  // A tap goes full screen and holds the phone sideways, where the browser allows it. Browsers only allow it
+  // as a finger lifts, so ask then, and keep asking at each tap until it works.
+  if (typeof document.documentElement.requestFullscreen === 'function') {
+    const tryFullScreen = (): void => {
+      void goFullScreen().then((done) => {
+        if (done) window.removeEventListener('pointerup', tryFullScreen);
+      });
+    };
+    window.addEventListener('pointerup', tryFullScreen);
+  }
 }
 
-/** Fill the whole phone screen, held sideways. Browsers that refuse either, as iPhones do, keep the page as it is. */
-async function goFullScreen(): Promise<void> {
+/**
+ * Fill the whole phone screen, held sideways. Returns whether it went full
+ * screen. Browsers that refuse, as iPhones do, keep the page as it is.
+ */
+async function goFullScreen(): Promise<boolean> {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  } catch {
+    return false;
+  }
+  try {
     const orientation = window.screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> };
     await orientation.lock?.('landscape');
   } catch {
-    // Not allowed here: the game plays as it is.
+    // Full screen, but free to turn: the page asks to be held sideways if it is turned upright.
   }
+  return true;
 }
 
 // The play area's letters: the same shape as the frame's, one unit tall, scaled to each text's size.
@@ -213,7 +230,7 @@ if (phone) {
 
 // A testing aid: with ?debug in the address, tests and play-testers can reach the frame and the shell.
 if (new URLSearchParams(window.location.search).has('debug')) {
-  (window as Window & { spaceShards?: { frame: ArcadeFrame; shell: Shell } }).spaceShards = { frame, shell };
+  (window as Window & { spaceShards?: { frame: ArcadeFrame; shell: Shell; input: Input } }).spaceShards = { frame, shell, input };
 }
 
 const timer = new Timer();

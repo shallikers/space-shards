@@ -3,10 +3,13 @@ import { Signal } from '../../core/signal';
 import { stickAim } from '../../core/stick';
 import type { ControlSpot } from './controlSpots';
 
-/** How far the stick's knob can travel from the middle, as a share of the stick's width. */
-const REACH = 0.3;
-/** A thumb counts as on a control within this share of its width beyond its edge, as thumbs are not precise. */
-const SLACK = 0.25;
+/** How the controls respond to a thumb. Set from the tuning file. */
+export interface TouchFeel {
+  /** How far a thumb moves the stick to push it all the way, as a share of the stick's width. */
+  readonly reach: number;
+  /** A margin round each control, as a share of its width, that still catches a thumb, as thumbs are not precise. */
+  readonly slack: number;
+}
 /** The stick is seen from a little in front, so its ball stands this share of the stick's width above the hole it comes out of. */
 const LIFT = 0.3;
 
@@ -36,8 +39,10 @@ export class TouchControls implements AimSource {
   #stickSpot: ControlSpot = { x: 0, y: 0, size: 0 };
   /** Where the thumb first landed on the stick. Pushes are measured from there, so a thumb can land anywhere on it. */
   #grabbedAt = { x: 0, y: 0 };
+  readonly #feel: TouchFeel;
 
-  constructor(host: HTMLElement) {
+  constructor(host: HTMLElement, feel: TouchFeel) {
+    this.#feel = feel;
     this.#fireButton = part('touch-fire', 'fire-button');
     this.#fireButton.setAttribute('aria-label', 'Fire');
     this.#fireButton.append(part('', 'fire-cap'));
@@ -65,8 +70,8 @@ export class TouchControls implements AimSource {
 
   /** Move the controls to where the frame now has room for them. */
   place(fire: ControlSpot, stick: ControlSpot): void {
-    put(this.#fireButton, fire);
-    put(this.#stickBase, stick);
+    put(this.#fireButton, fire, this.#feel.slack);
+    put(this.#stickBase, stick, this.#feel.slack);
     this.#stickSpot = stick;
     this.#drawStick(0, 0);
   }
@@ -107,7 +112,7 @@ export class TouchControls implements AimSource {
   #moveStick(event: PointerEvent): void {
     if (event.pointerId !== this.#stickFinger) return;
     const spot = this.#stickSpot;
-    const reach = spot.size * REACH;
+    const reach = spot.size * this.#feel.reach;
     const aim = stickAim(event.clientX - this.#grabbedAt.x, event.clientY - this.#grabbedAt.y, reach);
     this.#aim = aim;
     this.#drawStick(aim.x * reach, -aim.y * reach);
@@ -145,8 +150,8 @@ function part(id: string, role: string): HTMLElement {
 }
 
 /** Place a control on the page, with a margin of slack round it that still catches a thumb. */
-function put(element: HTMLElement, spot: ControlSpot): void {
-  const slack = spot.size * SLACK;
+function put(element: HTMLElement, spot: ControlSpot, slackShare: number): void {
+  const slack = spot.size * slackShare;
   const outer = spot.size + slack * 2;
   element.style.left = `${spot.x - outer / 2}px`;
   element.style.top = `${spot.y - outer / 2}px`;

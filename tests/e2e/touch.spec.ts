@@ -5,7 +5,22 @@ interface GameView {
   isPaused: boolean;
   round: { state: string; ship: { angle: number; vx: number; vy: number }; bullets: { activeCount: number } };
 }
-type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; isPaused: boolean; screen: GameView } } };
+type DebugWindow = Window & {
+  spaceShards?: { shell: { screenName: string; isPaused: boolean; screen: GameView }; input: { aim: { x: number; y: number } | null } };
+};
+
+/** Touch a control with a finger, as a phone does: a pointer event of type touch, with its own pointer id. */
+async function finger(page: Page, type: 'pointerdown' | 'pointermove' | 'pointerup', id: number, x: number, y: number, selector: string): Promise<void> {
+  await page.evaluate(({ type, id, x, y, selector }) => {
+    const target = document.querySelector(selector);
+    if (!target) throw new Error(`No ${selector}`);
+    target.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  }, { type, id, x, y, selector });
+}
+
+function aim(page: Page): Promise<{ x: number; y: number } | null> {
+  return page.evaluate(() => (window as DebugWindow).spaceShards!.input.aim);
+}
 
 /** Open the phone version, held sideways, and start a game by tapping START. Waits until the ship is in play. */
 async function startPhoneGame(page: Page): Promise<string[]> {
@@ -114,5 +129,65 @@ test('on a phone, the controls screen explains the touch controls', async ({ pag
   // CONTROLS is the fourth of five buttons.
   await page.mouse.click(play.x + play.width / 2, play.y + play.height * (0.5 + 2.8 / 20));
   await page.waitForTimeout(600);
+  expect(await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screenName)).toBe('controls');
   await page.screenshot({ path: 'screenshots/phone-controls-screen.png' });
+});
+
+test('on a phone, both thumbs work at once, a second finger on a control is ignored, and letting go stops the stick', async ({ page }) => {
+  const errors = await startPhoneGame(page);
+  const stick = await middle(page, '#touch-stick');
+  const fire = await middle(page, '#touch-fire');
+  const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
+  // Right thumb pushes the stick left, half way.
+  await finger(page, 'pointerdown', 11, stick.x, stick.y, '#touch-stick');
+  await finger(page, 'pointermove', 11, stick.x - reach / 2, stick.y, '#touch-stick');
+  expect((await aim(page))?.x).toBeCloseTo(-0.5);
+  // Left thumb fires while the stick is held.
+  await finger(page, 'pointerdown', 12, fire.x, fire.y, '#touch-fire');
+  expect((await round(page)).bullets.activeCount).toBe(1);
+  expect((await aim(page))?.x).toBeCloseTo(-0.5);
+  // A second finger on the fire button, while the first is still down, does not fire again.
+  await finger(page, 'pointerdown', 13, fire.x + 5, fire.y, '#touch-fire');
+  expect((await round(page)).bullets.activeCount).toBe(1);
+  // A second finger on the stick does not move it.
+  await finger(page, 'pointerdown', 14, stick.x, stick.y, '#touch-stick');
+  await finger(page, 'pointermove', 14, stick.x + reach, stick.y, '#touch-stick');
+  expect((await aim(page))?.x).toBeCloseTo(-0.5);
+  // The stick's own thumb lets go: no aim, and the ship stops turning.
+  await finger(page, 'pointerup', 11, stick.x - reach / 2, stick.y, '#touch-stick');
+  expect(await aim(page)).toBeNull();
+  const before = (await round(page)).ship.angle;
+  await page.waitForTimeout(300);
+  expect((await round(page)).ship.angle).toBeCloseTo(before, 5);
+  // Lifting the first fire finger frees the button for the next press.
+  await finger(page, 'pointerup', 12, fire.x, fire.y, '#touch-fire');
+  // The first shot may have flown its course by now, so count from here.
+  const shots = (await round(page)).bullets.activeCount;
+  await finger(page, 'pointerdown', 15, fire.x, fire.y, '#touch-fire');
+  expect((await round(page)).bullets.activeCount).toBe(shots + 1);
+  expect(errors).toEqual([]);
+});
+
+/** Tell the page it has been hidden, as when the player switches to another app. */
+async function hidePage(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
+test('on a phone, leaving for another app pauses the game', async ({ page }) => {
+  const errors = await startPhoneGame(page);
+  await hidePage(page);
+  expect(await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.isPaused)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('on a phone, leaving for another app from the menu changes nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/?seed=7&debug&phone');
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'menu');
+  await hidePage(page);
+  expect(await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.screenName)).toBe('menu');
+  expect(await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.isPaused)).toBe(false);
 });

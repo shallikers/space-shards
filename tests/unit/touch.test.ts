@@ -88,7 +88,7 @@ describe('steering by the stick', () => {
 });
 
 describe('where the touch controls go', () => {
-  const placing = { ...phone.controls, wordInset: phone.wordInset, letterHalf: tuning.frame.letters.height * 0.45, unitsTall: 9 };
+  const placing = { ...phone.controls, wordInset: phone.wordInset, letterHalf: tuning.frame.letters.height * phone.controls.letterHalf, unitsTall: 9 };
 
   function spotsFor(width: number, height: number): ReturnType<typeof controlSpots> & { layout: ReturnType<typeof layoutScreen> } {
     const aspect = phoneAspect(width, height, phone.narrowest, phone.widest);
