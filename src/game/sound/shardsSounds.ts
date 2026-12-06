@@ -52,7 +52,14 @@ export interface ShardsSoundSettings {
   };
   readonly saucerBeep: { readonly hz: number; readonly volume: number };
   readonly saucerExplosion: Rumble;
-  readonly shipExplosion: Rumble;
+  /** The ship's explosion, in layers: a sharp crack, a deep boom, a falling tone like power dying, and crackles after. */
+  readonly shipExplosion: {
+    readonly crack: Rumble;
+    readonly boom: Rumble;
+    readonly fall: { readonly startHz: number; readonly endHz: number; readonly seconds: number; readonly volume: number };
+    /** Small crackles scattered over a moment after the boom, like pieces breaking off. */
+    readonly crackles: Rumble & { readonly count: number; readonly withinSeconds: number };
+  };
   /** How every rumble is shaped. */
   readonly rumble: RumbleShape;
 }
@@ -170,14 +177,37 @@ export class ShardsSounds implements GameSounds {
   }
 
   shipExploded(): void {
-    this.#rumble(this.#settings.shipExplosion);
+    const out = this.#audio.output;
+    if (!out) return;
+    const { crack, boom, fall, crackles } = this.#settings.shipExplosion;
+    this.#rumble(crack);
+    this.#rumble(boom);
+    // The falling tone: a buzzing sawtooth, darkened, sliding down as the ship's power dies.
+    const { context, destination } = out;
+    const now = context.currentTime;
+    const tone = context.createOscillator();
+    tone.type = 'sawtooth';
+    tone.frequency.setValueAtTime(fall.startHz, now);
+    tone.frequency.exponentialRampToValueAtTime(fall.endHz, now + fall.seconds);
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(fall.startHz * 2, now);
+    filter.frequency.exponentialRampToValueAtTime(fall.endHz * 2, now + fall.seconds);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(fall.volume, now);
+    gain.gain.exponentialRampToValueAtTime(SILENCE, now + fall.seconds);
+    tone.connect(filter).connect(gain).connect(destination);
+    tone.start(now);
+    tone.stop(now + fall.seconds);
+    for (let i = 0; i < crackles.count; i++) this.#rumble(crackles, 0.1 + Math.random() * crackles.withinSeconds);
   }
 
-  #rumble({ thumpHz, cutoffHz, seconds, volume }: Rumble): void {
+  /** A rumble, starting now or this many seconds from now. */
+  #rumble({ thumpHz, cutoffHz, seconds, volume }: Rumble, delay = 0): void {
     const out = this.#audio.output;
     if (!out || volume <= SILENCE) return;
     const { context, destination } = out;
-    const now = context.currentTime;
+    const now = context.currentTime + delay;
     const end = now + seconds;
     const shape = this.#settings.rumble;
 

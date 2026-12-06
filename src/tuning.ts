@@ -433,7 +433,16 @@ export const tuning = {
     /** The saucer being shot down: a brighter, shorter crash than a rock's. */
     saucerExplosion: { thumpHz: 90, cutoffHz: 1600, seconds: 0.9, volume: 0.8 },
     /** The ship's explosion: the longest, deepest rumble. */
-    shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
+    shipExplosion: {
+      /** A sharp, bright crack at the moment of impact. */
+      crack: { thumpHz: 150, cutoffHz: 5000, seconds: 0.3, volume: 0.7 },
+      /** The deepest, longest boom in the game. */
+      boom: { thumpHz: 30, cutoffHz: 520, seconds: 2.6, volume: 1 },
+      /** A buzzing tone sliding down, like the ship's power dying. */
+      fall: { startHz: 520, endHz: 38, seconds: 1.4, volume: 0.2 },
+      /** Small crackles scattered over a moment after the boom, like pieces breaking off. */
+      crackles: { thumpHz: 95, cutoffHz: 2400, seconds: 0.18, volume: 0.35, count: 6, withinSeconds: 1.3 },
+    },
     /** The shape of every rumble: how the thump falls and fades, and how the noise darkens. */
     rumble: { thumpRise: 1.5, thumpFall: 0.4, thumpFade: 0.6, darken: 0.4, filterQ: 1.5 },
 

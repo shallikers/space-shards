@@ -125,6 +125,21 @@ describe('ShardsSounds', () => {
     expect(Math.max(...fake.volumes)).toBe(tuning.sound.saucerBeep.volume);
   });
 
+  it('makes the ship\'s explosion the biggest sound: a crack, a deep boom, a falling tone and crackles', () => {
+    const { fake, sounds } = makeSounds();
+    sounds.shipExploded();
+    const { crack, boom, fall, crackles } = tuning.sound.shipExplosion;
+    const rise = tuning.sound.rumble.thumpRise;
+    expect(fake.pitches).toContain(crack.thumpHz * rise);
+    expect(fake.pitches).toContain(boom.thumpHz * rise);
+    expect(fake.pitches).toContain(fall.startHz);
+    // Each rumble starts a noise and a thump; the falling tone is one more.
+    expect(fake.started).toBe(2 * (2 + crackles.count) + 1);
+    // The boom is the lowest and longest rumble in the game.
+    expect(boom.thumpHz).toBeLessThan(Math.min(...tuning.sound.rockHit.thumpHz));
+    expect(boom.seconds).toBeGreaterThan(Math.max(...tuning.sound.rockHit.seconds) * tuning.sound.rockHit.breakLonger);
+  });
+
   it('plays nothing while sound is off', () => {
     const fake = fakeContext();
     const audio = new AudioOut(false, 1, () => fake.context);
