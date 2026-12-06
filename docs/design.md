@@ -216,7 +216,7 @@ Timings, sizes and colours are tuning values.
 - The player has three ships, and gains one every 10,000 points. The waiting ships spin in the top band.
 - **Flying in.** Each ship leaves the lives counter, turns to face its path, and flies nose first through the play area's top right corner into the middle. The handover from the frame to the play area is seamless.
 - **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt. A faint, faceted shell round it shows this, breathing gently, and fades away over the last second.
-- Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in.
+- Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in. They start clear of each other, and bump even as they drift in, so rocks never overlap.
 - **Clearing a level.** The ship flies a celebration lap round the screen, banking into the turn, while the new level's number shows and the frame's letters recede and come back. It then spirals into the middle, pointing up, ready to play, as the next level's rocks drift in. The ship stays in play: it does not go back to the frame.
 - **Losing a ship.** The ship explodes in a white-hot flash with a shock ring, breaks into pieces, and throws bursts of sparks. The frame's letters shake. The rock it hit breaks, and still scores. The next ship flies in once the middle is clear; rocks near the middle are pushed gently away.
 - **A level can always be finished.** A rock that stays wholly out of sight for a few seconds is steered back towards the middle, so a level never sticks with nothing left to shoot.

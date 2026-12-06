@@ -1,3 +1,4 @@
+import { bumpRocks } from './rockBumps';
 import { Signal } from '../../core/signal';
 import { SeededRandom } from '../../core/random';
 import { Bullets, type BulletSettings } from './bullets';
@@ -471,17 +472,21 @@ export class Round {
     const { bounds, rocks, shape } = this.#options;
     const random = this.#random;
     const radius = rocks.radius[0] ?? 2;
-    const outside = radius * 1.8;
+    let outside = radius * 1.8;
     let x = 0;
     let y = 0;
-    for (let tries = 0; tries < 20; tries++) {
+    for (let tries = 0; tries < 80; tries++) {
+      // If the edges are crowded, start further out: the rock just takes a little longer to arrive.
+      if (tries > 0 && tries % 20 === 0) outside += radius * 2;
       // A side, then a place along it, just beyond the edge.
       const side = random.int(0, 3);
       const along = random.range(-0.8, 0.8);
       x = side === 0 ? -bounds.halfWidth - outside : side === 1 ? bounds.halfWidth + outside : along * bounds.halfWidth;
       y = side === 2 ? -bounds.halfHeight - outside : side === 3 ? bounds.halfHeight + outside : along * bounds.halfHeight;
+      // Away from where the ship comes in, and clear of the rocks already placed, so none start overlapped.
       const gate = this.gate;
-      if (Math.hypot(x - gate.x, y - gate.y) > bounds.halfHeight) break;
+      const clear = this.rocks.every((other) => Math.hypot(other.x - x, other.y - y) > other.reach + radius * 1.5);
+      if (Math.hypot(x - gate.x, y - gate.y) > bounds.halfHeight && clear) break;
     }
     // Aim at a point near the middle.
     const aimX = random.range(-0.5, 0.5) * bounds.halfWidth;
@@ -548,40 +553,9 @@ export class Round {
     }
   }
 
-  /**
-   * Rocks that bump into each other bounce apart, as snooker balls do, with
-   * heavier rocks pushed less. A rock's weight goes with its volume. Rocks
-   * still drifting in from outside pass through, so a new level's rocks can
-   * all find their way onto the screen.
-   */
+  /** Rocks that meet bounce apart; see bumpRocks. Each bump is signalled, for its sound. */
   #rocksMeetRocks(): void {
-    const rocks = this.rocks;
-    const bounce = this.#options.rocks.bounce;
-    for (let i = 0; i < rocks.length; i++) {
-      const a = rocks[i];
-      if (!a || a.entering) continue;
-      for (let j = i + 1; j < rocks.length; j++) {
-        const b = rocks[j];
-        if (!b || b.entering) continue;
-        const offset = a.offsetTo(b.x, b.y);
-        const distance = Math.hypot(offset.x, offset.y);
-        if (distance === 0 || distance > a.reach + b.reach) continue;
-        const nx = offset.x / distance;
-        const ny = offset.y / distance;
-        if (distance >= a.outlineReach(nx, ny) + b.outlineReach(-nx, -ny)) continue;
-        // Only rocks moving together bounce. Rocks already moving apart, such as fresh pieces, are left alone.
-        const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-        if (closing <= 0) continue;
-        const massA = a.radius ** 3;
-        const massB = b.radius ** 3;
-        const push = ((1 + bounce) * closing) / (massA + massB);
-        a.vx -= push * massB * nx;
-        a.vy -= push * massB * ny;
-        b.vx += push * massA * nx;
-        b.vy += push * massA * ny;
-        this.rocksBumped.emit({ a, b, strength: closing });
-      }
-    }
+    for (const bump of bumpRocks(this.rocks, this.#options.rocks.bounce)) this.rocksBumped.emit(bump);
   }
 
   #shipMeetsRocks(): void {

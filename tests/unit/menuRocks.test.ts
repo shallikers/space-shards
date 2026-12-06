@@ -54,4 +54,21 @@ describe('MenuRocks', () => {
     }
     expect([...materials].sort()).toEqual(['grey', 'iron', 'slate']);
   });
+
+  it('starts with no rocks overlapping, and they bounce apart when they meet', () => {
+    const backdrop = makeBackdrop();
+    const rocks = backdrop.rocks;
+    for (let i = 0; i < rocks.length; i++) {
+      for (let j = i + 1; j < rocks.length; j++) {
+        expect(rocks[i]!.distanceTo(rocks[j]!.x, rocks[j]!.y)).toBeGreaterThan(rocks[i]!.reach * 0.6);
+      }
+    }
+    // Two rocks sent at each other change direction.
+    const [a, b] = rocks;
+    Object.assign(a!, { x: -3, y: 0, vx: 1, vy: 0 });
+    Object.assign(b!, { x: 3, y: 0, vx: -1, vy: 0 });
+    for (let t = 0; t < 12 && a!.vx > 0; t += STEP) backdrop.update(STEP);
+    expect(a!.vx).toBeLessThan(0);
+    backdrop.dispose();
+  });
 });

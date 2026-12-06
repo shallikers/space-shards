@@ -3,6 +3,7 @@ import type { Backdrop } from '../../shell/shell';
 import { SeededRandom } from '../../core/random';
 import { AsteroidView, type AsteroidLook } from './asteroidView';
 import { Morse } from '../play/morse';
+import { bumpRocks } from '../play/rockBumps';
 import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings, type RockSize } from '../play/rock';
 import { RockView } from '../play/rockView';
 import { Saucer, type SaucerSettings } from '../play/saucer';
@@ -36,8 +37,8 @@ const BEHIND = -6;
 
 /**
  * The game's own rocks drifting behind the menu screens, in all three
- * materials and every size, wrapping round the edges exactly as they do in
- * play. Now and then a saucer passes, blinking its morse silently, so the
+ * materials and every size, wrapping round the edges and bumping into each
+ * other exactly as they do in play. Now and then a saucer passes, blinking its morse silently, so the
  * home screens show what the game holds.
  */
 export class MenuRocks implements Backdrop {
@@ -46,6 +47,7 @@ export class MenuRocks implements Backdrop {
   readonly #settings: MenuRocksSettings;
   readonly #random: SeededRandom;
   readonly #rocks: { rock: Rock; view: RockView }[] = [];
+  readonly #rockList: Rock[] = [];
   #saucer: { saucer: Saucer; view: SaucerView; morse: Morse } | undefined;
   #saucerWait: number;
 
@@ -61,13 +63,20 @@ export class MenuRocks implements Backdrop {
         const speed = (parts.rocks.driftSpeed[size] ?? 1) * settings.speedShare;
         const rock = new Rock(
           Math.floor(random.range(1, 1e9)), size as RockSize, parts.rocks, parts.shape, parts.bounds,
-          { x: random.range(-halfWidth, halfWidth), y: random.range(-halfHeight, halfHeight), vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed },
+          { x: 0, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed },
           this.#pickMaterial(),
         );
+        // Somewhere clear of the rocks already placed, so none start overlapped.
+        for (let tries = 0; tries < 50; tries++) {
+          rock.x = random.range(-halfWidth, halfWidth);
+          rock.y = random.range(-halfHeight, halfHeight);
+          if (this.#rocks.every(({ rock: other }) => other.distanceTo(rock.x, rock.y) > other.reach + rock.reach)) break;
+        }
         const view = new RockView(rock, new AsteroidView(rock.asteroid, parts.rockLooks[rock.material]), parts.bounds);
         view.object.position.z = BEHIND;
         this.object.add(view.object);
         this.#rocks.push({ rock, view });
+        this.#rockList.push(rock);
       }
     });
     this.#saucerWait = random.range(settings.saucerGap.fewest, settings.saucerGap.most) / 2;
@@ -75,7 +84,7 @@ export class MenuRocks implements Backdrop {
 
   /** The rocks drifting behind the menus. For tests. */
   get rocks(): readonly Rock[] {
-    return this.#rocks.map(({ rock }) => rock);
+    return this.#rockList;
   }
 
   /** Whether a saucer is passing. For tests. */
@@ -84,6 +93,8 @@ export class MenuRocks implements Backdrop {
   }
 
   update(seconds: number): void {
+    // Rocks bump into each other and bounce apart, as in play.
+    bumpRocks(this.rocks, this.#parts.rocks.bounce);
     for (const { rock, view } of this.#rocks) {
       rock.update(seconds);
       // In play, a knock eases back to the drift speed. Here, the calmer menu speed is kept instead.
