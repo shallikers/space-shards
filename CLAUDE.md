@@ -24,7 +24,7 @@ These are Steve's principles as a game designer. Use them for every design choic
 
 - Honour the heritage, but do not be ruled by it.
 - Enhance a classic idea with a modern twist that would have been too hard to do at the time.
-- The player has agency at all times. Every action the player takes gets a visible, felt response.
+- The player has agency at all times.
 - Keep it simple and intuitive.
 
 ## Roles
@@ -126,7 +126,7 @@ These grow over time. When Steve rejects a change, ask which guardrail was missi
 
 ### Style
 - The games are treated as art. The look matters as much as the rules.
-- The aim is retro arcade character with modern smoothness. Low-poly models keep the retro feel. 3D, smooth motion and a steady frame rate make it modern. A frame-rate target will be set with the design guardrails.
+- The aim is retro arcade character with modern smoothness. Low-poly models keep the retro feel. 3D, smooth motion and a steady frame rate make it modern. A frame-rate target will be set in the design document.
 - Low-poly 3D models on a 2D backdrop, with shader effects.
 - No pixel art.
 - Every game has its own name and look. Never use a trademarked name, or copy assets from the original games.

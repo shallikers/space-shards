@@ -19,7 +19,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
 
-Every change in the right-hand column is to be confirmed by play-testing.
+Where a change depends on numbers, such as hits to split, the numbers are tuning values and are confirmed by play-testing.
 
 ## 2. The Asteroid
 
@@ -51,10 +51,11 @@ This structure is a tree of game objects, in the way Steve knows from Godot.
 Every piece falls into one of three size bands: large, medium or small. The player can always tell which band a rock is in.
 
 - The size of each band stays within a predictable range.
-- The number of pieces a rock breaks into varies. For example, a large rock might break into two or three medium rocks, and a medium rock into two to four small rocks.
-- Scores are set by size band.
+- The number of pieces a rock breaks into varies.
+- The starting values are two or three medium pieces from a large rock, and two to four small pieces from a medium rock.
+- Scores are set by size band, as in the classic game.
 
-The exact ranges are tuning values, set by play-testing.
+The piece counts, size ranges and scores are tuning values, confirmed by play-testing.
 
 ### 2.4 Hits
 
@@ -66,6 +67,8 @@ Larger rocks take more hits to split. Each hit shows the player progress towards
 | Medium | 2 | Its cracks become visible | The rock splits | Not applicable |
 | Small | 1 | The rock bursts into debris | Not applicable | Not applicable |
 
+A piece that breaks away starts fresh. A medium piece from a large rock needs its own two hits, and its cracks stay hidden until it is first hit. This is a starting assumption, to be confirmed by play-testing.
+
 The number of hits for each size is a tuning value, to be confirmed by play-testing.
 
 ### 2.5 Hit Response
@@ -73,8 +76,8 @@ The number of hits for each size is a tuning value, to be confirmed by play-test
 Every hit must be felt by the player, even when the rock does not split. The player is meant to feel they have agency at all times.
 
 - **Feedback.** Each hit gives instant feedback: a spark, a chip of debris and a sound.
-- **Push.** The hit acts at the point where the bullet strikes the rock's surface. Its effect is worked out from the rock's real centre of gravity and the spread of its mass, both calculated from the shape of the mesh.
-- **Spin.** The hit changes the rock's spin about all three axes. A hit above or below the rock's centre tips it end over end. A glancing hit on the edge spins it flat.
+- **Push.** The hit acts at the point where the bullet strikes the rock's surface, and pushes along that face's surface direction (its normal). Its effect is worked out from the rock's real centre of gravity and the spread of its mass, both calculated from the shape of the mesh.
+- **Spin.** The hit changes the rock's spin about all three axes. Bullets travel in the flat plane, but a low-poly rock's faces are angled. A hit on a face tilted towards or away from the viewer pushes partly out of the plane, and tips the rock end over end. A hit on an upright face spins it flat.
 - **Knock.** The hit also pushes the rock away, as Newtonian physics says. A large rock is knocked less than a small one.
 - **Movement stays 2D.** Rocks move only across the flat playfield. Their spin is full 3D.
 - **Settling.** Both spin and speed then ease back, as if the rock were moving through a medium:
@@ -91,7 +94,7 @@ When a small rock is destroyed, it bursts into debris.
 - They fade out over about one second and are then removed.
 - Debris, rock pieces and bullets come from object pools and are reused, so the browser does not stutter.
 
-Nothing is kept or managed once it has no further use in the game.
+A finished object is returned to its pool and takes no further part in the game until it is reused.
 
 ### 2.7 Tuning
 
@@ -117,6 +120,7 @@ These points are to be settled by play-testing or by later decisions.
 
 - How the fault lines look when they are hidden: invisible, or faint cracks from the start.
 - Whether three hits on a large rock feels good in play.
-- The look of the glowing interior on cut faces.
+- Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
+- The tuning file's format and location, to be set in the first build.
 
 Each answer is recorded in this document when it is decided.
