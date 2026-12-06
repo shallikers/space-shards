@@ -14,8 +14,16 @@ export interface AmbientMusicSettings {
   readonly chimeNotes: readonly number[];
   /** How many chimes ring during each chord, picked between these. */
   readonly chimesPerChord: { readonly fewest: number; readonly most: number };
-  /** How bright the pads are: the highest pitch let through, in hertz. */
+  /** How bright the pads are at the middle of a chord: the highest pitch let through, in hertz. */
   readonly padBrightness: number;
+  /** The pads start and end a chord darker: this share of their brightness. */
+  readonly padDarkest: number;
+  /** All of a chord's pads together reach this volume. */
+  readonly padVolume: number;
+  /** Each pad note is two tones, this many cents above and below the note, so they shimmer. 100 cents is a semitone. */
+  readonly padDetune: number;
+  /** The chimes: how long each rings, how fast it strikes, and the volume of its note and of its quieter overtone. */
+  readonly chime: { readonly ringSeconds: number; readonly strikeSeconds: number; readonly volume: number; readonly overtoneVolume: number };
   /** How long the echo of the space round the music lasts. */
   readonly reverbSeconds: number;
 }
@@ -24,6 +32,9 @@ export interface AmbientMusicSettings {
 export function noteHz(note: number): number {
   return 440 * 2 ** ((note - 69) / 12);
 }
+
+/** The shortest a chord may last, in seconds, however it is tuned, so the planning loop always ends. */
+const SHORTEST_CHORD = 0.5;
 
 /** How far ahead the music is planned, in seconds. Notes are booked with the audio clock, so they stay in time even if a frame is late. */
 const LOOKAHEAD = 1.5;
@@ -70,7 +81,7 @@ export class AmbientMusic {
     if (this.#nextChordAt < now) this.#nextChordAt = now + 0.1;
     while (this.#nextChordAt - now < LOOKAHEAD) {
       this.#playChord(bus, this.#nextChordAt);
-      this.#nextChordAt += this.#settings.chordSeconds;
+      this.#nextChordAt += Math.max(SHORTEST_CHORD, this.#settings.chordSeconds);
     }
   }
 
@@ -93,7 +104,7 @@ export class AmbientMusic {
     const notes = chords[this.#chord % chords.length] ?? [];
     this.#chord++;
     const end = at + chordSeconds + swellSeconds;
-    for (const note of notes) this.#pad(bus, noteHz(note), at, end, 0.5 / Math.max(1, notes.length));
+    for (const note of notes) this.#pad(bus, noteHz(note), at, end, this.#settings.padVolume / Math.max(1, notes.length));
     const count = chimesPerChord.fewest + Math.floor(this.#random() * (chimesPerChord.most - chimesPerChord.fewest + 1));
     for (let i = 0; i < count; i++) {
       const note = chimeNotes[Math.floor(this.#random() * chimeNotes.length)] ?? 72;
@@ -112,11 +123,12 @@ export class AmbientMusic {
     gain.gain.linearRampToValueAtTime(0, end);
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(this.#settings.padBrightness * 0.6, start);
-    filter.frequency.linearRampToValueAtTime(this.#settings.padBrightness, start + (end - start) / 2);
-    filter.frequency.linearRampToValueAtTime(this.#settings.padBrightness * 0.6, end);
+    const { padBrightness, padDarkest, padDetune } = this.#settings;
+    filter.frequency.setValueAtTime(padBrightness * padDarkest, start);
+    filter.frequency.linearRampToValueAtTime(padBrightness, start + (end - start) / 2);
+    filter.frequency.linearRampToValueAtTime(padBrightness * padDarkest, end);
     filter.connect(gain).connect(input);
-    for (const cents of [-6, 6]) {
+    for (const cents of [-padDetune, padDetune]) {
       const tone = context.createOscillator();
       tone.type = 'triangle';
       tone.frequency.setValueAtTime(hz, start);
@@ -130,14 +142,15 @@ export class AmbientMusic {
   /** One chime: a pure tone that rings and dies away slowly, with a quieter overtone. */
   #chime(bus: { context: AudioContext; input: GainNode }, hz: number, at: number): void {
     const { context, input } = bus;
-    const ring = 3;
-    for (const [multiple, volume] of [[1, 0.09], [2.01, 0.025]] as const) {
+    const { ringSeconds: ring, strikeSeconds, volume: noteVolume, overtoneVolume } = this.#settings.chime;
+    // The overtone is a shade off a true octave, as a struck bell's is.
+    for (const [multiple, volume] of [[1, noteVolume], [2.01, overtoneVolume]] as const) {
       const tone = context.createOscillator();
       tone.type = 'sine';
       tone.frequency.setValueAtTime(hz * multiple, at);
       const gain = context.createGain();
       gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(volume, at + 0.02);
+      gain.gain.linearRampToValueAtTime(volume, at + strikeSeconds);
       gain.gain.exponentialRampToValueAtTime(0.0001, at + ring);
       tone.connect(gain).connect(input);
       tone.start(at);

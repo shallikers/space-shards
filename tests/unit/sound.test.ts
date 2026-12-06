@@ -173,6 +173,15 @@ describe('AmbientMusic', () => {
     expect(music.chordsPlayed).toBe(loop + 2);
   });
 
+  it('does not get stuck if a chord is tuned to last no time at all', () => {
+    const fake = fakeContext();
+    const audio = new AudioOut(true, 1, () => fake.context);
+    audio.wake();
+    const music = new AmbientMusic(audio, { ...settings, chordSeconds: 0 }, () => 0.5);
+    music.update();
+    expect(music.chordsPlayed).toBeGreaterThan(0);
+  });
+
   it('plays nothing while sound is off', () => {
     const { fake, music } = makeMusic(false);
     music.update();

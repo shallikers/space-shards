@@ -460,6 +460,14 @@ export const tuning = {
       chimesPerChord: { fewest: 1, most: 3 },
       /** How bright the pads are, in hertz: lower is softer. */
       padBrightness: 1100,
+      /** The pads start and end each chord darker: this share of their brightness. */
+      padDarkest: 0.6,
+      /** All of a chord's pads together reach this volume. */
+      padVolume: 0.5,
+      /** Each pad note is two tones this many cents apart from the note, so they shimmer. 100 cents is a semitone. */
+      padDetune: 6,
+      /** The chimes: how long each rings, how fast it strikes, and the volume of its note and its overtone. */
+      chime: { ringSeconds: 3, strikeSeconds: 0.02, volume: 0.09, overtoneVolume: 0.025 },
       /** How long the echo lasts, in seconds. */
       reverbSeconds: 4,
     },
