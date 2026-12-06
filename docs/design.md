@@ -32,6 +32,7 @@ Each rock is generated, not modelled by hand.
 - A rock is made from a random seed. Every rock is different.
 - The same seed always gives the same rock. This is how the tests check the rocks.
 - The process starts with a rough low-poly lump. The lump is then cut into pieces, as described below.
+- The lump is not a ball. It is stretched into an ellipse shape, and one end is fatter than the other, like an egg. The seed sets how stretched and how egg-shaped each rock is, within ranges set in the tuning file. A stretched rock keeps the bulk of its size band.
 
 The generated shape must keep the low-poly look set out in the style guardrails.
 
@@ -81,10 +82,10 @@ Every hit must be felt by the player, even when the rock does not split. The pla
 - **Knock.** The hit also pushes the rock away, as Newtonian physics says. A large rock is knocked less than a small one.
 - **Movement stays 2D.** Rocks move only across the flat playfield. Their spin is full 3D.
 - **Settling.** Both spin and speed then ease back, as if the rock were moving through a medium:
-    - spin eases back to a gentle rest spin about the rock's new axis
+    - spin eases back to the rock's own rest spin speed, about its new axis
     - speed eases back to the rock's standard drift speed
 
-Every rock always has a gentle rest spin, so the field never looks still. After a few hits, each rock tumbles differently from how it started.
+Every rock always has a gentle rest spin, so the field never looks still. Each rock's seed sets the axis and the speed of its rest spin. The speed falls within a range set in the tuning file, so no two rocks turn alike. After a few hits, each rock tumbles differently from how it started.
 
 ### 2.6 Destruction
 
@@ -104,15 +105,18 @@ The tuning file holds at least:
 
 - hits to split, for each size band
 - the size range of each band
+- how lumpy, how stretched and how egg-shaped rocks are
 - the range of pieces each size breaks into
 - drift speed, for each size band
 - the strength of the spin and the knock from a hit
-- the rest spin speed
+- the slowest and fastest rest spin speeds
 - how quickly spin and speed settle back
 - the debris fade time
 - the score for each size band
 
 New tuning values are added to the same file as the game grows.
+
+The tuning file is `src/tuning.ts`. It is a TypeScript file that holds only named values, each with a comment giving its meaning and unit. The compiler checks it, so a misspelt or missing value stops the build instead of failing during play. Steve chose this format on 6 Dec 2026.
 
 ## 3. Open Questions
 
@@ -121,6 +125,5 @@ These points are to be settled by play-testing or by later decisions.
 - How the fault lines look when they are hidden: invisible, or faint cracks from the start.
 - Whether three hits on a large rock feels good in play.
 - Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
-- The tuning file's format and location, to be set in the first build.
 
 Each answer is recorded in this document when it is decided.
