@@ -5,8 +5,25 @@ import { breakShape, centreOf, equalRadius, heatFaces, moveShape, volumeOf, type
 import type { RockShape, Vec3 } from '../asteroid/rockShape';
 import { type PlayBounds, wrap, wrapDelta } from './wrap';
 
-/** A rock's size band: 0 is large, 1 medium and 2 small. */
-export type RockSize = 0 | 1 | 2;
+/** A rock's size band: 0 is large, 1 large-medium, 2 medium and 3 small. */
+export type RockSize = 0 | 1 | 2 | 3;
+
+/** What a rock is made of. It sets how many hits it takes, how it breaks and what it scores. */
+export type RockMaterial = 'slate' | 'grey' | 'iron';
+
+/** The rules for one material. */
+export interface MaterialSettings {
+  /** Hits added at every size. A rock always takes at least one. */
+  readonly hitsChange: number;
+  /** The size's score is multiplied by this. */
+  readonly scoreShare: number;
+  /** How common it is among new rocks. The shares of all materials are weighed against each other. */
+  readonly share: number;
+  /** The sizes it passes through as it breaks, from large to the size that bursts. */
+  readonly sizes: readonly RockSize[];
+  /** How many pieces each break gives, if not the size's usual number. */
+  readonly pieces?: { readonly fewest: number; readonly most: number };
+}
 
 /** The numbers for rocks in play. Each list holds one value per size, from large to small. */
 export interface RockSettings {
@@ -17,6 +34,7 @@ export interface RockSettings {
   /** How many pieces large and medium rocks break into. */
   readonly pieces: readonly { readonly fewest: number; readonly most: number }[];
   readonly knock: readonly number[];
+  readonly materials: Readonly<Record<RockMaterial, MaterialSettings>>;
   readonly spinKick: readonly number[];
   readonly settle: number;
   readonly splitSpeed: number;
@@ -36,7 +54,7 @@ export interface Crumb {
   readonly radius: number;
 }
 
-/** The most pieces a rock is cracked into before the smallest crumble away. */
+/** The fewest pieces a rock is cracked into, at most, before the smallest crumble away. */
 const MOST_CRACKS = 8;
 
 /** The shape settings every rock shares. Each size sets its own radius. */
@@ -63,6 +81,7 @@ const facing = new Quaternion();
 export class Rock {
   readonly seed: number;
   readonly size: RockSize;
+  readonly material: RockMaterial;
   readonly asteroid: Asteroid;
   readonly radius: number;
   /** The rock's size for hitting things. */
@@ -92,11 +111,13 @@ export class Rock {
     shape: RockShapeSettings,
     bounds: PlayBounds,
     place: { x: number; y: number; vx: number; vy: number },
+    material: RockMaterial = 'grey',
     /** The rock's shape and spin, if it was already cut as a piece of a larger rock. */
     asteroid?: Asteroid,
   ) {
     this.seed = seed;
     this.size = size;
+    this.material = material;
     this.#settings = settings;
     this.#shape = shape;
     this.#bounds = bounds;
@@ -111,13 +132,25 @@ export class Rock {
 
     // How many pieces it will break into. Small rocks burst into debris instead.
     this.#random = new SeededRandom(seed ^ 0x2c1b3c6d);
-    const range = settings.pieces[size];
-    this.#pieceCount = range ? this.#random.int(range.fewest, range.most) : 0;
+    const range = settings.materials[material].pieces ?? settings.pieces[size];
+    this.#pieceCount = range && this.#nextSize() !== undefined ? this.#random.int(range.fewest, range.most) : 0;
   }
 
   /** How many hits this rock takes in all. */
   get hitsNeeded(): number {
-    return this.#settings.hits[this.size] ?? 1;
+    return Math.max(1, (this.#settings.hits[this.size] ?? 1) + this.#settings.materials[this.material].hitsChange);
+  }
+
+  /** The points for destroying this rock. */
+  get score(): number {
+    return Math.round((this.#settings.score[this.size] ?? 0) * this.#settings.materials[this.material].scoreShare);
+  }
+
+  /** The size this rock's pieces are, or undefined if it bursts. */
+  #nextSize(): RockSize | undefined {
+    const sizes = this.#settings.materials[this.material].sizes;
+    const at = sizes.indexOf(this.size);
+    return at >= 0 ? sizes[at + 1] : undefined;
   }
 
   /**
@@ -264,12 +297,12 @@ export class Rock {
    * rock has no pieces and returns none: it bursts into debris.
    */
   breakUp(dx: number, dy: number): Rock[] {
-    if (this.#pieceCount === 0) return [];
-    const size = (this.size + 1) as RockSize;
+    const size = this.#nextSize();
+    if (this.#pieceCount === 0 || size === undefined) return [];
     const settings = this.#settings;
     const cracked = breakShape(
       this.asteroid.shape, this.#pieceCount, this.#random, settings.breakSurface, this.asteroid.age,
-      this.#toLocal(0, 0, 1), this.#toLocal(dx, dy, 0), settings.radius[size] ?? Infinity, MOST_CRACKS,
+      this.#toLocal(0, 0, 1), this.#toLocal(dx, dy, 0), settings.radius[size] ?? Infinity, Math.max(MOST_CRACKS, this.#pieceCount * 2),
     ).sort((a, b) => volumeOf(b) - volumeOf(a));
     const shapes = cracked.slice(0, this.#pieceCount);
     this.#crumbs = cracked.slice(this.#pieceCount).map((shape) => {
@@ -288,7 +321,7 @@ export class Rock {
         y: this.entering ? y : wrap(y, this.#bounds.halfHeight),
         vx: this.vx * 0.5 + (piece.ox / out) * speed + dx * speed * 0.5,
         vy: this.vy * 0.5 + (piece.oy / out) * speed + dy * speed * 0.5,
-      }, piece.asteroid);
+      }, this.material, piece.asteroid);
       rock.entering = this.entering;
       return rock;
     });

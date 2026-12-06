@@ -10,7 +10,7 @@ import { AsteroidView, rockColour, type AsteroidLook } from './asteroid/asteroid
 import { BulletsView } from './play/bulletsView';
 import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
-import type { Rock } from './play/rock';
+import type { Rock, RockMaterial } from './play/rock';
 import { RockView } from './play/rockView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
@@ -26,8 +26,8 @@ export interface ShardsLook {
   readonly ship: ShipViewSettings;
   readonly shipColours: ShipColours;
   readonly bullets: { readonly length: number; readonly colour: number };
-  /** The rocks' colours, and the glow of fresh breaks. */
-  readonly rocks: AsteroidLook;
+  /** Each material's colours, and the glow of fresh breaks. */
+  readonly rocks: Readonly<Record<RockMaterial, AsteroidLook>>;
   readonly debris: {
     readonly burstPieces: number;
     readonly fadeSeconds: number;
@@ -108,7 +108,7 @@ export class ShardsGame implements GameScene {
   #connect(options: RoundOptions): void {
     const round = this.round;
     const { debris, rocks } = this.#look;
-    const colourOf = (rock: Rock): number => rockColour(rocks, rock.asteroid.tone);
+    const colourOf = (rock: Rock): number => rockColour(rocks[rock.material], rock.asteroid.tone);
     round.scoreChanged.connect((score) => this.scoreChanged.emit(score));
     round.levelChanged.connect((level) => this.levelChanged.emit(level));
     round.reserveChanged.connect((reserve) => this.livesChanged.emit(reserve));
@@ -119,7 +119,7 @@ export class ShardsGame implements GameScene {
       this.levelCleared.emit(level);
     });
     round.rockAdded.connect((rock) => {
-      const view = new RockView(rock, new AsteroidView(rock.asteroid, rocks), options.bounds);
+      const view = new RockView(rock, new AsteroidView(rock.asteroid, rocks[rock.material]), options.bounds);
       this.#rockViews.set(rock, view);
       this.#rockLayer.add(view.object);
     });

@@ -9,9 +9,6 @@
  * Times are in seconds.
  */
 
-/** The ranges of colours the rocks in play can use. */
-export type RockPalette = 'grey' | 'earth' | 'mineral';
-
 export const tuning = {
   /** The arcade-machine screen. See docs/design.md section 3. */
   screen: {
@@ -443,22 +440,44 @@ export const tuning = {
       colour: 0xffd24a,
     },
 
-    /** The three rock sizes, from large to small. */
+    /**
+     * The rock sizes, from large to small: large, large-medium, medium and
+     * small. Each list holds one value per size. Only iron uses
+     * large-medium: see materials.
+     */
     rocks: {
       /** Radius of each size. The large radius matches the rock settings above. */
-      radius: [2.2, 1.25, 0.7],
-      /** Hits each size takes to split or burst. See docs/design.md section 2.4. */
-      hits: [3, 2, 1],
-      /** Points for destroying a rock of each size, as in the classic game. */
-      score: [20, 50, 100],
+      radius: [2.2, 1.65, 1.25, 0.7],
+      /** Hits each size takes to split or burst, before a material's change. See docs/design.md section 2.4. */
+      hits: [3, 2, 2, 1],
+      /** Points for destroying a rock of each size, as in the classic game, before a material's share. */
+      score: [20, 35, 50, 100],
       /** Drift speed of each size. Smaller rocks drift faster. Each hit's knock eases back to this. */
-      driftSpeed: [1.6, 2.6, 3.8],
-      /** How many pieces each size breaks into: large into medium, medium into small. Small rocks burst into debris. */
-      pieces: [{ fewest: 2, most: 3 }, { fewest: 2, most: 4 }],
+      driftSpeed: [1.6, 2.1, 2.6, 3.8],
+      /** How many pieces each size breaks into, unless its material says otherwise. Small rocks burst into debris. */
+      pieces: [{ fewest: 2, most: 3 }, { fewest: 2, most: 3 }, { fewest: 2, most: 4 }],
       /** How hard a hit knocks a rock of each size, as a change in its speed. A large rock is knocked less than a medium one. Kept small, so a hit does not push a rock far out of the way. */
-      knock: [0.3, 0.6, 0],
+      knock: [0.3, 0.45, 0.6, 0],
       /** How hard a hit spins a rock of each size up, in radians per second. Hits off-centre spin it more. */
-      spinKick: [1.6, 2.6, 0],
+      spinKick: [1.6, 2.1, 2.6, 0],
+      /**
+       * What rocks are made of: the harder, the more it is worth. Each piece
+       * keeps its rock's material.
+       * - hitsChange: hits added at every size (at least one hit always).
+       * - scoreShare: the size's score is multiplied by this.
+       * - share: how common it is among new rocks.
+       * - sizes: the sizes it passes through as it breaks, ending with the
+       *   size that bursts.
+       * - pieces: how many pieces each break gives, if not the size's usual.
+       */
+      materials: {
+        /** Brittle: one hit fewer, and shatters from large straight into many small pieces. Half points. */
+        slate: { hitsChange: -1, scoreShare: 0.5, share: 1 / 6, sizes: [0, 3], pieces: { fewest: 4, most: 6 } },
+        /** Ordinary: large, then medium, then small, as in the classic game. */
+        grey: { hitsChange: 0, scoreShare: 1, share: 2 / 3, sizes: [0, 2, 3] },
+        /** Hard: one hit more, and splits into only two big pieces, so it takes an extra break. Double points. */
+        iron: { hitsChange: 1, scoreShare: 2, share: 1 / 6, sizes: [0, 1, 2, 3], pieces: { fewest: 2, most: 2 } },
+      },
       /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
       settle: 0.6,
       /** How fast pieces fly apart when a rock splits, on top of the rock's own movement. */
@@ -485,18 +504,14 @@ export const tuning = {
     /** How the rocks in play are coloured. */
     rockLook: {
       /**
-       * Which range of colours the rocks use, from the ranges below. Each
-       * rock gets its own colour within the range. Add ?rocks=grey (or
-       * earth or mineral) to the address to try each.
+       * Each material's colours. A rock picks its own colour between them,
+       * so rocks of one material vary a little but always read as that
+       * material.
        */
-      palette: 'mineral' as RockPalette,
-      palettes: {
-        /** Cool to warm greys: close to the original grey rocks. */
-        grey: [0x6e7076, 0x8c8c8c, 0x9a958b],
-        /** Grey through brown and sandstone to rust. */
-        earth: [0x7d7a78, 0x8c8c8c, 0x8f7f6a, 0x9c7c5c, 0x8e6047],
-        /** Grey with hints of slate blue, moss green and iron red. */
-        mineral: [0x5f6b7a, 0x8c8c8c, 0x7c876c, 0x94735c, 0xa25f40],
+      colours: {
+        slate: [0x55657c, 0x64758e],
+        grey: [0x7d807a, 0x8c8c8c, 0x8e8371],
+        iron: [0x9a5233, 0xab6741],
       },
       /** How much each face's shade varies, as a share of its brightness. */
       faceShade: 0.09,
@@ -562,6 +577,8 @@ export const tuning = {
     round: {
       /** Rocks at the start of the first level. */
       firstLevelRocks: 4,
+      /** For play-testing: every level starts with at least one rock of each material. */
+      everyMaterial: true,
       /** Extra rocks at the start of each level after that. */
       extraRocksPerLevel: 1,
       /** The most rocks a level starts with. */

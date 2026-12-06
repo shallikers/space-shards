@@ -1,13 +1,15 @@
 import { Signal } from '../../core/signal';
 import { SeededRandom } from '../../core/random';
 import { Bullets, type BulletSettings } from './bullets';
-import { Rock, type RockSettings, type RockShapeSettings } from './rock';
+import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings } from './rock';
 import { Ship, type ShipControls, type ShipSettings } from './ship';
 import type { PlayBounds } from './wrap';
 
 /** The numbers for the round itself. Times are in seconds. */
 export interface RoundSettings {
   readonly firstLevelRocks: number;
+  /** For play-testing: every level starts with at least one rock of each material, if it has enough rocks. */
+  readonly everyMaterial: boolean;
   readonly extraRocksPerLevel: number;
   readonly mostRocks: number;
   readonly levelPauseSeconds: number;
@@ -378,7 +380,7 @@ export class Round {
   #startLevel(): void {
     const round = this.#options.round;
     const count = Math.min(round.firstLevelRocks + (this.level - 1) * round.extraRocksPerLevel, round.mostRocks);
-    for (let i = 0; i < count; i++) this.#addRock(this.#newLargeRock());
+    for (const material of this.#levelMaterials(count)) this.#addRock(this.#newLargeRock(material));
     if (this.state === 'celebrating' && this.level === 1) this.#launch();
   }
 
@@ -387,7 +389,25 @@ export class Round {
    * near the middle, so it comes fully onto the screen. Rocks never start at
    * the top right corner, where the ship comes in.
    */
-  #newLargeRock(): Rock {
+  /** The materials for a level's rocks, each picked by how common it is. */
+  #levelMaterials(count: number): RockMaterial[] {
+    const materials = this.#options.rocks.materials;
+    const names = Object.keys(materials) as RockMaterial[];
+    const total = names.reduce((sum, name) => sum + materials[name].share, 0);
+    const pick = (): RockMaterial => {
+      let roll = this.#random.range(0, total);
+      for (const name of names) {
+        roll -= materials[name].share;
+        if (roll < 0) return name;
+      }
+      return names[names.length - 1] ?? 'grey';
+    };
+    // For play-testing, one of each material first, then the rest picked as usual.
+    const each = this.#options.round.everyMaterial && count >= names.length ? names : [];
+    return [...each, ...Array.from({ length: count - each.length }, pick)];
+  }
+
+  #newLargeRock(material: RockMaterial): Rock {
     const { bounds, rocks, shape } = this.#options;
     const random = this.#random;
     const radius = rocks.radius[0] ?? 2;
@@ -413,7 +433,7 @@ export class Round {
       y,
       vx: ((aimX - x) / distance) * speed,
       vy: ((aimY - y) / distance) * speed,
-    });
+    }, material);
     rock.entering = true;
     return rock;
   }
@@ -436,7 +456,7 @@ export class Round {
     if (pieces.length === 0) this.rockBurst.emit(rock);
     if (rock.crumbs.length > 0) this.rockCrumbled.emit(rock);
     for (const piece of pieces) this.#addRock(piece);
-    this.#addScore(this.#options.rocks.score[rock.size] ?? 0);
+    this.#addScore(rock.score);
   }
 
   #addScore(points: number): void {
