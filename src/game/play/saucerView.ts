@@ -18,6 +18,11 @@ export interface SaucerLook {
   readonly lightCount: number;
   /** How far it tips its top towards the viewer, in degrees, so the dome and rim both show. */
   readonly tilt: number;
+  /** How brightly the dome glows. */
+  readonly domeGlow: number;
+  /** How brightly the lights glow when on, and when off. */
+  readonly lightsOn: number;
+  readonly lightsOff: number;
 }
 
 /**
@@ -28,6 +33,7 @@ export interface SaucerLook {
 export class SaucerView {
   readonly object = new Group();
   readonly #saucer: Saucer;
+  readonly #look: SaucerLook;
   readonly #spinner = new Group();
   readonly #lights: MeshStandardMaterial;
   readonly #geometries: BufferGeometry[] = [];
@@ -35,6 +41,7 @@ export class SaucerView {
 
   constructor(saucer: Saucer, look: SaucerLook) {
     this.#saucer = saucer;
+    this.#look = look;
     const r = look.radius;
     const material = (colour: number, glow = 0): MeshStandardMaterial => {
       const made = new MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: glow, flatShading: true, roughness: 0.5, metalness: 0.3 });
@@ -55,9 +62,9 @@ export class SaucerView {
       10,
     ));
     const dome = geometry(new SphereGeometry(r * 0.42, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2));
-    const domeMesh = new Mesh(dome, material(look.dome, 0.9));
+    const domeMesh = new Mesh(dome, material(look.dome, look.domeGlow));
     domeMesh.position.y = r * 0.12;
-    this.#lights = material(look.lights, 0.15);
+    this.#lights = material(look.lights, look.lightsOff);
     this.#spinner.add(new Mesh(hull, material(look.hull)), new Mesh(band, material(look.band)), domeMesh);
     const bulb = geometry(new IcosahedronGeometry(r * 0.08, 0));
     for (let i = 0; i < look.lightCount; i++) {
@@ -79,7 +86,7 @@ export class SaucerView {
     this.object.position.x = this.#saucer.x;
     this.object.position.y = this.#saucer.y;
     this.#spinner.rotation.y = this.#saucer.spin;
-    this.#lights.emissiveIntensity = lightsOn ? 2.5 : 0.15;
+    this.#lights.emissiveIntensity = lightsOn ? this.#look.lightsOn : this.#look.lightsOff;
   }
 
   dispose(): void {

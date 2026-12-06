@@ -49,13 +49,13 @@ export interface ShardsLook {
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
   /** The saucer's look, and its morse message in dots and dashes, with the length of one dot in seconds. */
   readonly saucer: SaucerLook & { readonly morse: string; readonly morseUnit: number };
-  /** How tall the points that show where a saucer was shot down are. */
-  readonly pointsHeight: number;
+  /** The points that show where a saucer was shot down: how tall, and for how long. */
+  readonly points: { readonly height: number; readonly seconds: number };
+  /** The pieces a shot-down saucer breaks into, for each of its colours: how many, and how much faster, bigger and brighter than rock dust. */
+  readonly saucerDebris: { readonly count: number; readonly faster: number; readonly bigger: number; readonly glow: number };
   readonly headingHeight: number;
 }
 
-/** How long the points show where a saucer was shot down, in seconds. */
-const POINTS_SECONDS = 1.2;
 
 /** Ship, bullets and debris sit above the rocks, so a rock never hides them. */
 const ABOVE_ROCKS = 3;
@@ -193,12 +193,12 @@ export class ShardsGame implements GameScene {
     round.saucerDestroyed.connect((saucer) => {
       this.#removeSaucer();
       this.#explosion.burst(saucer.x, saucer.y);
-      this.#sounds.saucerExploded();
       const { hull, dome, lights } = this.#look.saucer;
+      const pieces = this.#look.saucerDebris;
       for (const colour of [hull, dome, lights]) {
         this.#debris.spray({
-          x: saucer.x, y: saucer.y, vx: 0, vy: 0, count: 10, speed: debris.speed * 1.4,
-          size: debris.size * 1.4, seconds: debris.fadeSeconds, colour, glow: colour === hull ? DEBRIS_GLOW : 2,
+          x: saucer.x, y: saucer.y, vx: 0, vy: 0, count: pieces.count, speed: debris.speed * pieces.faster,
+          size: debris.size * pieces.bigger, seconds: debris.fadeSeconds, colour, glow: colour === hull ? DEBRIS_GLOW : pieces.glow,
         });
       }
       this.#showPoints(options.saucers.score, saucer.x, saucer.y);
@@ -243,9 +243,9 @@ export class ShardsGame implements GameScene {
 
   /** Show the points scored, where they were scored, for a moment. */
   #showPoints(points: number, x: number, y: number): void {
-    const view = addText(this.#kit, this.object, String(points), this.#look.pointsHeight, y, this.#kit.bright, 'centre', x);
+    const view = addText(this.#kit, this.object, String(points), this.#look.points.height, y, this.#kit.bright, 'centre', x);
     view.object.position.z = ABOVE_ROCKS + 1;
-    this.#points.push({ view, until: this.#clock + POINTS_SECONDS });
+    this.#points.push({ view, until: this.#clock + this.#look.points.seconds });
   }
 
   #hideMessage(): void {
@@ -301,7 +301,7 @@ export class ShardsGame implements GameScene {
   #updateSaucer(seconds: number): void {
     const shown = this.#saucer;
     if (!shown) return;
-    for (const tone of shown.morse.update(seconds)) this.#sounds.saucerBeep(tone.seconds, shown.saucer.x / this.#halfWidth);
+    for (const tone of shown.morse.update(seconds)) this.#sounds.saucerBeep(tone.seconds, Math.max(-1, Math.min(1, shown.saucer.x / this.#halfWidth)));
     shown.view.update(shown.morse.isOn);
   }
 

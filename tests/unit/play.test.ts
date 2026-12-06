@@ -716,6 +716,34 @@ describe('Saucers in a round', () => {
     expect(lost).toBe(1);
     expect(round.saucer).toBeUndefined();
   });
+
+  it('leaves at once when the last rock goes, so it does not fly over the lap', () => {
+    const round = withSaucer();
+    let left = 0;
+    round.saucerLeft.connect(() => left++);
+    round.rocks.length = 0;
+    round.update(STEP, still);
+    expect(left).toBe(1);
+    expect(round.saucer).toBeUndefined();
+  });
+
+  it('leaves at GAME OVER, and a bullet still flying cannot score from it', () => {
+    const round = withSaucer();
+    round.lives = 1;
+    let left = 0;
+    round.saucerLeft.connect(() => left++);
+    // The last ship crashes into a rock, while a bullet heads for the saucer.
+    onlyRock(round, rockAt(0, 5, { x: round.ship.x, y: round.ship.y, vx: 0, vy: 0 }));
+    round.update(STEP, still);
+    expect(round.state).toBe('gameOver');
+    const score = round.score;
+    const saucer = round.saucer;
+    if (saucer) round.bullets.fire(saucer.x, saucer.y, 1, 0, 0, 0);
+    run(2, (dt) => round.update(dt, still));
+    expect(left).toBe(1);
+    expect(round.saucer).toBeUndefined();
+    expect(round.score).toBe(score);
+  });
 });
 
 /** The smallest rock size, which bursts. */

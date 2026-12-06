@@ -140,6 +140,8 @@ describe('cueSounds', () => {
         rockHit: (size, broken) => heard.push(`rock ${size} ${broken ? 'broken' : 'hit'}`),
         shipExploded: () => heard.push('explosion'),
         rockBump: (size, strength) => heard.push(`bump ${size} ${strength}`),
+        saucerBeep: () => heard.push('beep'),
+        saucerExploded: () => heard.push('saucer'),
       },
     };
   }
@@ -149,6 +151,7 @@ describe('cueSounds', () => {
       shipFired: new Signal(),
       rockHit: new Signal<{ rock: { size: RockSize }; broken: boolean }>(),
       shipDestroyed: new Signal<unknown>(),
+      saucerDestroyed: new Signal<unknown>(),
       rocksBumped: new Signal<{ a: { size: RockSize }; b: { size: RockSize }; strength: number }>(),
     };
   }
@@ -162,7 +165,8 @@ describe('cueSounds', () => {
     round.rockHit.emit({ rock: { size: 2 }, broken: true });
     round.shipDestroyed.emit({});
     round.rocksBumped.emit({ a: { size: 2 }, b: { size: 1 }, strength: 3 });
-    expect(heard).toEqual(['shot', 'rock 0 hit', 'rock 2 broken', 'explosion', 'bump 1 3']);
+    round.saucerDestroyed.emit({});
+    expect(heard).toEqual(['shot', 'rock 0 hit', 'rock 2 broken', 'explosion', 'bump 1 3', 'saucer']);
   });
 
   it('stops asking once disconnected', () => {

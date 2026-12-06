@@ -645,12 +645,18 @@ export const tuning = {
       driftSpeed: 2.8,
       /** How fast it spins about its middle, in turns per second. */
       spinSpeed: 0.8,
+      /** How far above or below the middle its path may run, as a share of half the play area's height. */
+      pathHeight: 0.55,
       /** Its morse message, in dots and dashes: SHARDS. Its lights blink and it beeps in time. */
       morse: '... .... .- .-. -.. ...',
       /** How long one morse dot lasts, in seconds. */
       morseUnit: 0.07,
       /** Colours: a silver disc, a dark band round the rim, a cyan dome, and pink lights. */
-      look: { hull: 0xb8c2cc, band: 0x3a4a5e, dome: 0x5fe8ff, lights: 0xff4fa8, lightCount: 8, tilt: 62 },
+      look: { hull: 0xb8c2cc, band: 0x3a4a5e, dome: 0x5fe8ff, lights: 0xff4fa8, lightCount: 8, tilt: 62, domeGlow: 0.9, lightsOn: 2.5, lightsOff: 0.15 },
+      /** The points shown where one is shot down: how tall (half a heading), and for how many seconds. */
+      points: { height: 0.675, seconds: 1.2 },
+      /** The pieces it breaks into, for each of its colours: how many, and how much faster, bigger and brighter than rock dust. */
+      debris: { count: 10, faster: 1.4, bigger: 1.4, glow: 2 },
     },
 
     round: {

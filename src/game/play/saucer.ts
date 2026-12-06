@@ -19,6 +19,8 @@ export interface SaucerSettings {
   readonly driftSpeed: number;
   /** How fast it spins about its middle, in turns per second. */
   readonly spinSpeed: number;
+  /** How far above or below the middle its path may run, as a share of half the play area's height. */
+  readonly pathHeight: number;
 }
 
 /**
@@ -56,7 +58,7 @@ export class Saucer {
     this.#bounds = bounds;
     this.#direction = random.next() < 0.5 ? 1 : -1;
     this.#turn = random.next() < 0.5 ? 1 : -1;
-    this.#height = random.range(-0.55, 0.55) * bounds.halfHeight;
+    this.#height = random.range(-settings.pathHeight, settings.pathHeight) * bounds.halfHeight;
     // Start far enough out that the whole circle is off screen.
     const outside = bounds.halfWidth + settings.loopRadius + settings.radius;
     this.#startX = -this.#direction * outside;
