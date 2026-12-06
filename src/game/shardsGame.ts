@@ -12,6 +12,9 @@ import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
 import type { Rock, RockMaterial, RockSize } from './play/rock';
 import { RockView } from './play/rockView';
+import { Morse } from './play/morse';
+import type { Saucer } from './play/saucer';
+import { SaucerView, type SaucerLook } from './play/saucerView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
 import { ShipModel, type ShipColours } from './ship/shipModel';
@@ -41,8 +44,15 @@ export interface ShardsLook {
     readonly shipFadeSeconds: number;
   };
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
+  /** The saucer's look, and its morse message in dots and dashes, with the length of one dot in seconds. */
+  readonly saucer: SaucerLook & { readonly morse: string; readonly morseUnit: number };
+  /** How tall the points that show where a saucer was shot down are. */
+  readonly pointsHeight: number;
   readonly headingHeight: number;
 }
+
+/** How long the points show where a saucer was shot down, in seconds. */
+const POINTS_SECONDS = 1.2;
 
 /** Ship, bullets and debris sit above the rocks, so a rock never hides them. */
 const ABOVE_ROCKS = 3;
@@ -87,6 +97,11 @@ export class ShardsGame implements GameScene {
   #afterBursts: { at: number; x: number; y: number }[] = [];
   #clock = 0;
   #message: TextView | undefined;
+  /** The saucer's drawing and its morse, while one is on screen. */
+  #saucer: { view: SaucerView; morse: Morse; saucer: Saucer } | undefined;
+  /** Points showing where saucers were shot down, and when each goes. */
+  #points: { view: TextView; until: number }[] = [];
+  readonly #halfWidth: number;
   #started = false;
 
   constructor(kit: ScreenKit, controls: HeldActions, seed: number, options: RoundOptions, look: ShardsLook, sounds: GameSounds = SILENT) {
@@ -94,6 +109,7 @@ export class ShardsGame implements GameScene {
     this.#controls = controls;
     this.#look = look;
     this.#sounds = sounds;
+    this.#halfWidth = options.bounds.halfWidth;
     this.round = new Round(seed, options);
     this.#shipView = new ShipView(this.round.ship, new ShipModel(look.shipColours), look.ship);
     this.#shipView.object.visible = false;
@@ -167,6 +183,26 @@ export class ShardsGame implements GameScene {
         });
       }
     });
+    round.saucerArrived.connect((saucer) => {
+      const view = new SaucerView(saucer, this.#look.saucer);
+      view.object.position.z = ABOVE_ROCKS;
+      this.object.add(view.object);
+      this.#saucer = { view, saucer, morse: new Morse(this.#look.saucer.morse, this.#look.saucer.morseUnit) };
+    });
+    round.saucerLeft.connect(() => this.#removeSaucer());
+    round.saucerDestroyed.connect((saucer) => {
+      this.#removeSaucer();
+      this.#explosion.burst(saucer.x, saucer.y);
+      this.#sounds.saucerExploded();
+      const { hull, dome, lights } = this.#look.saucer;
+      for (const colour of [hull, dome, lights]) {
+        this.#debris.spray({
+          x: saucer.x, y: saucer.y, vx: 0, vy: 0, count: 10, speed: debris.speed * 1.4,
+          size: debris.size * 1.4, seconds: debris.fadeSeconds, colour, glow: colour === hull ? DEBRIS_GLOW : 2,
+        });
+      }
+      this.#showPoints(options.saucers.score, saucer.x, saucer.y);
+    });
     round.shipDestroyed.connect((loss) => this.#explodeShip(loss.x, loss.y, loss.vx, loss.vy));
     round.gameOver.connect(() => this.#showMessage('GAME OVER'));
     round.ended.connect((score) => this.ended.emit(score));
@@ -197,6 +233,20 @@ export class ShardsGame implements GameScene {
       x, y, vx: 0, vy: 0, count: debris.sparks * strength, speed: debris.speed * 2,
       size: debris.size * 0.6, seconds: debris.sparkSeconds * 3, colour: shipColours.glow, glow: 2.5,
     });
+  }
+
+  #removeSaucer(): void {
+    if (!this.#saucer) return;
+    this.object.remove(this.#saucer.view.object);
+    this.#saucer.view.dispose();
+    this.#saucer = undefined;
+  }
+
+  /** Show the points scored, where they were scored, for a moment. */
+  #showPoints(points: number, x: number, y: number): void {
+    const view = addText(this.#kit, this.object, String(points), this.#look.pointsHeight, y, this.#kit.bright, 'centre', x);
+    view.object.position.z = ABOVE_ROCKS + 1;
+    this.#points.push({ view, until: this.#clock + POINTS_SECONDS });
   }
 
   #hideMessage(): void {
@@ -232,6 +282,13 @@ export class ShardsGame implements GameScene {
     this.#shipView.update(seconds, round.invulnerableLeft);
     this.#bulletsView.update();
     for (const view of this.#rockViews.values()) view.update();
+    this.#updateSaucer(seconds);
+    this.#points = this.#points.filter((shown) => {
+      if (shown.until > this.#clock) return true;
+      this.object.remove(shown.view.object);
+      shown.view.dispose();
+      return false;
+    });
     this.#afterBursts = this.#afterBursts.filter((burst) => {
       if (burst.at > this.#clock) return true;
       this.#sparks(burst.x, burst.y, 2);
@@ -239,6 +296,14 @@ export class ShardsGame implements GameScene {
     });
     this.#debris.update(seconds);
     this.#explosion.update(seconds);
+  }
+
+  /** Move the saucer's drawing, blink its lights with its morse, and beep each tone from its side of the screen. */
+  #updateSaucer(seconds: number): void {
+    const shown = this.#saucer;
+    if (!shown) return;
+    for (const tone of shown.morse.update(seconds)) this.#sounds.saucerBeep(tone.seconds, shown.saucer.x / this.#halfWidth);
+    shown.view.update(shown.morse.isOn);
   }
 
   onAction(action: Action): void {
@@ -261,6 +326,9 @@ export class ShardsGame implements GameScene {
     for (const view of this.#rockViews.values()) view.dispose();
     this.#rockViews.clear();
     this.#hideMessage();
+    this.#removeSaucer();
+    for (const shown of this.#points) shown.view.dispose();
+    this.#points = [];
     for (const signal of [this.scoreChanged, this.levelChanged, this.livesChanged, this.shipLaunched, this.levelCleared, this.ended]) {
       signal.clear();
     }

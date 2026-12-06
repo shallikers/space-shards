@@ -9,12 +9,16 @@ export interface GameSounds {
   rockHit(size: RockSize, broken: boolean): void;
   /** Two rocks bumped together. Size is the bigger rock's; strength is how fast they closed, in units per second. */
   rockBump(size: RockSize, strength: number): void;
+  /** One beep of the saucer's morse, this long, from this side of the screen: -1 left to 1 right. */
+  saucerBeep(seconds: number, pan: number): void;
+  /** The saucer was shot down. */
+  saucerExploded(): void;
   /** The ship was destroyed. */
   shipExploded(): void;
 }
 
 /** Sounds that play nothing, for tests and for scenes with no sound. */
-export const SILENT: GameSounds = { shot() {}, rockHit() {}, rockBump() {}, shipExploded() {} };
+export const SILENT: GameSounds = { shot() {}, rockHit() {}, rockBump() {}, saucerBeep() {}, saucerExploded() {}, shipExploded() {} };
 
 /** A rumble: a low thump with filtered noise over it. */
 interface Rumble {
@@ -46,6 +50,8 @@ export interface ShardsSoundSettings {
     /** Rocks closing this fast, in units per second, or faster, knock at full volume. */
     readonly fullAt: number;
   };
+  readonly saucerBeep: { readonly hz: number; readonly volume: number };
+  readonly saucerExplosion: Rumble;
   readonly shipExplosion: Rumble;
 }
 
@@ -61,6 +67,8 @@ const SILENCE = 0.0001;
  * - A rock hit is a rumble: a low thump with deep noise over it. Bigger rocks
  *   thump and rumble lower.
  * - Rocks bumping together knock softly, at the same pitches.
+ * - The saucer beeps its morse in a pure tone, from its side of the screen,
+ *   and crashes brighter than a rock when shot down.
  * - The ship's explosion is a longer, deeper rumble.
  */
 export class ShardsSounds implements GameSounds {
@@ -111,6 +119,33 @@ export class ShardsSounds implements GameSounds {
       seconds: rockBump.seconds,
       volume: rockBump.volume * Math.min(1, strength / rockBump.fullAt),
     });
+  }
+
+  saucerBeep(seconds: number, pan: number): void {
+    const out = this.#audio.output;
+    if (!out) return;
+    const { context, destination } = out;
+    const { hz, volume } = this.#settings.saucerBeep;
+    const now = context.currentTime;
+    // A pure tone with a quick rise and fall at each end, so it beeps without clicking.
+    const edge = Math.min(0.008, seconds / 4);
+    const tone = context.createOscillator();
+    tone.type = 'sine';
+    tone.frequency.setValueAtTime(hz, now);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + edge);
+    gain.gain.setValueAtTime(volume, now + seconds - edge);
+    gain.gain.linearRampToValueAtTime(0, now + seconds);
+    const panner = context.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    tone.connect(gain).connect(panner).connect(destination);
+    tone.start(now);
+    tone.stop(now + seconds);
+  }
+
+  saucerExploded(): void {
+    this.#rumble(this.#settings.saucerExplosion);
   }
 
   shipExploded(): void {

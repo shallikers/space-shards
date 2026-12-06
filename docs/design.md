@@ -18,6 +18,8 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
+| Flying saucers | Saucers cross the screen in straight lines and shoot | Saucers spin and fly smooth circles as they drift across, beeping a morse message as their lights blink. They do not shoot. They are worth a lot, and leave if not hit |
+| Hyperspace | A button jumps the ship to a random place | Left out. The player keeps control of where the ship is |
 | Sound | Simple chip sounds | Kept in spirit: every sound is made live in the browser, as the old sound chips made them. A rock's rumble is deeper the bigger it is |
 
 Where a change depends on numbers, such as hits to split, the numbers are tuning values and are confirmed by play-testing.
@@ -189,7 +191,25 @@ Each level brings something new, slowly, so the player learns one thing at a tim
 
 At full strength, about two in three rocks are grey, and slate and iron share the rest. The arrival levels, shares and rock counts are tuning values, confirmed by play-testing.
 
-## 6. Open Questions
+## 6. Flying Saucers
+
+A flying saucer is a rare, valuable visitor.
+
+- Saucers come from level 2 on, one at a time, every 14 to 24 seconds of play while rocks remain.
+- A saucer comes in past the left or right edge. It spins and flies smooth circles as it drifts across the screen, then leaves past the other edge if nobody shoots it. It takes about 12 seconds to cross.
+- It does not wrap round, and it passes over the rocks.
+- Shooting it scores 1000 points, ten small rocks' worth. The points show where it was hit.
+- The ship ramming it destroys both, and the saucer still scores.
+- It beeps a morse message, SHARDS, as its rim lights blink in time. The beep comes from its side of the screen.
+- It does not shoot. Whether it should is a decision for later.
+
+The timings, size, circles and score are tuning values, confirmed by play-testing.
+
+## 7. Hyperspace
+
+There is no hyperspace. The classic game had a button that jumped the ship to a random place, often into a rock. Space Shards leaves it out, because the player should have agency at all times, and a random jump takes it away.
+
+## 8. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 
@@ -199,5 +219,6 @@ These points are to be settled by play-testing or by later decisions.
 - Where the scores go, and what the bottom band holds.
 - The words shown when the player is told to get ready. Classic machines said "PLAYER ONE READY" or "PLAYER 1".
 - When the letters recede during play, for example between levels.
+- Whether saucers shoot at the ship.
 
 Each answer is recorded in this document when it is decided.

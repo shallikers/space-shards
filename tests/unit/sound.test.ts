@@ -11,6 +11,7 @@ function fakeContext(): { context: AudioContext; pitches: number[]; volumes: num
     setValueAtTime: (v: number) => into.push(v),
     exponentialRampToValueAtTime: () => undefined,
     setTargetAtTime: (v: number) => into.push(v),
+    linearRampToValueAtTime: (v: number) => into.push(v),
   });
   const node = () => ({ connect: (next: unknown) => next });
   const source = () => ({ ...node(), start: () => record.started++, stop: () => undefined });
@@ -23,6 +24,7 @@ function fakeContext(): { context: AudioContext; pitches: number[]; volumes: num
     createGain: () => ({ ...node(), gain: param(record.volumes) }),
     createOscillator: () => ({ ...source(), type: '', frequency: param(record.pitches) }),
     createBufferSource: () => ({ ...source(), buffer: null, loop: false }),
+    createStereoPanner: () => ({ ...node(), pan: { value: 0 } }),
     createBiquadFilter: () => ({ ...node(), type: '', Q: { value: 0 }, frequency: param([]) }),
     createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
   };
@@ -104,6 +106,13 @@ describe('ShardsSounds', () => {
     expect(loudest(0)).toBe(0);
   });
 
+  it('beeps the saucer\'s morse at its pitch', () => {
+    const { fake, sounds } = makeSounds();
+    sounds.saucerBeep(0.07, -0.5);
+    expect(fake.pitches).toEqual([tuning.sound.saucerBeep.hz]);
+    expect(Math.max(...fake.volumes)).toBe(tuning.sound.saucerBeep.volume);
+  });
+
   it('plays nothing while sound is off', () => {
     const fake = fakeContext();
     const audio = new AudioOut(false, 1, () => fake.context);
@@ -112,6 +121,8 @@ describe('ShardsSounds', () => {
     sounds.shot();
     sounds.rockHit(0, true);
     sounds.shipExploded();
+    sounds.saucerBeep(0.1, 0);
+    sounds.saucerExploded();
     expect(fake.started).toBe(0);
   });
 });

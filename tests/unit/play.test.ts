@@ -4,6 +4,9 @@ import { Asteroid } from '../../src/game/asteroid/asteroid';
 import { Bullets } from '../../src/game/play/bullets';
 import { Rock, type RockMaterial, type RockSize } from '../../src/game/play/rock';
 import { Round, type RoundOptions, type ShipFlight } from '../../src/game/play/round';
+import { Saucer } from '../../src/game/play/saucer';
+import { Morse } from '../../src/game/play/morse';
+import { SeededRandom } from '../../src/core/random';
 import { Ship } from '../../src/game/play/ship';
 import { wrap } from '../../src/game/play/wrap';
 import { tuning } from '../../src/tuning';
@@ -247,6 +250,7 @@ function roundOptions(overrides: Partial<RoundOptions['round']> = {}): RoundOpti
     bullets: play.bullets,
     rocks: play.rocks,
     shape,
+    saucers: play.saucers,
     round: { ...play.round, ...overrides },
     invulnerableSeconds: play.invulnerable.seconds,
     celebrateSeconds: 2.2,
@@ -575,5 +579,123 @@ describe('Rocks bumping into each other', () => {
       round.update(STEP, still);
       expect(bumps).toBe(0);
     }
+  });
+});
+
+describe('Morse', () => {
+  it('times dots, dashes and gaps in units, and repeats', () => {
+    // E (.) then T (-): dot at 0, dash after a three-unit gap, then seven units before it repeats.
+    const morse = new Morse('. -', 0.1);
+    expect(morse.tones.map((t) => [t.at, t.seconds].map((v) => Math.round(v * 10)))).toEqual([[0, 1], [4, 3]]);
+    expect(morse.seconds).toBeCloseTo(1.4);
+    const started = morse.update(0.05);
+    expect(started).toHaveLength(1);
+    expect(morse.isOn).toBe(true);
+    morse.update(0.1);
+    expect(morse.isOn).toBe(false);
+    // On to 2.65 seconds: the dash, then both tones of the second repeat.
+    let count = started.length;
+    run(2.5, (dt) => (count += morse.update(dt).length));
+    expect(count).toBe(4);
+  });
+});
+
+describe('Saucer', () => {
+  it('comes in from one side, flies smooth circles, and leaves past the other side', () => {
+    const saucer = new Saucer(play.saucers, bounds, new SeededRandom(4));
+    const startSide = Math.sign(saucer.x);
+    expect(Math.abs(saucer.x)).toBeGreaterThan(bounds.halfWidth);
+    expect(saucer.loopSpeed).toBeGreaterThan(play.saucers.driftSpeed);
+    let onScreen = false;
+    let lastX = saucer.x;
+    let lastY = saucer.y;
+    let biggestStep = 0;
+    let turnsBack = 0;
+    let lastDx = 0;
+    run(30, (dt) => {
+      saucer.update(dt);
+      if (!saucer.active) return;
+      if (Math.abs(saucer.x) < bounds.halfWidth) onScreen = true;
+      const dx = saucer.x - lastX;
+      biggestStep = Math.max(biggestStep, Math.hypot(dx, saucer.y - lastY));
+      if (dx * lastDx < 0) turnsBack++;
+      lastDx = dx;
+      lastX = saucer.x;
+      lastY = saucer.y;
+    });
+    expect(onScreen).toBe(true);
+    expect(saucer.active).toBe(false);
+    expect(Math.sign(lastX)).toBe(-startSide);
+    // Smooth: no jumps. Circling: it doubles back on itself as it loops.
+    expect(biggestStep).toBeLessThan((saucer.loopSpeed + play.saucers.driftSpeed) * STEP * 1.1);
+    expect(turnsBack).toBeGreaterThan(4);
+  });
+});
+
+describe('Saucers in a round', () => {
+  /** A round on the saucers' first level, with the player in control, and a saucer arriving. */
+  function withSaucer(): Round {
+    const round = startPlaying(6);
+    round.level = play.saucers.fromLevel;
+    round.invulnerableLeft = 0;
+    // Keep one rock far away, so the level does not end.
+    onlyRock(round, rockAt(3, 5, { x: -12, y: -9, vx: 0, vy: 0 }));
+    run(play.saucers.gapSeconds.most + 0.1, (dt) => {
+      if (!round.saucer) round.update(dt, still);
+    });
+    // Then on until it is well onto the screen, with the ship out of its way.
+    round.ship.x = 12;
+    round.ship.y = -9;
+    const invulnerable = round.invulnerableLeft;
+    round.invulnerableLeft = 1000;
+    run(10, (dt) => {
+      const saucer = round.saucer;
+      if (saucer && Math.abs(saucer.x) > bounds.halfWidth - 2) round.update(dt, still);
+    });
+    round.invulnerableLeft = invulnerable;
+    return round;
+  }
+
+  it('does not come on the first level', () => {
+    const round = startPlaying(6);
+    round.invulnerableLeft = 1000;
+    onlyRock(round, rockAt(3, 5, { x: -12, y: -9, vx: 0, vy: 0 }));
+    run(play.saucers.gapSeconds.most + 1, (dt) => round.update(dt, still));
+    expect(round.saucer).toBeUndefined();
+  });
+
+  it('comes on later levels, and leaves on its own if nobody shoots it', () => {
+    const round = withSaucer();
+    expect(round.saucer).toBeDefined();
+    round.invulnerableLeft = 1000;
+    let left = 0;
+    round.saucerLeft.connect(() => left++);
+    run(30, (dt) => round.update(dt, still));
+    expect(left).toBeGreaterThan(0);
+  });
+
+  it('scores its points when shot down', () => {
+    const round = withSaucer();
+    const saucer = round.saucer!;
+    let destroyed = 0;
+    round.saucerDestroyed.connect(() => destroyed++);
+    const before = round.score;
+    // A bullet placed right on it.
+    round.bullets.fire(saucer.x, saucer.y, 1, 0, 0, 0);
+    round.update(STEP, still);
+    expect(destroyed).toBe(1);
+    expect(round.saucer).toBeUndefined();
+    expect(round.score).toBe(before + play.saucers.score);
+  });
+
+  it('destroys the ship, and itself, if they collide', () => {
+    const round = withSaucer();
+    let lost = 0;
+    round.shipDestroyed.connect(() => lost++);
+    round.ship.x = round.saucer!.x;
+    round.ship.y = round.saucer!.y;
+    round.update(STEP, still);
+    expect(lost).toBe(1);
+    expect(round.saucer).toBeUndefined();
   });
 });

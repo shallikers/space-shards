@@ -2,6 +2,7 @@ import { Signal } from '../../core/signal';
 import { SeededRandom } from '../../core/random';
 import { Bullets, type BulletSettings } from './bullets';
 import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings } from './rock';
+import { Saucer, type SaucerSettings } from './saucer';
 import { Ship, type ShipControls, type ShipSettings } from './ship';
 import type { PlayBounds } from './wrap';
 
@@ -36,6 +37,7 @@ export interface RoundOptions {
   readonly bullets: BulletSettings;
   readonly rocks: RockSettings;
   readonly shape: RockShapeSettings;
+  readonly saucers: SaucerSettings;
   readonly round: RoundSettings;
   /** How long the ship cannot be hurt after it arrives, in seconds. */
   readonly invulnerableSeconds: number;
@@ -144,6 +146,12 @@ export class Round {
   /** Two rocks bumped into each other and bounced apart. Strength is how fast they were closing, in units per second. */
   readonly rocksBumped = new Signal<{ readonly a: Rock; readonly b: Rock; readonly strength: number }>();
   readonly shipFired = new Signal();
+  /** A flying saucer came. */
+  readonly saucerArrived = new Signal<Saucer>();
+  /** The saucer was shot down, or rammed by the ship. */
+  readonly saucerDestroyed = new Signal<Saucer>();
+  /** The saucer left without being hit. */
+  readonly saucerLeft = new Signal<Saucer>();
   readonly shipDestroyed = new Signal<ShipLoss>();
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
   readonly shipLaunched = new Signal<ShipFlight>();
@@ -158,6 +166,8 @@ export class Round {
   readonly ship: Ship;
   readonly bullets: Bullets;
   readonly rocks: Rock[] = [];
+  /** The flying saucer on screen, if there is one. */
+  saucer: Saucer | undefined;
   score = 0;
   /** Ships left, including one in flight or in play. */
   lives: number;
@@ -169,6 +179,8 @@ export class Round {
   readonly #options: RoundOptions;
   readonly #random: SeededRandom;
   #timer = 0;
+  /** Seconds of play before the next saucer comes. */
+  #saucerWait: number;
   #flight = { fromX: 0, fromY: 0, fromAngle: 0 };
 
   constructor(seed: number, options: RoundOptions) {
@@ -177,6 +189,7 @@ export class Round {
     this.ship = new Ship(options.ship, options.bounds);
     this.bullets = new Bullets(options.bullets, options.bounds);
     this.lives = options.startingLives;
+    this.#saucerWait = this.#saucerGap();
   }
 
   /** Whether the ship is on screen: flying in, in play, or flying its celebration lap. */
@@ -229,10 +242,13 @@ export class Round {
     }
     this.bullets.update(seconds);
     for (const rock of this.rocks) rock.update(seconds);
+    this.#flySaucer(seconds);
     if (this.state === 'exploding' || this.state === 'launching' || this.state === 'arriving') this.#clearTheMiddle(seconds);
     this.#rocksMeetRocks();
     this.#bulletsMeetRocks();
+    this.#bulletsMeetSaucer();
     if (this.state === 'playing' && this.invulnerableLeft === 0) this.#shipMeetsRocks();
+    if (this.state === 'playing' && this.invulnerableLeft === 0) this.#shipMeetsSaucer();
     this.#advance(seconds);
   }
 
@@ -565,6 +581,12 @@ export class Round {
     const offset = rock.offsetTo(ship.x, ship.y);
     const distance = Math.hypot(offset.x, offset.y) || 1;
     this.#breakRock(rock, -offset.x / distance, -offset.y / distance);
+    this.#loseShip();
+  }
+
+  /** The ship is destroyed: one life fewer, then the next ship, or GAME OVER. */
+  #loseShip(): void {
+    const ship = this.ship;
     this.shipDestroyed.emit({ x: ship.x, y: ship.y, vx: ship.vx, vy: ship.vy });
     this.lives -= 1;
     if (this.lives <= 0) {
@@ -573,6 +595,65 @@ export class Round {
     } else {
       this.#enter('exploding');
     }
+  }
+
+  /** The wait before the next saucer, picked from the tuning range. */
+  #saucerGap(): number {
+    const { fewest, most } = this.#options.saucers.gapSeconds;
+    return this.#random.range(fewest, most);
+  }
+
+  /**
+   * Saucers visit from their first level on, one at a time, while the player
+   * has the ship and rocks remain. The wait counts only during play.
+   */
+  #flySaucer(seconds: number): void {
+    const settings = this.#options.saucers;
+    const saucer = this.saucer;
+    if (saucer) {
+      saucer.update(seconds);
+      if (!saucer.active) {
+        this.saucer = undefined;
+        this.saucerLeft.emit(saucer);
+      }
+      return;
+    }
+    if (this.state !== 'playing' || this.level < settings.fromLevel || this.rocks.length === 0) return;
+    this.#saucerWait -= seconds;
+    if (this.#saucerWait > 0) return;
+    this.#saucerWait = this.#saucerGap();
+    this.saucer = new Saucer(settings, this.#options.bounds, this.#random);
+    this.saucerArrived.emit(this.saucer);
+  }
+
+  #destroySaucer(saucer: Saucer): void {
+    saucer.active = false;
+    this.saucer = undefined;
+    this.saucerDestroyed.emit(saucer);
+  }
+
+  #bulletsMeetSaucer(): void {
+    const saucer = this.saucer;
+    if (!saucer) return;
+    const bullet = this.bullets.all.find((b) => b.active && saucer.touches(b.x, b.y));
+    if (!bullet) return;
+    bullet.active = false;
+    this.#destroySaucer(saucer);
+    this.#addScore(this.#options.saucers.score);
+  }
+
+  /** The ship ramming the saucer destroys both, and the saucer still scores. */
+  #shipMeetsSaucer(): void {
+    const saucer = this.saucer;
+    if (!saucer) return;
+    const ship = this.ship;
+    const cos = Math.cos(ship.angle);
+    const sin = Math.sin(ship.angle);
+    const hit = this.#options.ship.hitPoints.some(([x, y]) => saucer.touches(ship.x + x * cos - y * sin, ship.y + x * sin + y * cos));
+    if (!hit) return;
+    this.#destroySaucer(saucer);
+    this.#addScore(this.#options.saucers.score);
+    this.#loseShip();
   }
 
   /** Push rocks near the middle away, so the next ship has a safe space to arrive in. */
@@ -605,6 +686,9 @@ export class Round {
     this.rockBurst.clear();
     this.rockCrumbled.clear();
     this.rocksBumped.clear();
+    this.saucerArrived.clear();
+    this.saucerDestroyed.clear();
+    this.saucerLeft.clear();
     this.shipFired.clear();
     this.shipDestroyed.clear();
     this.gameOver.clear();

@@ -420,6 +420,10 @@ export const tuning = {
     },
     /** Rocks bumping together: a short, soft knock, louder the harder they meet. */
     rockBump: { seconds: 0.16, volume: 0.3, fullAt: 5 },
+    /** The saucer's morse beeps: a pure tone, heard from the side of the screen the saucer is on. */
+    saucerBeep: { hz: 1180, volume: 0.12 },
+    /** The saucer being shot down: a brighter, shorter crash than a rock's. */
+    saucerExplosion: { thumpHz: 90, cutoffHz: 1600, seconds: 0.9, volume: 0.8 },
     /** The ship's explosion: the longest, deepest rumble. */
     shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
   },
@@ -605,6 +609,32 @@ export const tuning = {
       look: 'glow' as 'flash' | 'shield' | 'glow',
       /** Colour of the shield and the glow. */
       colour: 0xffd24a,
+    },
+
+    /** Flying saucers: rare, worth a lot, and gone if not shot. See docs/design.md section 6. */
+    saucers: {
+      /** The first level saucers visit. */
+      fromLevel: 2,
+      /** The wait before each saucer comes, in seconds of play, picked between these. */
+      gapSeconds: { fewest: 14, most: 24 },
+      /** Points for shooting one down: ten small rocks' worth. */
+      score: 1000,
+      /** Its size for hitting things, and for drawing: the radius of its disc. */
+      radius: 0.8,
+      /** The radius of the circles it flies. */
+      loopRadius: 3,
+      /** How long each circle takes, in seconds. */
+      loopSeconds: 2.4,
+      /** How fast it drifts across the screen as it circles. It takes about 12 seconds to cross. */
+      driftSpeed: 2.8,
+      /** How fast it spins about its middle, in turns per second. */
+      spinSpeed: 0.8,
+      /** Its morse message, in dots and dashes: SHARDS. Its lights blink and it beeps in time. */
+      morse: '... .... .- .-. -.. ...',
+      /** How long one morse dot lasts, in seconds. */
+      morseUnit: 0.07,
+      /** Colours: a silver disc, a dark band round the rim, a cyan dome, and pink lights. */
+      look: { hull: 0xb8c2cc, band: 0x3a4a5e, dome: 0x5fe8ff, lights: 0xff4fa8, lightCount: 8, tilt: 62 },
     },
 
     round: {

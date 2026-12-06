@@ -105,13 +105,14 @@ const shell = new Shell({
   tagline: 'POWERED BY AI',
   startingLives: tuning.lives.count,
   makeGame: () => {
-    const { ship, bullets, rocks, debris, round } = tuning.play;
+    const { ship, bullets, rocks, debris, round, saucers } = tuning.play;
     const { largeRadius: _large, ...shape } = tuning.rock;
     return new ShardsGame(kit, input, seedFromAddress(), {
       ship: { ...ship, hitPoints: ship.hitPoints.map(([x, y]): [number, number] => [x * tuning.ship.length, y * tuning.ship.length]) },
       bullets,
       rocks,
       shape,
+      saucers,
       round,
       invulnerableSeconds: tuning.play.invulnerable.seconds,
       celebrateSeconds: CELEBRATE_SECONDS,
@@ -134,6 +135,8 @@ const shell = new Shell({
       },
       debris,
       explosion: tuning.play.explosion,
+      saucer: { ...saucers.look, radius: saucers.radius, morse: saucers.morse, morseUnit: saucers.morseUnit },
+      pointsHeight: tuning.shell.headingHeight * 0.5,
       headingHeight: tuning.shell.headingHeight,
     }, sounds);
   },
