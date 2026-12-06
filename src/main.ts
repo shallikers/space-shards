@@ -27,8 +27,10 @@ const frame = new ArcadeFrame(document.body, canvas, {
   ...tuning.frame,
   rockSettings: tuning.rock,
 });
-// The letters fly in as the game starts. Later, this will happen when the player is told to get ready.
+// The letters fly in as the game starts, then pulse slowly. Later, the game will trigger these:
+// the fly-in when the player is told to get ready, and the pulse while the player is playing.
 frame.flyIn();
+frame.setPulsing(true);
 
 // A testing aid: with ?debug in the address, tests and play-testers can make the frame fly in or shake.
 if (new URLSearchParams(window.location.search).has('debug')) {

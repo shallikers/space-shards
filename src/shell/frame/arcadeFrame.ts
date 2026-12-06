@@ -62,6 +62,16 @@ export class ArcadeFrame {
     this.#art.shake();
   }
 
+  /** Shrink the letters into the distance and bring them back. */
+  recede(): void {
+    this.#art.recede();
+  }
+
+  /** Start or stop the letters' slow pulse, for example while the player is playing. */
+  setPulsing(on: boolean): void {
+    this.#art.setPulsing(on);
+  }
+
   /** True while the letters are still flying in. */
   get isFlying(): boolean {
     return this.#art.isFlying;

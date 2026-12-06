@@ -1,7 +1,12 @@
 import {
   AmbientLight,
+  BufferGeometry,
+  Color,
   DirectionalLight,
+  DoubleSide,
+  Float32BufferAttribute,
   Mesh,
+  MeshBasicMaterial,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
@@ -13,6 +18,7 @@ import { Asteroid, type AsteroidSettings } from '../../game/asteroid/asteroid';
 import { AsteroidView } from '../../game/asteroid/asteroidView';
 import { FrameLetter, type FrameLetterMotion } from './letters/frameLetter';
 import { FrameLetterView, type LetterLook } from './letters/frameLetterView';
+import { bevelFaces } from './bevel';
 import { MAX_RINGS, pointOnRing, type RingSettings } from './rings';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
 
@@ -35,6 +41,21 @@ export interface FrameArtSettings {
   readonly letters: LetterLook & FrameLetterMotion & {
     /** The pause between one letter starting to fly in and the next, in seconds. */
     readonly flyInStagger: number;
+    /** The pause between one letter starting to recede and the next, in seconds. */
+    readonly recedeStagger: number;
+  };
+  /** The cabinet's plastic, and the light falling on it. */
+  readonly plastic: {
+    /** Where the light comes from, in degrees, anticlockwise from the right: 135 is the upper left. */
+    readonly lightAngle: number;
+    /** How much brighter the plastic is towards the light, and darker away from it. 0 means even. */
+    readonly sheen: number;
+    /** Width of the bevelled edge round the play area, in frame units. */
+    readonly bevelWidth: number;
+    /** Colour of the bevel where it faces away from the light. */
+    readonly bevelShadow: number;
+    /** Colour of the bevel where it faces the light. */
+    readonly bevelHighlight: number;
   };
   readonly background: {
     /** Colour at the top of the starfield. */
@@ -48,6 +69,10 @@ export interface FrameArtSettings {
   };
   readonly rings: RingSettings;
   readonly rocks: readonly FrameRock[];
+  /** How fast the rocks drift round the innermost ring, in degrees per second. Outer rings drift more slowly. */
+  readonly rockDriftSpeed: number;
+  /** Colour of the rocks in the frame, so they stand apart from the rocks in play. */
+  readonly rockColour: number;
   /** Settings for the rocks shown in the frame, apart from their size. */
   readonly rockSettings: Omit<AsteroidSettings, 'radius'>;
 }
@@ -68,7 +93,7 @@ export class FrameArt {
   readonly #settings: FrameArtSettings;
   readonly #letters: { left: FrameLetter[]; right: FrameLetter[] };
   readonly #letterViews: FrameLetterView[] = [];
-  readonly #rocks: { rock: Asteroid; view: AsteroidView }[] = [];
+  readonly #rocks: { rock: Asteroid; view: AsteroidView; ring: number; angle: number; speed: number }[] = [];
   readonly #background: ShaderMaterial;
   readonly #timer = new Timer();
   readonly #width: number;
@@ -87,7 +112,7 @@ export class FrameArt {
     if (settings.rings.radii.length > MAX_RINGS) {
       throw new Error(`The frame can draw up to ${MAX_RINGS} rings, but ${settings.rings.radii.length} are set`);
     }
-    this.#background = makeBackground(settings.background, settings.rings, this.#width);
+    this.#background = makeBackground(settings.background, settings.rings, settings.plastic, this.#width);
     const backdrop = new Mesh(new PlaneGeometry(this.#width, FRAME_HEIGHT), this.#background);
     backdrop.position.z = -20;
     this.#scene.add(backdrop);
@@ -97,17 +122,22 @@ export class FrameArt {
     key.position.set(0, 1, 1.5);
     this.#scene.add(key, new AmbientLight(0xffffff, 0.45));
 
+    const innermost = Math.min(...settings.rings.radii);
     for (const placed of settings.rocks) {
       const rock = new Asteroid(placed.seed, { ...settings.rockSettings, radius: placed.radius });
-      const view = new AsteroidView(rock);
-      const { x, y } = pointOnRing(settings.rings, placed.ring, placed.angle);
-      // Behind the letters, in front of the rings.
-      view.object.position.set(x, y, -8);
+      const view = new AsteroidView(rock, settings.rockColour);
+      // Behind the bevel and the letters, in front of the rings.
+      view.object.position.z = -8;
       this.#scene.add(view.object);
-      this.#rocks.push({ rock, view });
+      // Like moons, rocks on bigger rings travel more slowly.
+      const ringRadius = settings.rings.radii[placed.ring] ?? innermost;
+      const speed = settings.rockDriftSpeed * Math.pow(innermost / ringRadius, 1.5);
+      this.#rocks.push({ rock, view, ring: placed.ring, angle: placed.angle, speed });
     }
+    this.#placeRocks();
 
     const layout = layoutScreen(this.#width, FRAME_HEIGHT, settings.screen);
+    this.#scene.add(makeBevel(layout.playArea, settings.plastic, this.#toFrame.bind(this)));
     this.#letters = {
       left: this.#makeWord(settings.leftWord, layout.leftWord, 1, 1),
       right: this.#makeWord(settings.rightWord, layout.rightWord, 1000, -1),
@@ -126,6 +156,18 @@ export class FrameArt {
   /** Shake every letter, for example when the player's ship is destroyed. */
   shake(): void {
     for (const letter of [...this.#letters.left, ...this.#letters.right]) letter.shake();
+  }
+
+  /** Shrink every letter into the distance and bring it back, one after another down each word. */
+  recede(): void {
+    const stagger = this.#settings.letters.recedeStagger;
+    this.#letters.left.forEach((letter, i) => letter.recede(i * stagger));
+    this.#letters.right.forEach((letter, i) => letter.recede(i * stagger));
+  }
+
+  /** Start or stop the letters' slow pulse, for example while the player is playing. */
+  setPulsing(on: boolean): void {
+    for (const letter of [...this.#letters.left, ...this.#letters.right]) letter.setPulsing(on);
   }
 
   /** True while any letter is still flying in. */
@@ -149,14 +191,25 @@ export class FrameArt {
   #step(seconds: number, now: number): void {
     const time = this.#background.uniforms['uTime'];
     if (time) time.value = now;
-    for (const { rock, view } of this.#rocks) {
-      rock.update(seconds);
-      view.update();
+    for (const placed of this.#rocks) {
+      placed.angle = (placed.angle + placed.speed * seconds) % 360;
+      placed.rock.update(seconds);
+      placed.view.update();
     }
+    this.#placeRocks();
     for (const letter of [...this.#letters.left, ...this.#letters.right]) letter.update(seconds);
     for (const view of this.#letterViews) view.update();
     this.#renderer.render(this.#scene, this.#camera);
     this.canvas.dataset['frames'] = String(Number(this.canvas.dataset['frames'] ?? 0) + 1);
+  }
+
+  /** Put each rock at its current place on its ring. */
+  #placeRocks(): void {
+    for (const { view, ring, angle } of this.#rocks) {
+      const { x, y } = pointOnRing(this.#settings.rings, ring, angle);
+      view.object.position.x = x;
+      view.object.position.y = y;
+    }
   }
 
   /** Place one letter per line, spread evenly from the top of the column to the bottom. */
@@ -168,7 +221,7 @@ export class FrameArt {
     const step = letters.length > 1 ? (column.height - height) / (letters.length - 1) : 0;
     return letters.map((char, i) => {
       const rest = this.#toFrame(centreX, top + i * step);
-      const letter = new FrameLetter(char, rest, this.#settings.letters, seed + i);
+      const letter = new FrameLetter(char, rest, this.#settings.letters, seed + i, i);
       const view = new FrameLetterView(letter, this.#settings.letters, facing);
       this.#scene.add(view.object);
       this.#letterViews.push(view);
@@ -182,12 +235,47 @@ export class FrameArt {
   }
 }
 
+/** The bevelled edge round the play area, as four flat-shaded strips. */
+function makeBevel(
+  playArea: Rect,
+  plastic: FrameArtSettings['plastic'],
+  toFrame: (x: number, y: number) => { x: number; y: number },
+): Mesh {
+  const shadow = new Color(plastic.bevelShadow);
+  const highlight = new Color(plastic.bevelHighlight);
+  const positions: number[] = [];
+  const colours: number[] = [];
+  for (const face of bevelFaces(playArea, plastic.bevelWidth, plastic.lightAngle)) {
+    const colour = shadow.clone().lerp(highlight, face.shade);
+    const corners = face.corners.map(([x, y]) => toFrame(x, y));
+    // Two triangles make the four-cornered strip.
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      const corner = corners[index];
+      if (!corner) continue;
+      positions.push(corner.x, corner.y, 0);
+      colours.push(colour.r, colour.g, colour.b);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  const bevel = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
+  // In front of the rocks, so they slide under it, and behind the letters.
+  bevel.position.z = -2;
+  return bevel;
+}
+
 /**
  * The background: a gradient from top to bottom, small stars that twinkle
  * gently, and the sweeping rings. It works in frame units, so the rings drawn
  * here line up with the rocks placed by pointOnRing.
  */
-function makeBackground(settings: FrameArtSettings['background'], rings: RingSettings, width: number): ShaderMaterial {
+function makeBackground(
+  settings: FrameArtSettings['background'],
+  rings: RingSettings,
+  plastic: FrameArtSettings['plastic'],
+  width: number,
+): ShaderMaterial {
   const colour = (hex: number): [number, number, number] => [
     ((hex >> 16) & 255) / 255,
     ((hex >> 8) & 255) / 255,
@@ -210,6 +298,8 @@ function makeBackground(settings: FrameArtSettings['background'], rings: RingSet
       uRingWidth: { value: rings.lineWidth },
       uRingColour: { value: colour(rings.colour) },
       uRingBrightness: { value: rings.brightness },
+      uLight: { value: [Math.cos((plastic.lightAngle * Math.PI) / 180), Math.sin((plastic.lightAngle * Math.PI) / 180)] },
+      uSheen: { value: plastic.sheen },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -234,6 +324,8 @@ function makeBackground(settings: FrameArtSettings['background'], rings: RingSet
       uniform float uRingWidth;
       uniform vec3 uRingColour;
       uniform float uRingBrightness;
+      uniform vec2 uLight;
+      uniform float uSheen;
       varying vec2 vUv;
 
       float hash(vec2 p) {
@@ -274,6 +366,9 @@ function makeBackground(settings: FrameArtSettings['background'], rings: RingSet
           float glow = smoothstep(uRingWidth * 6.0, 0.0, gap) * 0.35;
           colour += uRingColour * (line + glow) * streak * uRingBrightness;
         }
+
+        // The plastic catches the light: brighter towards the light, darker away from it.
+        colour *= 1.0 + uSheen * dot((vUv - 0.5) * 2.0, uLight);
 
         gl_FragColor = vec4(colour, 1.0);
       }

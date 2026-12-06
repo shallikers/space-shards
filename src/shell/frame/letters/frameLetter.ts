@@ -12,20 +12,33 @@ export interface FrameLetterMotion {
   readonly shakeDistance: number;
   /** How far a letter tilts at the start of a shake, in radians. */
   readonly shakeTilt: number;
+  /** How long a letter takes to shrink into the distance and come back, in seconds. */
+  readonly recedeSeconds: number;
+  /** How small a letter gets at the furthest point, as a share of its size. */
+  readonly recedeSmallest: number;
+  /** How much a letter swells and shrinks while pulsing, as a share of its size. */
+  readonly pulseAmount: number;
+  /** How long one slow pulse takes, from large to small and back, in seconds. */
+  readonly pulseSeconds: number;
+  /** How far each letter's pulse lags the one before it, as a share of a pulse. */
+  readonly pulseLag: number;
 }
 
-/** Where a letter is drawn right now, in frame units, and its tilt in radians. */
+/** Where a letter is drawn right now, in frame units, its tilt in radians, and its size as a share of normal. */
 export interface LetterPose {
   readonly x: number;
   readonly y: number;
   readonly tilt: number;
+  readonly scale: number;
 }
 
 /**
  * One letter of the frame's lettering: its rules, with no drawing.
  *
  * A letter has a resting place. It can fly in to that place from a starting
- * point off the screen, and it can shake. Its view reads its pose each frame.
+ * point off the screen, shake, shrink into the distance and come back, and
+ * pulse slowly. These can run at the same time. Its view reads its pose each
+ * frame.
  */
 export class FrameLetter {
   readonly letter: string;
@@ -38,14 +51,24 @@ export class FrameLetter {
   #flyWait = 0;
   #flyElapsed = 0;
   #shakeLeft = 0;
+  #recedeWait = 0;
+  #recedeElapsed: number | null = null;
+  #pulsing = false;
+  #pulseClock = 0;
+  readonly #order: number;
   #pose: LetterPose;
 
-  constructor(letter: string, rest: { x: number; y: number }, motion: FrameLetterMotion, seed: number) {
+  /**
+   * @param order The letter's place in its word, counting from 0. It sets how
+   *   far the letter's pulse lags behind the first letter's.
+   */
+  constructor(letter: string, rest: { x: number; y: number }, motion: FrameLetterMotion, seed: number, order = 0) {
     this.letter = letter;
     this.rest = { ...rest };
     this.#motion = motion;
     this.#random = new SeededRandom(seed);
-    this.#pose = { x: rest.x, y: rest.y, tilt: 0 };
+    this.#order = order;
+    this.#pose = { x: rest.x, y: rest.y, tilt: 0, scale: 1 };
   }
 
   /** Where the letter is drawn right now. */
@@ -66,12 +89,29 @@ export class FrameLetter {
     this.#flyFrom = { ...from };
     this.#flyWait = waitSeconds;
     this.#flyElapsed = 0;
-    this.#pose = { x: from.x, y: from.y, tilt: this.#pose.tilt };
+    this.#pose = { ...this.#pose, x: from.x, y: from.y };
   }
 
   /** Start shaking. A new shake replaces one already running. */
   shake(): void {
     this.#shakeLeft = this.#motion.shakeSeconds;
+  }
+
+  /** Shrink into the distance and come back, after waiting a moment. */
+  recede(waitSeconds: number): void {
+    this.#recedeWait = waitSeconds;
+    this.#recedeElapsed = 0;
+  }
+
+  /** True while the letter is shrinking away or coming back, including any wait before it starts. */
+  get isReceding(): boolean {
+    return this.#recedeElapsed !== null;
+  }
+
+  /** Start or stop the slow pulse. When stopped, the letter returns to its normal size. */
+  setPulsing(on: boolean): void {
+    this.#pulsing = on;
+    if (!on) this.#pulseClock = 0;
   }
 
   /** Move the letter on by the time passed since the last update, in seconds. */
@@ -103,7 +143,28 @@ export class FrameLetter {
       tilt = (this.#random.next() * 2 - 1) * this.#motion.shakeTilt * strength;
     }
 
-    this.#pose = { x, y, tilt };
+    let scale = 1;
+    if (this.#recedeElapsed !== null) {
+      if (this.#recedeWait > 0) {
+        this.#recedeWait -= seconds;
+        if (this.#recedeWait < 0) this.#recedeElapsed = -this.#recedeWait;
+      } else {
+        this.#recedeElapsed += seconds;
+      }
+      const t = this.#recedeWait > 0 ? 0 : Math.min(1, this.#recedeElapsed / this.#motion.recedeSeconds);
+      // Smoothly out to the smallest size at the halfway point, and smoothly back.
+      const away = (1 - Math.cos(t * Math.PI * 2)) / 2;
+      scale *= 1 - (1 - this.#motion.recedeSmallest) * away;
+      if (t >= 1) this.#recedeElapsed = null;
+    }
+
+    if (this.#pulsing) {
+      this.#pulseClock += seconds;
+      const turn = this.#pulseClock / this.#motion.pulseSeconds - this.#order * this.#motion.pulseLag;
+      scale *= 1 + this.#motion.pulseAmount * Math.sin(turn * Math.PI * 2);
+    }
+
+    this.#pose = { x, y, tilt, scale };
   }
 }
 

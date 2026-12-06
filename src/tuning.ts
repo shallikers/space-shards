@@ -54,6 +54,32 @@ export const tuning = {
       shakeDistance: 0.12,
       /** How far a letter tilts at the start of a shake, in radians. */
       shakeTilt: 0.15,
+      /** How long a letter takes to shrink into the distance and come back, in seconds. */
+      recedeSeconds: 1.6,
+      /** The pause between one letter starting to recede and the next, in seconds. */
+      recedeStagger: 0.12,
+      /** How small a letter gets at its furthest, as a share of its size. */
+      recedeSmallest: 0.05,
+      /** How much a letter swells and shrinks while pulsing, as a share of its size. */
+      pulseAmount: 0.06,
+      /** How long one slow pulse takes, from large to small and back, in seconds. */
+      pulseSeconds: 4,
+      /** How far each letter's pulse lags the one before, as a share of a pulse. Makes a slow wave down each word. */
+      pulseLag: 0.12,
+    },
+
+    /** The cabinet's plastic, and the light falling on it. */
+    plastic: {
+      /** Where the light comes from, in degrees, anticlockwise from the right: 135 is the upper left. */
+      lightAngle: 135,
+      /** How much brighter the plastic is towards the light, and darker away from it. 0 means even. */
+      sheen: 0.22,
+      /** Width of the bevelled edge round the play area. */
+      bevelWidth: 0.16,
+      /** Colour of the bevel where it faces away from the light. */
+      bevelShadow: 0x0d0618,
+      /** Colour of the bevel where it faces the light. */
+      bevelHighlight: 0x8f78c4,
     },
 
     background: {
@@ -93,13 +119,19 @@ export const tuning = {
      * it, in degrees. Each tumbles at its rest spin.
      */
     rocks: [
-      { seed: 3, radius: 0.55, ring: 2, angle: 225 },
-      { seed: 100, radius: 0.38, ring: 0, angle: 192 },
-      { seed: 2024, radius: 0.45, ring: 3, angle: 163 },
-      { seed: 9, radius: 0.6, ring: 1, angle: 42 },
-      { seed: 42, radius: 0.36, ring: 3, angle: 12 },
-      { seed: 7, radius: 0.42, ring: 2, angle: 333 },
+      { seed: 3, radius: 0.4, ring: 2, angle: 225 },
+      { seed: 100, radius: 0.36, ring: 0, angle: 192 },
+      { seed: 2024, radius: 0.4, ring: 3, angle: 163 },
+      { seed: 9, radius: 0.42, ring: 1, angle: 42 },
+      { seed: 42, radius: 0.34, ring: 3, angle: 12 },
+      { seed: 7, radius: 0.38, ring: 2, angle: 333 },
     ],
+
+    /** How fast the rocks drift round the innermost ring, in degrees per second. Outer rings drift more slowly. */
+    rockDriftSpeed: 3,
+
+    /** Colour of the rocks in the frame: dusky violet, so they sit back behind the game. */
+    rockColour: 0x55477a,
   },
 
 

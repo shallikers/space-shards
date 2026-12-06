@@ -46,9 +46,10 @@ export class FrameLetterView {
 
   /** Copy the letter's current pose into the drawing. Call once per frame. */
   update(): void {
-    const { x, y, tilt } = this.#letter.pose;
+    const { x, y, tilt, scale } = this.#letter.pose;
     this.object.position.set(x, y, 0);
     this.object.rotation.z = tilt;
+    this.object.scale.setScalar(scale);
   }
 }
 

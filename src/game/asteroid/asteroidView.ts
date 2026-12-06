@@ -6,6 +6,8 @@ import type { Asteroid } from './asteroid';
  * then copies the rock's facing on every frame.
  *
  * The material is a placeholder until the art test settles the rocks' look.
+ * A different colour can be passed in, for example for rocks shown as
+ * decoration in the frame, so they stand apart from the rocks in play.
  */
 export class AsteroidView {
   /** The three.js object to add to a scene. */
@@ -13,10 +15,10 @@ export class AsteroidView {
   readonly #asteroid: Asteroid;
   readonly #mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
 
-  constructor(asteroid: Asteroid) {
+  constructor(asteroid: Asteroid, colour = 0x8c8c8c) {
     this.#asteroid = asteroid;
     this.#mesh = new Mesh(buildGeometry(asteroid), new MeshStandardMaterial({
-      color: 0x8c8c8c,
+      color: colour,
       roughness: 0.9,
       metalness: 0,
       flatShading: true,
