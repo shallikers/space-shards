@@ -280,8 +280,13 @@ export const tuning = {
     count: 3,
     /** Distance between the ships, as a multiple of a ship's length. */
     spacing: 1.25,
-    /** How far each ship tips back, in radians, so its top catches the light. */
-    tip: 0.35,
+    /** How far each ship leans to the right of upright, in degrees. */
+    lean: 30,
+    /**
+     * Each ship spins slowly about its own long axis, at its own speed within
+     * this range, in turns per second. The same range as the rocks' rest spin.
+     */
+    spinSpeed: { slowest: 0.03, fastest: 0.1 },
   },
 
   /** The rocks drifting slowly behind the menu. */

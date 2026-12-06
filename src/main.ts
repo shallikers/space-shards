@@ -45,7 +45,8 @@ const frame = new ArcadeFrame(document.body, canvas, {
     makeIcon: () => new ShipModel(tuning.ship),
     size: lifeSize,
     spacing: lifeSize * tuning.lives.spacing,
-    tip: tuning.lives.tip,
+    lean: tuning.lives.lean,
+    spinSpeed: tuning.lives.spinSpeed,
   },
 });
 frame.setLives(tuning.lives.count);

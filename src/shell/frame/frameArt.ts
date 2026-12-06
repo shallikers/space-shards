@@ -4,6 +4,7 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  Group,
   Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
@@ -112,8 +113,10 @@ export interface FrameArtSettings {
     readonly size: number;
     /** Distance from one icon's centre to the next, in frame units. */
     readonly spacing: number;
-    /** How far each icon tips back, in radians, so its top catches the light. */
-    readonly tip: number;
+    /** How far each icon leans to the right of upright, in degrees. */
+    readonly lean: number;
+    /** Each icon spins about its own long axis at its own speed, within this range, in turns per second. */
+    readonly spinSpeed: { readonly slowest: number; readonly fastest: number };
   };
   /** The score, at the top right, its digits on rolling number wheels. */
   readonly score: {
@@ -172,7 +175,7 @@ export class FrameArt {
   readonly #cornerText = new Map<FrameCorner, TextView>();
   readonly #score: Counter;
   readonly #highScore: Counter;
-  #lifeIcons: FrameLifeIcon[] = [];
+  #lifeIcons: { icon: FrameLifeIcon; holder: Group; speed: number }[] = [];
   #disposed = false;
 
   constructor(settings: FrameArtSettings) {
@@ -273,8 +276,8 @@ export class FrameArt {
    * centred above the right-hand word.
    */
   setLives(count: number): void {
-    for (const icon of this.#lifeIcons) {
-      this.#scene.remove(icon.object);
+    for (const { icon, holder } of this.#lifeIcons) {
+      this.#scene.remove(holder);
       icon.dispose();
     }
     const { lives, plastic } = this.#settings;
@@ -282,13 +285,21 @@ export class FrameArt {
     const middle = (this.#layout.playArea.y - plastic.bevelWidth) / 2;
     const centre = this.#toFrame(column.x + column.width / 2, middle);
     const total = Math.max(0, Math.floor(count));
+    const { slowest, fastest } = lives.spinSpeed;
     this.#lifeIcons = Array.from({ length: total }, (_, i) => {
       const icon = lives.makeIcon();
-      icon.object.position.set(centre.x + (i - (total - 1) / 2) * lives.spacing, centre.y, 0);
-      icon.object.scale.setScalar(lives.size);
-      icon.object.rotation.x = -lives.tip;
-      this.#scene.add(icon.object);
-      return icon;
+      // The holder leans the icon; the icon spins inside it, about its own long axis.
+      const holder = new Group();
+      holder.position.set(centre.x + (i - (total - 1) / 2) * lives.spacing, centre.y, 0);
+      holder.rotation.z = (-lives.lean * Math.PI) / 180;
+      holder.scale.setScalar(lives.size);
+      holder.add(icon.object);
+      // Each starts at a different angle and turns at a different speed, so they never spin together.
+      icon.object.rotation.y = i * 2.4;
+      const share = total > 1 ? i / (total - 1) : 0.5;
+      const speed = slowest + (fastest - slowest) * ((share * 0.618 + 0.3) % 1);
+      this.#scene.add(holder);
+      return { icon, holder, speed };
     });
   }
 
@@ -385,7 +396,7 @@ export class FrameArt {
     for (const { rider } of this.#riders) rider.dispose();
     for (const view of this.#letterViews) view.dispose();
     for (const view of this.#cornerText.values()) view.dispose();
-    for (const icon of this.#lifeIcons) icon.dispose();
+    for (const { icon } of this.#lifeIcons) icon.dispose();
     for (const counter of [this.#score, this.#highScore]) {
       counter.drums.dispose();
       counter.text.dispose();
@@ -406,6 +417,7 @@ export class FrameArt {
     }
     this.#placeRiders();
     for (const letter of this.#allLetters) letter.update(seconds);
+    for (const { icon, speed } of this.#lifeIcons) icon.object.rotation.y += speed * Math.PI * 2 * seconds;
     for (const counter of [this.#score, this.#highScore]) {
       counter.wheels.update(seconds);
       counter.drums.update();
