@@ -489,7 +489,7 @@ export const tuning = {
        * rock gets its own colour within the range. Add ?rocks=grey (or
        * earth or mineral) to the address to try each.
        */
-      palette: 'earth' as RockPalette,
+      palette: 'mineral' as RockPalette,
       palettes: {
         /** Cool to warm greys: close to the original grey rocks. */
         grey: [0x6e7076, 0x8c8c8c, 0x9a958b],
