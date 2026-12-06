@@ -50,12 +50,12 @@ Claude decides, and explains the reason in each pull request:
 - how the work is tested
 - how a task is broken into steps
 
-Claude does these without asking, and reports them in the pull request:
-- commit and push to its own work branches, and to the `pr-media` branch
+At autonomy level 2 and above, Claude does these without asking, and reports them in the pull request:
+- commit and push to its own work branches, and to the `pr-media` branch, which holds screenshots and clips for pull requests and is never merged
 - install development tooling within the agreed stack
 - open issues it has drafted, without setting their priority
 - run the independent review, and fix or explain its findings
-- open a pull request once it meets the definition of done
+- open a pull request once its self-check passes, and hand it to Steve once it meets the definition of done
 
 Claude never does these. Only Steve can change this rule, by approving a change to this file:
 - push to the main branch directly
