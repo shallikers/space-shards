@@ -53,6 +53,27 @@ export interface ShardsSoundSettings {
   readonly saucerBeep: { readonly hz: number; readonly volume: number };
   readonly saucerExplosion: Rumble;
   readonly shipExplosion: Rumble;
+  /** How every rumble is shaped. */
+  readonly rumble: RumbleShape;
+}
+
+/** The shape shared by every rumble, from the tuning file. */
+export interface RumbleShape {
+  /** The thump starts this many times its pitch, and falls to its pitch. */
+  readonly thumpRise: number;
+  /** The share of the rumble the thump's pitch takes to fall. */
+  readonly thumpFall: number;
+  /** The share of the rumble the thump takes to fade out. */
+  readonly thumpFade: number;
+  /** The noise's brightness falls to this share of its start, so it darkens as it fades. */
+  readonly darken: number;
+  /** How sharply the noise filter rings at its cutoff. Higher is more of a whistle. */
+  readonly filterQ: number;
+}
+
+/** The value for a rock size, from a list of one value per size. A short list repeats its last value. */
+function perSize(values: readonly number[], size: number): number {
+  return values[Math.min(size, values.length - 1)] ?? 0;
 }
 
 /** The quietest a sound fades to before it stops. Fades are exponential, so they cannot reach zero. */
@@ -104,9 +125,9 @@ export class ShardsSounds implements GameSounds {
     const louder = broken ? hit.breakLouder : 1;
     const longer = broken ? hit.breakLonger : 1;
     this.#rumble({
-      thumpHz: hit.thumpHz[size] ?? 80,
-      cutoffHz: hit.cutoffHz[size] ?? 400,
-      seconds: (hit.seconds[size] ?? 0.3) * longer,
+      thumpHz: perSize(hit.thumpHz, size),
+      cutoffHz: perSize(hit.cutoffHz, size),
+      seconds: perSize(hit.seconds, size) * longer,
       volume: Math.min(1, hit.volume * louder),
     });
   }
@@ -114,8 +135,8 @@ export class ShardsSounds implements GameSounds {
   rockBump(size: RockSize, strength: number): void {
     const { rockHit, rockBump } = this.#settings;
     this.#rumble({
-      thumpHz: rockHit.thumpHz[size] ?? 80,
-      cutoffHz: rockHit.cutoffHz[size] ?? 400,
+      thumpHz: perSize(rockHit.thumpHz, size),
+      cutoffHz: perSize(rockHit.cutoffHz, size),
       seconds: rockBump.seconds,
       volume: rockBump.volume * Math.min(1, strength / rockBump.fullAt),
     });
@@ -158,6 +179,7 @@ export class ShardsSounds implements GameSounds {
     const { context, destination } = out;
     const now = context.currentTime;
     const end = now + seconds;
+    const shape = this.#settings.rumble;
 
     // The noise: white noise through a low-pass filter whose cutoff falls, so it darkens as it fades.
     const noise = context.createBufferSource();
@@ -165,22 +187,22 @@ export class ShardsSounds implements GameSounds {
     noise.loop = true;
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.Q.value = 1.5;
+    filter.Q.value = shape.filterQ;
     filter.frequency.setValueAtTime(cutoffHz, now);
-    filter.frequency.exponentialRampToValueAtTime(cutoffHz * 0.4, end);
+    filter.frequency.exponentialRampToValueAtTime(cutoffHz * shape.darken, end);
     const noiseGain = context.createGain();
     noiseGain.gain.setValueAtTime(volume, now);
     noiseGain.gain.exponentialRampToValueAtTime(SILENCE, end);
     noise.connect(filter).connect(noiseGain).connect(destination);
 
-    // The thump: a sine wave that drops in pitch, gone in under half the rumble.
+    // The thump: a sine wave that drops in pitch, gone early in the rumble.
     const thump = context.createOscillator();
     thump.type = 'sine';
-    thump.frequency.setValueAtTime(thumpHz * 1.5, now);
-    thump.frequency.exponentialRampToValueAtTime(thumpHz, now + seconds * 0.4);
+    thump.frequency.setValueAtTime(thumpHz * shape.thumpRise, now);
+    thump.frequency.exponentialRampToValueAtTime(thumpHz, now + seconds * shape.thumpFall);
     const thumpGain = context.createGain();
     thumpGain.gain.setValueAtTime(volume, now);
-    thumpGain.gain.exponentialRampToValueAtTime(SILENCE, now + seconds * 0.6);
+    thumpGain.gain.exponentialRampToValueAtTime(SILENCE, now + seconds * shape.thumpFade);
     thump.connect(thumpGain).connect(destination);
 
     noise.start(now, Math.random());

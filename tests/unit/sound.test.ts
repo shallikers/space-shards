@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AmbientMusic, noteHz } from '../../src/core/ambientMusic';
 import { AudioOut } from '../../src/core/audio';
-import { ShardsSounds } from '../../src/game/sound/shardsSounds';
+import { ShardsSounds, type GameSounds } from '../../src/game/sound/shardsSounds';
+import { cueSounds } from '../../src/game/sound/soundCues';
+import { Signal } from '../../src/core/signal';
+import type { RockSize } from '../../src/game/play/rock';
 import { tuning } from '../../src/tuning';
 
 /** A stand-in for the browser's audio context that records the pitches and volumes set on it. */
@@ -175,5 +178,53 @@ describe('AmbientMusic', () => {
     music.update();
     expect(fake.started).toBe(0);
     expect(music.chordsPlayed).toBe(0);
+  });
+});
+
+describe('cueSounds', () => {
+  function recorder(): { sounds: GameSounds; heard: string[] } {
+    const heard: string[] = [];
+    return {
+      heard,
+      sounds: {
+        shot: () => heard.push('shot'),
+        rockHit: (size, broken) => heard.push(`rock ${size} ${broken ? 'broken' : 'hit'}`),
+        shipExploded: () => heard.push('explosion'),
+        rockBump: (size, strength) => heard.push(`bump ${size} ${strength}`),
+        saucerBeep: () => heard.push('beep'),
+        saucerExploded: () => heard.push('saucer'),
+      },
+    };
+  }
+
+  function events() {
+    return {
+      shipFired: new Signal(),
+      rockHit: new Signal<{ rock: { size: RockSize }; broken: boolean }>(),
+      shipDestroyed: new Signal<unknown>(),
+      saucerDestroyed: new Signal<unknown>(),
+      rocksBumped: new Signal<{ a: { size: RockSize }; b: { size: RockSize }; strength: number }>(),
+    };
+  }
+
+  it('asks for the right sound, with the right size, for each event', () => {
+    const { sounds, heard } = recorder();
+    const round = events();
+    cueSounds(round, sounds);
+    round.shipFired.emit();
+    round.rockHit.emit({ rock: { size: 0 }, broken: false });
+    round.rockHit.emit({ rock: { size: 2 }, broken: true });
+    round.shipDestroyed.emit({});
+    round.rocksBumped.emit({ a: { size: 2 }, b: { size: 1 }, strength: 3 });
+    round.saucerDestroyed.emit({});
+    expect(heard).toEqual(['shot', 'rock 0 hit', 'rock 2 broken', 'explosion', 'bump 1 3', 'saucer']);
+  });
+
+  it('stops asking once disconnected', () => {
+    const { sounds, heard } = recorder();
+    const round = events();
+    cueSounds(round, sounds)();
+    round.shipFired.emit();
+    expect(heard).toEqual([]);
   });
 });

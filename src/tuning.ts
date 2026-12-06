@@ -432,6 +432,8 @@ export const tuning = {
     saucerExplosion: { thumpHz: 90, cutoffHz: 1600, seconds: 0.9, volume: 0.8 },
     /** The ship's explosion: the longest, deepest rumble. */
     shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
+    /** The shape of every rumble: how the thump falls and fades, and how the noise darkens. */
+    rumble: { thumpRise: 1.5, thumpFall: 0.4, thumpFade: 0.6, darken: 0.4, filterQ: 1.5 },
 
     /**
      * The background music: slow pads drifting through four chords in D
@@ -460,7 +462,8 @@ export const tuning = {
       padBrightness: 1100,
       /** How long the echo lasts, in seconds. */
       reverbSeconds: 4,
-    },  },
+    },
+  },
 
   /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
   play: {
@@ -570,6 +573,10 @@ export const tuning = {
       hitGlowSpread: 0.25,
       /** How bouncy rocks are when they bump into each other: 1 keeps all their speed along the bump, 0 none. */
       bounce: 0.9,
+      /** How far the struck face's glow tips towards the viewer, so it shows. */
+      hitGlowTilt: 0.3,
+      /** The most pieces a rock cracks into before the smallest crumble to dust. Slate needs many to reach small. */
+      mostCracks: 24,
     },
 
     /** How the rocks in play are coloured. */
@@ -612,6 +619,10 @@ export const tuning = {
       shipPieces: 42,
       /** How long the ship's pieces take to fade out, in seconds. Longer than rock debris, for a more dramatic end. */
       shipFadeSeconds: 2.6,
+      /** Dust from a crumbled piece: specks to start with, more for each unit of the piece's radius, and their size, in debris sizes. */
+      crumbleDust: { count: 3, perRadius: 5, size: 0.6 },
+      /** Grit chipped off a struck face, in the rock's colour: how many specks, and their size, in debris sizes. */
+      grit: { count: 2, size: 0.6 },
     },
 
     /** The flash and shock ring when the ship is destroyed. */
@@ -663,12 +674,18 @@ export const tuning = {
       driftSpeed: 2.8,
       /** How fast it spins about its middle, in turns per second. */
       spinSpeed: 0.8,
+      /** How far above or below the middle its path may run, as a share of half the play area's height. */
+      pathHeight: 0.55,
       /** Its morse message, in dots and dashes: SHARDS. Its lights blink and it beeps in time. */
       morse: '... .... .- .-. -.. ...',
       /** How long one morse dot lasts, in seconds. */
       morseUnit: 0.07,
       /** Colours: a silver disc, a dark band round the rim, a cyan dome, and pink lights. */
-      look: { hull: 0xb8c2cc, band: 0x3a4a5e, dome: 0x5fe8ff, lights: 0xff4fa8, lightCount: 8, tilt: 62 },
+      look: { hull: 0xb8c2cc, band: 0x3a4a5e, dome: 0x5fe8ff, lights: 0xff4fa8, lightCount: 8, tilt: 62, domeGlow: 0.9, lightsOn: 2.5, lightsOff: 0.15 },
+      /** The points shown where one is shot down: how tall (half a heading), and for how many seconds. */
+      points: { height: 0.675, seconds: 1.2 },
+      /** The pieces it breaks into, for each of its colours: how many, and how much faster, bigger and brighter than rock dust. */
+      debris: { count: 10, faster: 1.4, bigger: 1.4, glow: 2 },
     },
 
     round: {

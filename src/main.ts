@@ -9,7 +9,7 @@ import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
 import { makeFrameRocks } from './game/asteroid/frameRocks';
 import { MenuRocks } from './game/asteroid/menuRocks';
 import type { InvulnerableLook } from './game/play/shipView';
-import { ShardsGame } from './game/shardsGame';
+import { makeShardsGame } from './game/shardsSetup';
 import { ShipModel } from './game/ship/shipModel';
 import { ShardsSounds } from './game/sound/shardsSounds';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
@@ -106,42 +106,8 @@ const shell = new Shell({
   company: 'SHALLIGAMES',
   tagline: 'POWERED BY AI',
   startingLives: tuning.lives.count,
-  makeGame: () => {
-    const { ship, bullets, rocks, debris, round, saucers } = tuning.play;
-    const { largeRadius: _large, ...shape } = tuning.rock;
-    return new ShardsGame(kit, input, seedFromAddress(), {
-      ship: { ...ship, hitPoints: ship.hitPoints.map(([x, y]): [number, number] => [x * tuning.ship.length, y * tuning.ship.length]) },
-      bullets,
-      rocks,
-      shape,
-      saucers,
-      round,
-      invulnerableSeconds: tuning.play.invulnerable.seconds,
-      celebrateSeconds: CELEBRATE_SECONDS,
-      startingLives: tuning.lives.count,
-      bounds: { halfWidth: width / 2, halfHeight: PLAYFIELD_HEIGHT / 2 },
-      noseDistance: tuning.ship.length * 0.5,
-    }, {
-      ship: {
-        length: tuning.ship.length,
-        bank: ship.bank,
-        bankRate: ship.bankRate,
-        invulnerable: { look: invulnerableLook(), colour: tuning.play.invulnerable.colour },
-      },
-      shipColours: tuning.ship,
-      bullets,
-      rocks: {
-        slate: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.slate },
-        grey: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.grey },
-        iron: { ...tuning.play.rockLook, colours: tuning.play.rockLook.colours.iron },
-      },
-      debris,
-      explosion: tuning.play.explosion,
-      saucer: { ...saucers.look, radius: saucers.radius, morse: saucers.morse, morseUnit: saucers.morseUnit },
-      pointsHeight: tuning.shell.headingHeight * 0.5,
-      headingHeight: tuning.shell.headingHeight,
-    }, sounds);
-  },
+  makeGame: () =>
+    makeShardsGame(kit, input, { seed: seedFromAddress(), celebrateSeconds: CELEBRATE_SECONDS, invulnerableLook: invulnerableLook(), sounds }),
   backdrop: new MenuRocks(tuning.menuRocks, tuning.rock, width, PLAYFIELD_HEIGHT),
 });
 

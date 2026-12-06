@@ -1,3 +1,4 @@
+import { cueSounds } from './sound/soundCues';
 import { Group } from 'three';
 import type { Action, HeldActions } from '../core/input';
 import { SeededRandom } from '../core/random';
@@ -10,7 +11,7 @@ import { AsteroidView, rockColour, type AsteroidLook } from './asteroid/asteroid
 import { BulletsView } from './play/bulletsView';
 import { DebrisView } from './play/debrisView';
 import { ExplosionView, type ExplosionLook } from './play/explosionView';
-import type { Rock, RockMaterial, RockSize } from './play/rock';
+import type { Rock, RockMaterial } from './play/rock';
 import { RockView } from './play/rockView';
 import { Morse } from './play/morse';
 import type { Saucer } from './play/saucer';
@@ -42,17 +43,19 @@ export interface ShardsLook {
     readonly sparkColour: number;
     readonly shipPieces: number;
     readonly shipFadeSeconds: number;
+    readonly crumbleDust: { readonly count: number; readonly perRadius: number; readonly size: number };
+    readonly grit: { readonly count: number; readonly size: number };
   };
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
   /** The saucer's look, and its morse message in dots and dashes, with the length of one dot in seconds. */
   readonly saucer: SaucerLook & { readonly morse: string; readonly morseUnit: number };
-  /** How tall the points that show where a saucer was shot down are. */
-  readonly pointsHeight: number;
+  /** The points that show where a saucer was shot down: how tall, and for how long. */
+  readonly points: { readonly height: number; readonly seconds: number };
+  /** The pieces a shot-down saucer breaks into, for each of its colours: how many, and how much faster, bigger and brighter than rock dust. */
+  readonly saucerDebris: { readonly count: number; readonly faster: number; readonly bigger: number; readonly glow: number };
   readonly headingHeight: number;
 }
 
-/** How long the points show where a saucer was shot down, in seconds. */
-const POINTS_SECONDS = 1.2;
 
 /** Ship, bullets and debris sit above the rocks, so a rock never hides them. */
 const ABOVE_ROCKS = 3;
@@ -152,11 +155,8 @@ export class ShardsGame implements GameScene {
         size: debris.size * (rock.size === 0 ? 2 : 1.3), seconds: debris.fadeSeconds * 0.8, colour: colourOf(rock), glow: DEBRIS_GLOW,
       });
     });
-    round.shipFired.connect(() => this.#sounds.shot());
-    round.rocksBumped.connect(({ a, b, strength }) => this.#sounds.rockBump(Math.min(a.size, b.size) as RockSize, strength));
+    cueSounds(round, this.#sounds);
     round.rockHit.connect((hit) => {
-      // A rumble, deeper for a bigger rock, and louder if the hit breaks it.
-      this.#sounds.rockHit(hit.rock.size, hit.broken);
       // Sparks fly back from the face that was struck, with a chip of the rock.
       this.#debris.spray({
         x: hit.x, y: hit.y, vx: -hit.dx * 3, vy: -hit.dy * 3, count: debris.sparks, speed: debris.speed * 1.4,
@@ -164,8 +164,8 @@ export class ShardsGame implements GameScene {
       });
       // A little grit from the face, in the rock's colour.
       this.#debris.spray({
-        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: 2, speed: debris.speed * 0.5,
-        size: debris.size * 0.6, seconds: debris.fadeSeconds, colour: colourOf(hit.rock), glow: DEBRIS_GLOW,
+        x: hit.x, y: hit.y, vx: hit.rock.vx - hit.dx, vy: hit.rock.vy - hit.dy, count: debris.grit.count, speed: debris.speed * 0.5,
+        size: debris.size * debris.grit.size, seconds: debris.fadeSeconds, colour: colourOf(hit.rock), glow: DEBRIS_GLOW,
       });
     });
     round.rockBurst.connect((rock) => {
@@ -178,8 +178,8 @@ export class ShardsGame implements GameScene {
       // Each piece too small to keep crumbles into a puff of dust where it was.
       for (const crumb of rock.crumbs) {
         this.#debris.spray({
-          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(3 + crumb.radius * 5), speed: debris.speed * 0.7,
-          size: debris.size * (0.6 + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
+          x: crumb.x, y: crumb.y, vx: rock.vx, vy: rock.vy, count: Math.round(debris.crumbleDust.count + crumb.radius * debris.crumbleDust.perRadius), speed: debris.speed * 0.7,
+          size: debris.size * (debris.crumbleDust.size + crumb.radius), seconds: debris.fadeSeconds, colour: colourOf(rock), glow: DEBRIS_GLOW,
         });
       }
     });
@@ -193,12 +193,12 @@ export class ShardsGame implements GameScene {
     round.saucerDestroyed.connect((saucer) => {
       this.#removeSaucer();
       this.#explosion.burst(saucer.x, saucer.y);
-      this.#sounds.saucerExploded();
       const { hull, dome, lights } = this.#look.saucer;
+      const pieces = this.#look.saucerDebris;
       for (const colour of [hull, dome, lights]) {
         this.#debris.spray({
-          x: saucer.x, y: saucer.y, vx: 0, vy: 0, count: 10, speed: debris.speed * 1.4,
-          size: debris.size * 1.4, seconds: debris.fadeSeconds, colour, glow: colour === hull ? DEBRIS_GLOW : 2,
+          x: saucer.x, y: saucer.y, vx: 0, vy: 0, count: pieces.count, speed: debris.speed * pieces.faster,
+          size: debris.size * pieces.bigger, seconds: debris.fadeSeconds, colour, glow: colour === hull ? DEBRIS_GLOW : pieces.glow,
         });
       }
       this.#showPoints(options.saucers.score, saucer.x, saucer.y);
@@ -212,7 +212,6 @@ export class ShardsGame implements GameScene {
   #explodeShip(x: number, y: number, vx: number, vy: number): void {
     const { debris, shipColours, explosion } = this.#look;
     this.#explosion.burst(x, y);
-    this.#sounds.shipExploded();
     const drift = { vx: vx * 0.3, vy: vy * 0.3 };
     for (const colour of [shipColours.hull, shipColours.engine, shipColours.cockpit]) {
       this.#debris.spray({
@@ -244,9 +243,9 @@ export class ShardsGame implements GameScene {
 
   /** Show the points scored, where they were scored, for a moment. */
   #showPoints(points: number, x: number, y: number): void {
-    const view = addText(this.#kit, this.object, String(points), this.#look.pointsHeight, y, this.#kit.bright, 'centre', x);
+    const view = addText(this.#kit, this.object, String(points), this.#look.points.height, y, this.#kit.bright, 'centre', x);
     view.object.position.z = ABOVE_ROCKS + 1;
-    this.#points.push({ view, until: this.#clock + POINTS_SECONDS });
+    this.#points.push({ view, until: this.#clock + this.#look.points.seconds });
   }
 
   #hideMessage(): void {
@@ -302,7 +301,7 @@ export class ShardsGame implements GameScene {
   #updateSaucer(seconds: number): void {
     const shown = this.#saucer;
     if (!shown) return;
-    for (const tone of shown.morse.update(seconds)) this.#sounds.saucerBeep(tone.seconds, shown.saucer.x / this.#halfWidth);
+    for (const tone of shown.morse.update(seconds)) this.#sounds.saucerBeep(tone.seconds, Math.max(-1, Math.min(1, shown.saucer.x / this.#halfWidth)));
     shown.view.update(shown.morse.isOn);
   }
 

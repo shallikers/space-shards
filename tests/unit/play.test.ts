@@ -344,6 +344,24 @@ describe('Round', () => {
     expect(round.rocks).toHaveLength(play.round.firstLevelRocks);
   });
 
+  it('starts each level with the number of rocks in the design table', () => {
+    // docs/design.md section 7: four rocks, one more every two levels, up to eleven.
+    const table = [4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11];
+    table.forEach((rocks, i) => {
+      const round = new Round(5, roundOptions());
+      round.level = i + 1;
+      round.start();
+      expect(round.rocks, `level ${i + 1}`).toHaveLength(rocks);
+    });
+  });
+
+  it('has no slate before slate arrives, nor iron before iron', () => {
+    const round = new Round(9, roundOptions());
+    const { slate, iron } = play.rocks.materials;
+    for (let level = 1; level < slate.fromLevel; level++) expect(round.levelShares(level).slate).toBe(0);
+    for (let level = 1; level < iron.fromLevel; level++) expect(round.levelShares(level).iron).toBe(0);
+  });
+
   it('puts at least one rock of a new material in the level it arrives on', () => {
     for (const material of ['slate', 'iron'] as const) {
       const round = new Round(3, roundOptions());
@@ -698,6 +716,34 @@ describe('Saucers in a round', () => {
     expect(lost).toBe(1);
     expect(round.saucer).toBeUndefined();
   });
+
+  it('leaves at once when the last rock goes, so it does not fly over the lap', () => {
+    const round = withSaucer();
+    let left = 0;
+    round.saucerLeft.connect(() => left++);
+    round.rocks.length = 0;
+    round.update(STEP, still);
+    expect(left).toBe(1);
+    expect(round.saucer).toBeUndefined();
+  });
+
+  it('leaves at GAME OVER, and a bullet still flying cannot score from it', () => {
+    const round = withSaucer();
+    round.lives = 1;
+    let left = 0;
+    round.saucerLeft.connect(() => left++);
+    // The last ship crashes into a rock, while a bullet heads for the saucer.
+    onlyRock(round, rockAt(0, 5, { x: round.ship.x, y: round.ship.y, vx: 0, vy: 0 }));
+    round.update(STEP, still);
+    expect(round.state).toBe('gameOver');
+    const score = round.score;
+    const saucer = round.saucer;
+    if (saucer) round.bullets.fire(saucer.x, saucer.y, 1, 0, 0, 0);
+    run(2, (dt) => round.update(dt, still));
+    expect(left).toBe(1);
+    expect(round.saucer).toBeUndefined();
+    expect(round.score).toBe(score);
+  });
 });
 
 /** The smallest rock size, which bursts. */
@@ -736,5 +782,45 @@ describe('Review fixes', () => {
     run(2.3, (dt) => round.update(dt, still));
     expect(round.state).toBe('launching');
     expect(launches).toHaveLength(1);
+  });
+});
+
+describe('Review fixes for breaking apart', () => {
+  it('keeps slate\'s pieces about the small size, so they look as easy as they are', () => {
+    for (const seed of [3, 8, 13]) {
+      const pieces = rockAt(0, seed, undefined, 'slate').breakUp(0, 1);
+      const average = pieces.reduce((sum, piece) => sum + piece.radius, 0) / pieces.length;
+      expect(average).toBeLessThan((play.rocks.radius[3] ?? 0) * 1.35);
+    }
+  });
+
+  it('hits only where the rock is drawn, not off the ends of a long rock', () => {
+    // Look all round each rock, just inside its outer circle. A lumpy rock does not fill that
+    // circle, so some of these points are off its drawn shape and must not count.
+    let missesOffTheCorners = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const rock = rockAt(0, seed);
+      for (let a = 0; a < 64; a++) {
+        const ux = Math.cos((a / 64) * Math.PI * 2);
+        const uy = Math.sin((a / 64) * Math.PI * 2);
+        const reach = rock.radius * 0.97;
+        if (!rock.touches(ux * reach, uy * reach)) missesOffTheCorners++;
+      }
+    }
+    expect(missesOffTheCorners).toBeGreaterThan(0);
+  });
+
+  it('a shot straight at the middle still heats only some faces', () => {
+    const rock = rockAt(0, 5);
+    rock.hit(0, 0, 0, 1, 0);
+    const heated = rock.asteroid.shape.heatedAt.filter((t) => t !== -1000).length;
+    expect(heated).toBeGreaterThan(0);
+    expect(heated).toBeLessThan(rock.asteroid.shape.faces.length / 2);
+  });
+
+  it('breaks a slate rock in good time', () => {
+    const started = performance.now();
+    rockAt(0, 21, undefined, 'slate').breakUp(1, 0);
+    expect(performance.now() - started).toBeLessThan(250);
   });
 });

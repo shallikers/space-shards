@@ -615,13 +615,16 @@ export class Round {
 
   /**
    * Saucers visit from their first level on, one at a time, while the player
-   * has the ship and rocks remain. The wait counts only during play.
+   * has the ship and rocks remain. The wait counts only during play. A saucer
+   * leaves at once when the level is cleared or the game is over, so it never
+   * flies over the celebration lap or GAME OVER.
    */
   #flySaucer(seconds: number): void {
     const settings = this.#options.saucers;
     const saucer = this.saucer;
     if (saucer) {
       saucer.update(seconds);
+      if (this.state === 'gameOver' || this.state === 'ended' || this.rocks.length === 0) saucer.active = false;
       if (!saucer.active) {
         this.saucer = undefined;
         this.saucerLeft.emit(saucer);
