@@ -7,7 +7,7 @@ import { bumpRocks } from '../play/rockBumps';
 import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings } from '../play/rock';
 import { RockView } from '../play/rockView';
 import { Saucer, type SaucerSettings } from '../play/saucer';
-import { SaucerView, type SaucerLook } from '../play/saucerView';
+import { SAUCER_ABOVE_ROCKS, SaucerView, type SaucerLook } from '../play/saucerView';
 import type { PlayBounds } from '../play/wrap';
 
 /** The home screen backdrop's numbers, from the tuning file. */
@@ -128,7 +128,8 @@ export class MenuRocks implements Backdrop {
     const { saucer: settings, saucerLook, bounds } = this.#parts;
     const saucer = new Saucer(settings, bounds, this.#random);
     const view = new SaucerView(saucer, saucerLook);
-    view.object.position.z = BEHIND + 1;
+    // In front of the rocks, never through them.
+    view.object.position.z = BEHIND + SAUCER_ABOVE_ROCKS;
     this.object.add(view.object);
     this.#saucer = { saucer, view, morse: new Morse(saucerLook.morse, saucerLook.morseUnit) };
   }

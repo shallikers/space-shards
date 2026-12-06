@@ -23,7 +23,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and shows a faceted shell round it while it cannot be hurt |
 | Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
 | Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
-| Flying saucers | Saucers cross the screen in straight lines and shoot | Saucers spin and fly smooth circles as they drift across, beeping a morse message as their lights blink. They do not shoot, and only hurt the ship if the player rams them. They are worth a lot, and leave if not hit |
+| Flying saucers | Saucers cross the screen in straight lines and shoot | Saucers spin and fly smooth circles as they drift across, beeping a morse message as their lights blink. They do not shoot, and steer clear of the ship if they can. They are worth a lot, and leave if not hit |
 | The first levels | Four rocks at full speed from the start | Three rocks on the first level, drifting slower, reaching full speed on level 4 |
 | Hyperspace | A button jumps the ship to a random place | Left out. The player keeps control of where the ship is |
 | Sound | Simple chip sounds | Kept in spirit: every sound is made live in the browser, as the old sound chips made them. A rock's rumble is deeper the bigger it is |
@@ -269,11 +269,13 @@ A flying saucer is a rare, valuable visitor.
 - A saucer comes in past the left or right edge. It spins and flies smooth circles as it drifts across the screen, then leaves past the other edge if nobody shoots it. It takes about 12 seconds to cross.
 - It does not wrap round, and it passes over the rocks.
 - Shooting it scores 1000 points, ten small rocks' worth. The points show where it was hit.
-- The saucer never knocks out the ship by itself. Only ramming counts: the ship flying towards it at 3 units a second or faster. Then both are destroyed, and the saucer still scores. Slower, or when the saucer loops into the ship, it passes over harmlessly. The player only loses a ship to it by choosing to.
+- **It steers clear of the ship if it can.** It looks three seconds ahead. If its path would come near where the ship is heading, it slides the line it drifts along up or down, easing into and out of the slide. Its circles, speed and rhythm never change, so it always flies the same way. Once clear, it drifts gently back to its own line.
+- If the ship and the saucer do touch, both are destroyed, and the saucer still scores. This mostly happens when the player flies at it: a ship charging straight at it can still catch it.
+- It is always drawn in front of the rocks, never through them.
 - It beeps a morse message, SHARDS, as its rim lights blink in time. The beep comes from its side of the screen.
 - It does not shoot. Whether it should is a decision for later.
 
-The timings, size, circles and score are tuning values, confirmed by play-testing.
+The timings, size, circles, dodging and score are tuning values, confirmed by play-testing.
 
 ## 9. Hyperspace
 

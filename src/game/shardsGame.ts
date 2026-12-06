@@ -15,7 +15,7 @@ import type { Rock, RockMaterial } from './play/rock';
 import { RockView } from './play/rockView';
 import { Morse } from './play/morse';
 import type { Saucer } from './play/saucer';
-import { SaucerView, type SaucerLook } from './play/saucerView';
+import { SAUCER_ABOVE_ROCKS, SaucerView, type SaucerLook } from './play/saucerView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
 import { ShipModel, type ShipColours } from './ship/shipModel';
@@ -187,7 +187,8 @@ export class ShardsGame implements GameScene {
     });
     round.saucerArrived.connect((saucer) => {
       const view = new SaucerView(saucer, this.#look.saucer);
-      view.object.position.z = ABOVE_ROCKS;
+      // In front of the rocks, never through them.
+      view.object.position.z = SAUCER_ABOVE_ROCKS;
       this.object.add(view.object);
       this.#saucer = { view, saucer, morse: new Morse(this.#look.saucer.morse, this.#look.saucer.morseUnit) };
     });

@@ -626,7 +626,8 @@ export class Round {
     const settings = this.#options.saucers;
     const saucer = this.saucer;
     if (saucer) {
-      saucer.update(seconds);
+      // It steers clear of the ship while the ship is in play.
+      saucer.update(seconds, this.state === 'playing' || this.state === 'arriving' ? this.ship : undefined);
       if (this.state === 'gameOver' || this.state === 'ended' || this.rocks.length === 0) saucer.active = false;
       if (!saucer.active) {
         this.saucer = undefined;
@@ -659,18 +660,14 @@ export class Round {
   }
 
   /**
-   * The ship ramming the saucer destroys both, and the saucer still scores.
-   * It counts as ramming only when the ship flies towards the saucer fast
-   * enough: the saucer's own loops never knock the ship out. So the player
-   * only loses a ship to it by choosing to.
+   * The ship meeting the saucer destroys both, and the saucer still scores.
+   * The saucer steers clear of the ship if it can, so this mostly happens
+   * when the player flies at it.
    */
   #shipMeetsSaucer(): void {
     const saucer = this.saucer;
     if (!saucer) return;
     const ship = this.ship;
-    const apart = Math.hypot(saucer.x - ship.x, saucer.y - ship.y);
-    const towards = apart === 0 ? ship.speed : (ship.vx * (saucer.x - ship.x) + ship.vy * (saucer.y - ship.y)) / apart;
-    if (towards < this.#options.saucers.ramSpeed) return;
     const cos = Math.cos(ship.angle);
     const sin = Math.sin(ship.angle);
     const hit = this.#options.ship.hitPoints.some(([x, y]) => saucer.touches(ship.x + x * cos - y * sin, ship.y + x * sin + y * cos));

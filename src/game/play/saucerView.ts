@@ -4,6 +4,15 @@ import {
 import type { Saucer } from './saucer';
 
 /** How the saucer looks, from the tuning file. */
+/**
+ * How far above a rock's middle the saucer is drawn, towards the viewer. The
+ * rocks are solid and tumble, so the biggest reaches well above its middle.
+ * The saucer sits higher than any rock can reach, so it always shows in front
+ * of the rocks, never through them. The camera has no perspective, so this
+ * does not change its size.
+ */
+export const SAUCER_ABOVE_ROCKS = 5;
+
 export interface SaucerLook {
   /** Its radius, to match its size for hitting things. */
   readonly radius: number;

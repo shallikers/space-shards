@@ -5,6 +5,7 @@ import { Bullets } from '../../src/game/play/bullets';
 import { Rock, type RockMaterial, type RockSize } from '../../src/game/play/rock';
 import { Round, type RoundOptions, type ShipFlight } from '../../src/game/play/round';
 import { Saucer } from '../../src/game/play/saucer';
+import { SAUCER_ABOVE_ROCKS } from '../../src/game/play/saucerView';
 import { Morse } from '../../src/game/play/morse';
 import { SeededRandom } from '../../src/core/random';
 import { Ship } from '../../src/game/play/ship';
@@ -753,35 +754,99 @@ describe('Saucers in a round', () => {
     expect(round.score).toBe(before + play.saucers.score);
   });
 
-  /** Put the ship just left of the saucer, moving right at this speed: towards it. */
-  function shipBeside(round: Round, speed: number): void {
-    round.ship.x = round.saucer!.x - play.saucers.radius * 0.5;
-    round.ship.y = round.saucer!.y;
-    round.ship.vx = speed;
-    round.ship.vy = 0;
-  }
-
-  it('destroys the ship, and itself, when the ship rams it', () => {
+  it('destroys the ship, and itself, if they collide, and still scores', () => {
     const round = withSaucer();
     let lost = 0;
     round.shipDestroyed.connect(() => lost++);
     const before = round.score;
-    shipBeside(round, play.saucers.ramSpeed + 1);
+    round.ship.x = round.saucer!.x;
+    round.ship.y = round.saucer!.y;
     round.update(STEP, still);
     expect(lost).toBe(1);
     expect(round.saucer).toBeUndefined();
     expect(round.score).toBe(before + play.saucers.score);
   });
 
-  it('passes harmlessly over a ship that is not ramming it', () => {
-    for (const speed of [0, play.saucers.ramSpeed * 0.5, -(play.saucers.ramSpeed + 1)]) {
-      const round = withSaucer();
-      let lost = 0;
-      round.shipDestroyed.connect(() => lost++);
-      shipBeside(round, speed);
-      round.update(STEP, still);
-      expect(lost).toBe(0);
-      expect(round.saucer).toBeDefined();
+  /** Where a saucer will be in this many seconds, if nothing gets in its way: from a copy flown with no ship. */
+  function aheadOf(seed: number, seconds: number): { x: number; y: number } {
+    const saucer = new Saucer(play.saucers, bounds, new SeededRandom(seed));
+    for (let t = 0; t < seconds; t += STEP) saucer.update(STEP);
+    return { x: saucer.x, y: saucer.y };
+  }
+
+  it('steers clear of a ship sitting in its path', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      // A still ship placed where the saucer will be in three seconds.
+      const ship = { ...aheadOf(seed, 3), vx: 0, vy: 0 };
+      const saucer = new Saucer(play.saucers, bounds, new SeededRandom(seed));
+      let nearest = Infinity;
+      for (let t = 0; t < 6; t += STEP) {
+        saucer.update(STEP, ship);
+        nearest = Math.min(nearest, Math.hypot(saucer.x - ship.x, saucer.y - ship.y));
+      }
+      expect(nearest, `seed ${seed}`).toBeGreaterThan(play.saucers.radius + 0.6);
+    }
+  });
+
+  it('keeps flying the same circles as it dodges: only its line slides, smoothly', () => {
+    const ship = { ...aheadOf(4, 3), vx: 0, vy: 0 };
+    const free = new Saucer(play.saucers, bounds, new SeededRandom(4));
+    const dodging = new Saucer(play.saucers, bounds, new SeededRandom(4));
+    let lastShift = 0;
+    let lastStep = 0;
+    for (let t = 0; t < 6; t += STEP) {
+      free.update(STEP);
+      dodging.update(STEP, ship);
+      // Across the screen, it keeps exactly the same pace and loops.
+      expect(dodging.x).toBeCloseTo(free.x, 6);
+      // Up and down, it differs only by its slide, which never jumps.
+      expect(dodging.y - free.y).toBeCloseTo(dodging.shift, 6);
+      const step = dodging.shift - lastShift;
+      expect(Math.abs(step)).toBeLessThanOrEqual(play.saucers.dodge.speed * STEP + 1e-9);
+      expect(Math.abs(step - lastStep)).toBeLessThanOrEqual(play.saucers.dodge.easing * STEP * STEP + 1e-9);
+      lastShift = dodging.shift;
+      lastStep = step;
+    }
+    expect(Math.abs(free.shift)).toBe(0);
+  });
+
+  it('cannot escape a ship flying straight at it fast', () => {
+    const saucer = new Saucer(play.saucers, bounds, new SeededRandom(3));
+    for (let t = 0; t < 4; t += STEP) saucer.update(STEP);
+    // A ship close by, at top speed, aimed at where it will be.
+    const ahead = 0.25;
+    const target = (() => {
+      const copy = new Saucer(play.saucers, bounds, new SeededRandom(3));
+      for (let t = 0; t < 4 + ahead; t += STEP) copy.update(STEP);
+      return { x: copy.x, y: copy.y };
+    })();
+    const speed = play.ship.topSpeed;
+    const ship = { x: target.x - speed * ahead, y: target.y, vx: speed, vy: 0 };
+    let nearest = Infinity;
+    for (let t = 0; t < ahead * 2; t += STEP) {
+      saucer.update(STEP, ship);
+      ship.x += ship.vx * STEP;
+      nearest = Math.min(nearest, Math.hypot(saucer.x - ship.x, saucer.y - ship.y));
+    }
+    expect(nearest).toBeLessThan(play.saucers.radius);
+  });
+
+  it('is drawn higher than any rock reaches, so it shows in front of the rocks, never through them', () => {
+    let highest = 0;
+    for (let seed = 1; seed <= 200; seed++) for (const material of ['slate', 'grey', 'iron'] as const) highest = Math.max(highest, rockAt(0, seed, undefined, material).reach);
+    // The saucer's own depth: its disc, tipped towards the viewer, and its dome.
+    const saucerDepth = play.saucers.radius;
+    expect(highest + saucerDepth).toBeLessThan(SAUCER_ABOVE_ROCKS);
+  });
+
+  it('never slides its circles off the screen', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const saucer = new Saucer(play.saucers, bounds, new SeededRandom(seed));
+      // A ship that always sits just above or below it, pushing it towards an edge.
+      for (let t = 0; t < 8; t += STEP) {
+        saucer.update(STEP, { x: saucer.x, y: saucer.y + (seed % 2 ? 1 : -1), vx: 0, vy: 0 });
+        expect(Math.abs(saucer.y), `seed ${seed}`).toBeLessThanOrEqual(bounds.halfHeight + 1e-6);
+      }
     }
   });
 

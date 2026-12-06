@@ -710,11 +710,13 @@ export const tuning = {
       /** How far above or below the middle its path may run, as a share of half the play area's height. */
       pathHeight: 0.55,
       /**
-       * The ship only crashes into it when the player rams it: flying
-       * towards it at this speed or faster, in units per second. Slower, or
-       * when the saucer loops into the ship, it passes over harmlessly.
+       * It steers clear of the ship if it can, by sliding the line it drifts
+       * along up or down. Its circles never change. It looks this many
+       * seconds ahead, dodges when it would pass closer than the clearance
+       * (middle to middle), slides at up to this speed, eases in and out at
+       * this rate, and drifts back to its own line at the return speed.
        */
-      ramSpeed: 3,
+      dodge: { lookSeconds: 3, clearance: 3, speed: 5, easing: 14, returnSpeed: 1 },
       /** Its morse message, in dots and dashes: SHARDS. Its lights blink and it beeps in time. */
       morse: '... .... .- .-. -.. ...',
       /** How long one morse dot lasts, in seconds. */

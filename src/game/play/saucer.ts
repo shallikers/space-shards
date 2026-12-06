@@ -21,9 +21,34 @@ export interface SaucerSettings {
   readonly spinSpeed: number;
   /** How far above or below the middle its path may run, as a share of half the play area's height. */
   readonly pathHeight: number;
-  /** The least speed, in units per second, at which the ship must fly towards it to ram it. Slower, they pass harmlessly. */
-  readonly ramSpeed: number;
+  /**
+   * How it steers clear of the ship. It slides the line it drifts along up or
+   * down, never changing its circles, so it flies the same way throughout.
+   */
+  readonly dodge: {
+    /** How far ahead it looks, in seconds. */
+    readonly lookSeconds: number;
+    /** It dodges when its path would come closer than this to the ship, in units, middle to middle. */
+    readonly clearance: number;
+    /** How fast it slides its line, in units per second, at most. */
+    readonly speed: number;
+    /** How quickly it changes that speed, in units per second, every second: this keeps its path smooth. */
+    readonly easing: number;
+    /** How fast it drifts back to its own line once clear, in units per second. */
+    readonly returnSpeed: number;
+  };
 }
+
+/** Where the ship is and how it is moving, for the saucer to steer clear of. */
+export interface SaucerThreat {
+  readonly x: number;
+  readonly y: number;
+  readonly vx: number;
+  readonly vy: number;
+}
+
+/** How many points along its path it checks when it looks ahead. */
+const LOOK_STEPS = 12;
 
 /**
  * A flying saucer: its rules, with no drawing.
@@ -35,6 +60,12 @@ export interface SaucerSettings {
  *
  * Its path is a circle whose centre drifts in a straight line, so the loops
  * are smooth all the way.
+ *
+ * It steers clear of the ship if it can. It looks ahead, and if its path
+ * would come near where the ship is heading, it slides the line it drifts
+ * along up or down, easing into and out of the slide. Its circles never
+ * change, so it always flies the same way. A ship flying straight at it
+ * can still catch it.
  */
 export class Saucer {
   x = 0;
@@ -54,6 +85,9 @@ export class Saucer {
   readonly #height: number;
   readonly #turn: 1 | -1;
   readonly #phase: number;
+  /** How far its drift line has slid from where it started, and how fast it is sliding. */
+  #shift = 0;
+  #shiftSpeed = 0;
 
   constructor(settings: SaucerSettings, bounds: PlayBounds, random: SeededRandom) {
     this.#settings = settings;
@@ -79,8 +113,19 @@ export class Saucer {
     return this.#direction;
   }
 
-  update(seconds: number): void {
+  /** How far it has slid its line to dodge the ship. For tests. */
+  get shift(): number {
+    return this.#shift;
+  }
+
+  /** Fly on. Given the ship, it steers clear of it if it can. */
+  update(seconds: number, threat?: SaucerThreat): void {
     if (!this.active) return;
+    const { easing } = this.#settings.dodge;
+    const wanted = this.#slowForEdge(this.#wantedShiftSpeed(threat));
+    const change = Math.max(-easing * seconds, Math.min(easing * seconds, wanted - this.#shiftSpeed));
+    this.#shiftSpeed += change;
+    this.#shift = this.#keepLine(this.#shift + this.#shiftSpeed * seconds);
     this.age += seconds;
     this.spin += seconds * this.#settings.spinSpeed * Math.PI * 2;
     this.#place();
@@ -95,14 +140,65 @@ export class Saucer {
     return this.active && Math.hypot(x - this.x, y - this.y) < this.#settings.radius;
   }
 
-  #centreX(): number {
-    return this.#startX + this.#direction * this.#settings.driftSpeed * this.age;
+  #centreX(age = this.age): number {
+    return this.#startX + this.#direction * this.#settings.driftSpeed * age;
+  }
+
+  /** The farthest its line may slide, so its circles stay on screen. */
+  #keepLine(shift: number): number {
+    const most = Math.max(0, this.#bounds.halfHeight - this.#settings.loopRadius);
+    return Math.max(-most, Math.min(most, this.#height + shift)) - this.#height;
+  }
+
+  /** A slide speed, slowed as the line nears the edge it may not pass, so it eases to a stop there rather than jolting. */
+  #slowForEdge(wanted: number): number {
+    const most = Math.max(0, this.#bounds.halfHeight - this.#settings.loopRadius);
+    const line = this.#height + this.#shift;
+    const room = wanted > 0 ? most - line : most + line;
+    const fastest = Math.sqrt(2 * this.#settings.dodge.easing * Math.max(0, room));
+    return Math.max(-fastest, Math.min(fastest, wanted));
+  }
+
+  /**
+   * How fast it wants to slide its line. With no ship near its path, it drifts
+   * back to its own line. If drifting back would bring it near the ship, it
+   * holds its line. If that is not clear either, it slides whichever way keeps
+   * it farthest from the ship.
+   */
+  #wantedShiftSpeed(threat: SaucerThreat | undefined): number {
+    const { speed, clearance, returnSpeed } = this.#settings.dodge;
+    const back = Math.max(-returnSpeed, Math.min(returnSpeed, -this.#shift));
+    if (!threat) return back;
+    if (this.#nearest(threat, back) >= clearance) return back;
+    const hold = this.#nearest(threat, 0);
+    if (hold >= clearance) return 0;
+    const up = this.#nearest(threat, speed);
+    const down = this.#nearest(threat, -speed);
+    if (hold >= up && hold >= down) return 0;
+    return up >= down ? speed : -speed;
+  }
+
+  /** How close it would come to the ship over the next moment, sliding its line at this speed while the ship flies straight on. */
+  #nearest(threat: SaucerThreat, shiftSpeed: number): number {
+    const { lookSeconds } = this.#settings.dodge;
+    let nearest = Infinity;
+    for (let step = 0; step <= LOOK_STEPS; step++) {
+      const ahead = (step / LOOK_STEPS) * lookSeconds;
+      const at = this.#positionAt(this.age + ahead, this.#keepLine(this.#shift + shiftSpeed * ahead));
+      nearest = Math.min(nearest, Math.hypot(at.x - (threat.x + threat.vx * ahead), at.y - (threat.y + threat.vy * ahead)));
+    }
+    return nearest;
+  }
+
+  #positionAt(age: number, shift: number): { x: number; y: number } {
+    const { loopRadius, loopSeconds } = this.#settings;
+    const angle = this.#phase + this.#turn * (age / loopSeconds) * Math.PI * 2;
+    return { x: this.#centreX(age) + loopRadius * Math.cos(angle), y: this.#height + shift + loopRadius * Math.sin(angle) };
   }
 
   #place(): void {
-    const { loopRadius, loopSeconds } = this.#settings;
-    const angle = this.#phase + this.#turn * (this.age / loopSeconds) * Math.PI * 2;
-    this.x = this.#centreX() + loopRadius * Math.cos(angle);
-    this.y = this.#height + loopRadius * Math.sin(angle);
+    const at = this.#positionAt(this.age, this.#shift);
+    this.x = at.x;
+    this.y = at.y;
   }
 }
