@@ -74,10 +74,11 @@ A pull request goes to Steve only when all of these are true:
 4. The preview link works and the change can be played.
 5. The plain-English summary and the "how it works" note are written.
 6. Nothing outside the issue's scope has changed.
+7. A class diagram is included where classes are added or changed.
 
 Point 6 matters. Do not tidy, rename or improve anything the issue did not ask for. Raise it as a new issue instead.
 
-A point that cannot apply is marked "not applicable" in the pull request, with the reason. For example, a change to documents alone has no tests or preview. Points 2, 5 and 6 always apply.
+A point that cannot apply is marked "not applicable" in the pull request, with the reason. For example, a change to documents alone has no tests, preview or class diagram. Points 2, 5 and 6 always apply.
 
 ## Pull Request Format
 
@@ -86,7 +87,7 @@ Every pull request contains:
 - **How it works:** a short plain-English explanation for a reader who will not read the code.
 - **Decisions:** any choice Claude made under its decision rights, with the reason.
 - **Testing:** what was tested and how.
-- **Class diagram:** a UML class diagram in Mermaid, showing the classes and how they relate. Required when a component is added or changed.
+- **Class diagram:** a UML class diagram in Mermaid of the classes added or changed, and those they connect to.
 - **Screenshots or clip.**
 - **Preview link.**
 - **Closes #n:** the issue it completes.
@@ -114,7 +115,7 @@ These grow over time. When Steve rejects a change, ask which guardrail was missi
 
 ### Style
 - The games are treated as art. The look matters as much as the rules.
-- The aim is retro arcade character with modern smoothness. Low-poly models keep the retro feel. 3D, smooth motion and a steady frame rate make it modern.
+- The aim is retro arcade character with modern smoothness. Low-poly models keep the retro feel. 3D, smooth motion and a steady frame rate make it modern. A frame-rate target will be set with the design guardrails.
 - Low-poly 3D models on a 2D backdrop, with shader effects.
 - No pixel art.
 - Every game has its own name and look. Never use a trademarked name, or copy assets from the original games.
@@ -130,18 +131,18 @@ These grow over time. When Steve rejects a change, ask which guardrail was missi
     - Playwright for browser and screenshot tests
     - GitHub Actions for automated checks
     - GitHub Pages for hosting
-- A library outside this list is a change to the stack. Ask Steve first.
+- A runtime library outside this list, meaning one that ships in the game, is a change to the stack. Ask Steve first.
+- Development tooling that supports the listed tools, such as type definitions, linters and test helpers, is Claude's decision. Name it in the pull request.
 - Version 1 targets desktop browsers. Keep a phone version possible later:
     - All input goes through one input layer. Game code asks about actions, such as thrust, never about keys.
     - The game scales to any screen size and shape.
 
 ### Architecture
-Steve thinks in objects and reusable components. The architecture must give him a model he can understand and discuss without reading code.
+Steve thinks in objects and reusable components. The architecture must give him a model he can understand and discuss without reading code. The class diagrams in each pull request are that model.
 - Build from reusable, loosely coupled components. Prefer composition to inheritance, and keep class hierarchies shallow.
-- Keep each object's rules separate from how it is drawn. This is a guide for clarity, not a strict framework.
-- Game objects such as the asteroid must be reusable in other contexts: the home scene, attract mode and later games in the series.
-- Objects talk through interfaces and events, not direct references to each other.
-- Game rules must be testable without drawing anything.
+- Keep each object's rules separate from how it is drawn, so that game rules can be tested without drawing anything. No strict framework is required: the aim is clarity.
+- Game objects such as the asteroid must be reusable in other contexts: the home scene and later games in the series.
+- Peer game objects, such as an asteroid and the score, talk through interfaces and events, not direct references to each other. A scene may hold references to the objects it contains.
 
 ## Communicating with Steve
 
