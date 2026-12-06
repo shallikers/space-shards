@@ -162,6 +162,8 @@ export const tuning = {
     /** The score, at the top right of the frame. Its digits roll up on number wheels when it changes. */
     score: {
       label: 'SCORE',
+      /** The high score's label, at the top left. */
+      highLabel: 'HIGH',
       /** How many digits the score shows, with zeros in front. */
       digits: 6,
       /** Height of the score's letters. */
@@ -174,13 +176,11 @@ export const tuning = {
       },
     },
 
-    /** The text in the frame's corners: the version number at the bottom right. */
+    /** The small text in the bottom band's corners: the company at the left and the version number at the right. */
     corners: {
-      /** Height of the score's letters. */
-      topLeftHeight: 0.36,
-      /** Height of the version number's letters. */
-      bottomRightHeight: 0.22,
-      /** Colours of the version number: dim, so it stays in the background. */
+      /** Height of the letters. */
+      height: 0.22,
+      /** Colours: dim, so they stay in the background. */
       dimFace: 0x8f5d10,
       dimEdge: 0x3a1606,
     },

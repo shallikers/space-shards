@@ -37,6 +37,8 @@ export interface ShellFrame {
   setCornerText(corner: FrameCorner, text: string): void;
   setScore(score: number): void;
   resetScore(score?: number): void;
+  setHighScore(score: number): void;
+  resetHighScore(score: number): void;
 }
 
 /** The shell's look and timing. Set from the tuning file. */
@@ -64,6 +66,8 @@ export interface ShellOptions {
   readonly store: ScoreStore;
   readonly credits: readonly CreditLine[];
   readonly version: string;
+  /** The company shown at the bottom left of the frame. */
+  readonly company: string;
   readonly makeGame: () => GameScene;
   readonly backdrop?: Backdrop;
 }
@@ -90,8 +94,10 @@ export class Shell {
     this.#options = options;
     const { places, starting } = options.look.highScores;
     this.#table = HighScoreTable.fromStore(options.store, starting, places);
+    options.frame.setCornerText('bottomLeft', options.company);
     options.frame.setCornerText('bottomRight', options.version);
     options.frame.resetScore(0);
+    options.frame.resetHighScore(this.#best());
     if (options.backdrop) options.scene.add(options.backdrop.object);
 
     const { input } = options;
@@ -201,7 +207,11 @@ export class Shell {
 
   #play(): void {
     const game = this.#options.makeGame();
-    game.scoreChanged.connect((score) => this.#options.frame.setScore(score));
+    game.scoreChanged.connect((score) => {
+      this.#options.frame.setScore(score);
+      // The high score rolls up with the player's score once they beat it.
+      if (score > this.#best()) this.#options.frame.setHighScore(score);
+    });
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));
     this.#options.frame.setPulsing(true);
     this.#show(game, 'game');
@@ -223,6 +233,11 @@ export class Shell {
       }),
     );
     this.#show(entry, 'initials');
+  }
+
+  /** The best score in the table. */
+  #best(): number {
+    return this.#table.entries[0]?.score ?? 0;
   }
 
   #scoresLook(): HighScoresLook {

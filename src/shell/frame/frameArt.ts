@@ -18,7 +18,7 @@ import {
 import { FrameLetter, type FrameLetterMotion } from './letters/frameLetter';
 import { FrameLetterView, type LetterLook } from './letters/frameLetterView';
 import { LetterFont } from '../text/letterFont';
-import { TextView, type TextAlign } from '../text/textView';
+import { TextView } from '../text/textView';
 import { NumberDrumsView } from '../text/numberDrumsView';
 import { NumberWheels, type WheelMotion } from '../scores/numberWheels';
 import { bevelFaces } from './bevel';
@@ -97,19 +97,18 @@ export interface FrameArtSettings {
   readonly riders: readonly FrameRider[];
   /** How fast the riders drift round the innermost ring, in degrees per second. Outer rings drift more slowly. */
   readonly driftSpeed: number;
-  /** The text in the frame's corners. */
+  /** The small, dim text in the bottom band's corners. */
   readonly corners: {
-    /** Height of the top-left text's letters, in frame units. */
-    readonly topLeftHeight: number;
-    /** Height of the bottom-right text's letters, in frame units. */
-    readonly bottomRightHeight: number;
-    /** Colours of the bottom-right text, which is dim. The top-left text uses the letters' colours. */
+    /** Height of the letters, in frame units. */
+    readonly height: number;
     readonly dimFace: number;
     readonly dimEdge: number;
   };
   /** The score, at the top right, its digits on rolling number wheels. */
   readonly score: {
     readonly label: string;
+    /** The high score's label. */
+    readonly highLabel: string;
     readonly digits: number;
     /** Height of the score's letters, in frame units. */
     readonly height: number;
@@ -117,8 +116,15 @@ export interface FrameArtSettings {
   };
 }
 
-/** A corner of the frame that can hold a line of text. */
-export type FrameCorner = 'topLeft' | 'bottomRight';
+/** A corner of the frame's bottom band that can hold a line of text. */
+export type FrameCorner = 'bottomLeft' | 'bottomRight';
+
+/** A score shown in the top band: its number wheels, their drums and its label. */
+interface Counter {
+  readonly wheels: NumberWheels;
+  readonly drums: NumberDrumsView;
+  readonly text: TextView;
+}
 
 /** The screen is this many frame units tall. Its width follows the screen's shape. */
 export const FRAME_HEIGHT = 9;
@@ -147,9 +153,8 @@ export class FrameArt {
   readonly #layout: ReturnType<typeof layoutScreen>;
   readonly #cornerFont: LetterFont;
   readonly #cornerText = new Map<FrameCorner, TextView>();
-  readonly #scoreWheels: NumberWheels;
-  readonly #scoreDrums: NumberDrumsView;
-  readonly #scoreLabel: TextView;
+  readonly #score: Counter;
+  readonly #highScore: Counter;
   #disposed = false;
 
   constructor(settings: FrameArtSettings) {
@@ -201,33 +206,59 @@ export class FrameArt {
     };
     this.#allLetters = [...this.#letters.left, ...this.#letters.right];
 
-    // The score: its label, then its number wheels, lined up with the play area's right edge.
-    const { score, letters } = settings;
+    // The score at the top right and the high score at the top left, each a label and its number wheels.
+    this.#score = this.#makeCounter(settings.score.label, 'right');
+    this.#highScore = this.#makeCounter(settings.score.highLabel, 'left');
+  }
+
+  /**
+   * A label and a row of number wheels in the top band, lined up with the
+   * play area's left or right edge, and centred in the band's visible part,
+   * above the bevel.
+   */
+  #makeCounter(label: string, side: 'left' | 'right'): Counter {
+    const { score, letters, plastic } = this.#settings;
     const paint = { face: letters.faceColour, edge: letters.edgeColour, glow: 0.12 };
-    this.#scoreWheels = new NumberWheels(score.digits, score.wheels);
-    this.#scoreDrums = new NumberDrumsView(this.#cornerFont, this.#scoreWheels, paint);
-    const right = layout.playArea.x + layout.playArea.width;
-    const middle = layout.topInfo.y + layout.topInfo.height / 2;
-    const drumsAt = this.#toFrame(right - this.#scoreDrums.width * score.height, middle);
-    this.#scoreDrums.object.position.set(drumsAt.x, drumsAt.y, 0);
-    this.#scoreDrums.object.scale.setScalar(score.height);
-    this.#scene.add(this.#scoreDrums.object);
-    this.#scoreDrums.clip();
-    this.#scoreLabel = new TextView(this.#cornerFont, score.label, paint, 'right');
-    this.#scoreLabel.object.position.set(drumsAt.x - score.height * 0.8, drumsAt.y, 0);
-    this.#scoreLabel.object.scale.setScalar(score.height);
-    this.#scene.add(this.#scoreLabel.object);
+    const play = this.#layout.playArea;
+    const wheels = new NumberWheels(score.digits, score.wheels);
+    const drums = new NumberDrumsView(this.#cornerFont, wheels, paint);
+    const text = new TextView(this.#cornerFont, label, paint, side === 'left' ? 'left' : 'right');
+    const middle = (play.y - plastic.bevelWidth) / 2;
+    const drumsWidth = drums.width * score.height;
+    const gap = score.height * 0.8;
+    const textWidth = text.width * score.height;
+    const left = side === 'left' ? play.x + textWidth + gap : play.x + play.width - drumsWidth;
+    const drumsAt = this.#toFrame(left, middle);
+    drums.object.position.set(drumsAt.x, drumsAt.y, 0);
+    drums.object.scale.setScalar(score.height);
+    const textAt = this.#toFrame(side === 'left' ? play.x : left - gap, middle);
+    text.object.position.set(textAt.x, textAt.y, 0);
+    text.object.scale.setScalar(score.height);
+    this.#scene.add(drums.object, text.object);
+    drums.clip();
+    return { wheels, drums, text };
   }
 
   /** Roll the score's number wheels on to a new score. */
   setScore(score: number): void {
-    this.#scoreWheels.rollTo(score);
+    this.#score.wheels.rollTo(score);
   }
 
   /** Show a score straight away, with no rolling, for example 0 at the start of a game. */
   resetScore(score = 0): void {
-    this.#scoreWheels.setTo(score);
-    this.#scoreDrums.update();
+    this.#score.wheels.setTo(score);
+    this.#score.drums.update();
+  }
+
+  /** Roll the high score on to a new number, for example as the player beats it. */
+  setHighScore(score: number): void {
+    this.#highScore.wheels.rollTo(score);
+  }
+
+  /** Show a high score straight away, with no rolling. */
+  resetHighScore(score: number): void {
+    this.#highScore.wheels.setTo(score);
+    this.#highScore.drums.update();
   }
 
   /** Fly every letter in from the nearest side edge of the screen, one after another. */
@@ -275,9 +306,10 @@ export class FrameArt {
   }
 
   /**
-   * Show a line of text in a corner of the frame, replacing any text there.
-   * The top left holds the score, lined up with the play area's left edge. The
-   * bottom right holds the version number, lined up with its right edge.
+   * Show a line of text in a corner of the bottom band, replacing any text
+   * there: the company at the bottom left and the version number at the
+   * bottom right, lined up with the play area's edges. Both are small and dim,
+   * centred in the band's visible part, below the bevel.
    */
   setCornerText(corner: FrameCorner, text: string): void {
     const old = this.#cornerText.get(corner);
@@ -286,18 +318,15 @@ export class FrameArt {
       this.#scene.remove(old.object);
       old.dispose();
     }
-    const { corners, letters } = this.#settings;
-    const top = corner === 'topLeft';
-    const paint = top
-      ? { face: letters.faceColour, edge: letters.edgeColour, glow: 0.12 }
-      : { face: corners.dimFace, edge: corners.dimEdge, glow: 0.03 };
-    const align: TextAlign = top ? 'left' : 'right';
-    const view = new TextView(this.#cornerFont, text, paint, align);
+    const { corners, plastic } = this.#settings;
+    const paint = { face: corners.dimFace, edge: corners.dimEdge, glow: 0.03 };
+    const left = corner === 'bottomLeft';
+    const view = new TextView(this.#cornerFont, text, paint, left ? 'left' : 'right');
     const play = this.#layout.playArea;
-    const band = top ? this.#layout.topInfo : { y: play.y + play.height, height: play.y };
-    const at = this.#toFrame(top ? play.x : play.x + play.width, band.y + band.height / 2);
+    const top = play.y + play.height + plastic.bevelWidth;
+    const at = this.#toFrame(left ? play.x : play.x + play.width, (top + FRAME_HEIGHT) / 2);
     view.object.position.set(at.x, at.y, 0);
-    view.object.scale.setScalar(top ? corners.topLeftHeight : corners.bottomRightHeight);
+    view.object.scale.setScalar(corners.height);
     this.#scene.add(view.object);
     this.#cornerText.set(corner, view);
   }
@@ -314,8 +343,10 @@ export class FrameArt {
     for (const { rider } of this.#riders) rider.dispose();
     for (const view of this.#letterViews) view.dispose();
     for (const view of this.#cornerText.values()) view.dispose();
-    this.#scoreDrums.dispose();
-    this.#scoreLabel.dispose();
+    for (const counter of [this.#score, this.#highScore]) {
+      counter.drums.dispose();
+      counter.text.dispose();
+    }
     this.#cornerFont.dispose();
     this.#timer.dispose();
     this.#renderer.dispose();
@@ -332,8 +363,10 @@ export class FrameArt {
     }
     this.#placeRiders();
     for (const letter of this.#allLetters) letter.update(seconds);
-    this.#scoreWheels.update(seconds);
-    this.#scoreDrums.update();
+    for (const counter of [this.#score, this.#highScore]) {
+      counter.wheels.update(seconds);
+      counter.drums.update();
+    }
     for (const view of this.#letterViews) view.update();
     this.#renderer.render(this.#scene, this.#camera);
     this.canvas.dataset['frames'] = String(Number(this.canvas.dataset['frames'] ?? 0) + 1);

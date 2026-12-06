@@ -72,7 +72,7 @@ export class ArcadeFrame {
     this.#art.setPulsing(on);
   }
 
-  /** Show a line of text in a corner of the frame: the score at the top left, the version at the bottom right. */
+  /** Show a line of small text in a bottom corner of the frame: the company at the left, the version at the right. */
   setCornerText(corner: FrameCorner, text: string): void {
     this.#art.setCornerText(corner, text);
   }
@@ -85,6 +85,16 @@ export class ArcadeFrame {
   /** Show a score straight away, with no rolling. */
   resetScore(score = 0): void {
     this.#art.resetScore(score);
+  }
+
+  /** Roll the high score on to a new number. */
+  setHighScore(score: number): void {
+    this.#art.setHighScore(score);
+  }
+
+  /** Show a high score straight away, with no rolling. */
+  resetHighScore(score: number): void {
+    this.#art.resetHighScore(score);
   }
 
   /** True while the letters are still flying in. */

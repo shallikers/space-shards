@@ -60,6 +60,7 @@ const shell = new Shell({
   store: browserStore('space-shards.high-scores'),
   credits: CREDITS,
   version: `V${packageInfo.version}`,
+  company: 'SHALLIGAMES',
   makeGame: () =>
     new PlaceholderGame(kit, seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius }, tuning.shell.noteHeight),
   backdrop: new MenuRocks(tuning.menuRocks, tuning.rock, width, PLAYFIELD_HEIGHT),
