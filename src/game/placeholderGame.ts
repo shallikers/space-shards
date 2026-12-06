@@ -8,14 +8,19 @@ import { addText } from '../shell/screens/text';
 import { Asteroid, type AsteroidSettings } from './asteroid/asteroid';
 import { AsteroidView } from './asteroid/asteroidView';
 
+/** The stand-in's points for each new level. Only for trying out the level counter. */
+const POINTS_PER_LEVEL = 5000;
+
 /**
  * A stand-in for the game, until the real game scene is built. It shows the
  * spinning rock. Space or a click scores 1,000 points, so the score and the
- * high score table can be tried. Escape ends the game.
+ * high score table can be tried. Every 5,000 points is a new level, so the
+ * level counter can be seen rolling. Escape ends the game.
  */
 export class PlaceholderGame implements GameScene {
   readonly object = new Group();
   readonly scoreChanged = new Signal<number>();
+  readonly levelChanged = new Signal<number>();
   readonly ended = new Signal<number>();
   readonly #rock: Asteroid;
   readonly #view: AsteroidView;
@@ -50,6 +55,7 @@ export class PlaceholderGame implements GameScene {
     this.#view.dispose();
     this.#hint.dispose();
     this.scoreChanged.clear();
+    this.levelChanged.clear();
     this.ended.clear();
   }
 
@@ -57,6 +63,7 @@ export class PlaceholderGame implements GameScene {
     if (this.#over) return;
     this.#score += 1000;
     this.scoreChanged.emit(this.#score);
+    if (this.#score % POINTS_PER_LEVEL === 0) this.levelChanged.emit(this.#score / POINTS_PER_LEVEL + 1);
   }
 
   #end(): void {

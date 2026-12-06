@@ -159,15 +159,19 @@ export const tuning = {
     /** Colour of the rocks in the frame: dusky violet, so they sit back behind the game. */
     rockColour: 0x55477a,
 
-    /** The score, at the top right of the frame. Its digits roll up on number wheels when it changes. */
+    /** The numbers in the top band: the level at the left, the high score in the centre and the score at the right. Their digits roll up on number wheels when they change. */
     score: {
       label: 'SCORE',
-      /** The high score's label, at the top left. */
+      /** The high score's label, at the top centre. The score itself is at the top right. */
       highLabel: 'HIGH',
+      /** The level's label, at the top left. */
+      levelLabel: 'LEVEL',
+      /** How many digits the level shows, with a zero in front. */
+      levelDigits: 2,
       /** How many digits the score shows, with zeros in front. */
       digits: 6,
       /** Height of the score's letters. */
-      height: 0.36,
+      height: 0.3,
       wheels: {
         /** The fastest a digit's wheel turns, in digits per second. */
         maxSpeed: 7,

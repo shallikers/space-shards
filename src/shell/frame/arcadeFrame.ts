@@ -92,6 +92,16 @@ export class ArcadeFrame {
     this.#art.setLives(count);
   }
 
+  /** Roll the level on to a new number. */
+  setLevel(level: number): void {
+    this.#art.setLevel(level);
+  }
+
+  /** Show a level straight away, with no rolling. */
+  resetLevel(level = 1): void {
+    this.#art.resetLevel(level);
+  }
+
   /** Roll the high score on to a new number. */
   setHighScore(score: number): void {
     this.#art.setHighScore(score);

@@ -19,6 +19,8 @@ import type { ListLook } from './screens/selectableList';
 export interface GameScene extends Screen {
   /** The score changed. */
   readonly scoreChanged: Signal<number>;
+  /** The player reached a new level. */
+  readonly levelChanged: Signal<number>;
   /** The game is over, with its final score. */
   readonly ended: Signal<number>;
 }
@@ -39,6 +41,8 @@ export interface ShellFrame {
   resetScore(score?: number): void;
   setHighScore(score: number): void;
   resetHighScore(score: number): void;
+  setLevel(level: number): void;
+  resetLevel(level?: number): void;
 }
 
 /** The shell's look and timing. Set from the tuning file. */
@@ -98,6 +102,7 @@ export class Shell {
     options.frame.setCornerText('bottomRight', options.version);
     options.frame.resetScore(0);
     options.frame.resetHighScore(this.#best());
+    options.frame.resetLevel(1);
     if (options.backdrop) options.scene.add(options.backdrop.object);
 
     const { input } = options;
@@ -185,6 +190,7 @@ export class Shell {
   #exit(): void {
     const { kit, look, credits } = this.#options;
     this.#options.frame.resetScore(0);
+    this.#options.frame.resetLevel(1);
     const attract = new AttractScreen(
       kit,
       { ...look.attract, noteHeight: look.noteHeight },
@@ -199,6 +205,7 @@ export class Shell {
   #startGame(): void {
     const { kit, look, frame } = this.#options;
     frame.resetScore(0);
+    frame.resetLevel(1);
     frame.flyIn();
     const ready = new ReadyScreen(kit, look.headingHeight, look.readySeconds);
     ready.done.connect(() => queueMicrotask(() => this.#play()));
@@ -212,6 +219,7 @@ export class Shell {
       // The high score rolls up with the player's score once they beat it.
       if (score > this.#best()) this.#options.frame.setHighScore(score);
     });
+    game.levelChanged.connect((level) => this.#options.frame.setLevel(level));
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));
     this.#options.frame.setPulsing(true);
     this.#show(game, 'game');

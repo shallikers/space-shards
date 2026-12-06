@@ -118,12 +118,20 @@ export interface FrameArtSettings {
     /** Each icon spins about its own long axis at its own speed, within this range, in turns per second. */
     readonly spinSpeed: { readonly slowest: number; readonly fastest: number };
   };
-  /** The score, at the top right, its digits on rolling number wheels. */
+  /**
+   * The numbers in the top band, each a label and digits on rolling number
+   * wheels: the level at the left, the high score in the centre and the
+   * score at the right.
+   */
   readonly score: {
     readonly label: string;
     /** The high score's label. */
     readonly highLabel: string;
     readonly digits: number;
+    /** The level's label. */
+    readonly levelLabel: string;
+    /** How many digits the level shows. */
+    readonly levelDigits: number;
     /** Height of the score's letters, in frame units. */
     readonly height: number;
     readonly wheels: WheelMotion;
@@ -175,6 +183,7 @@ export class FrameArt {
   readonly #cornerText = new Map<FrameCorner, TextView>();
   readonly #score: Counter;
   readonly #highScore: Counter;
+  readonly #level: Counter;
   #lifeIcons: { icon: FrameLifeIcon; holder: Group; speed: number }[] = [];
   #disposed = false;
 
@@ -227,32 +236,40 @@ export class FrameArt {
     };
     this.#allLetters = [...this.#letters.left, ...this.#letters.right];
 
-    // The score at the top right and the high score at the top left, each a label and its number wheels.
-    this.#score = this.#makeCounter(settings.score.label, 'right');
-    this.#highScore = this.#makeCounter(settings.score.highLabel, 'left');
+    // The level at the top left, the high score in the centre and the score at the right, each a label and its number wheels.
+    const { score } = settings;
+    this.#level = this.#makeCounter(score.levelLabel, score.levelDigits, 'left');
+    this.#highScore = this.#makeCounter(score.highLabel, score.digits, 'centre');
+    this.#score = this.#makeCounter(score.label, score.digits, 'right');
   }
 
   /**
    * A label and a row of number wheels in the top band, lined up with the
-   * play area's left or right edge, and centred in the band's visible part,
-   * above the bevel.
+   * play area's left or right edge or centred over it, and centred in the
+   * band's visible part, above the bevel.
    */
-  #makeCounter(label: string, side: 'left' | 'right'): Counter {
+  #makeCounter(label: string, digits: number, side: 'left' | 'centre' | 'right'): Counter {
     const { score, letters, plastic } = this.#settings;
     const paint = { face: letters.faceColour, edge: letters.edgeColour, glow: 0.12 };
     const play = this.#layout.playArea;
-    const wheels = new NumberWheels(score.digits, score.wheels);
+    const wheels = new NumberWheels(digits, score.wheels);
     const drums = new NumberDrumsView(this.#cornerFont, wheels, paint);
-    const text = new TextView(this.#cornerFont, label, paint, side === 'left' ? 'left' : 'right');
+    // The label sits to the left of the digits. On the right it is lined up by its right end, elsewhere by its left.
+    const text = new TextView(this.#cornerFont, label, paint, side === 'right' ? 'right' : 'left');
     const middle = (play.y - plastic.bevelWidth) / 2;
     const drumsWidth = drums.width * score.height;
     const gap = score.height * 0.8;
     const textWidth = text.width * score.height;
-    const left = side === 'left' ? play.x + textWidth + gap : play.x + play.width - drumsWidth;
+    const start = {
+      left: play.x,
+      centre: play.x + (play.width - textWidth - gap - drumsWidth) / 2,
+      right: play.x + play.width - drumsWidth - gap - textWidth,
+    }[side];
+    const left = start + textWidth + gap;
     const drumsAt = this.#toFrame(left, middle);
     drums.object.position.set(drumsAt.x, drumsAt.y, 0);
     drums.object.scale.setScalar(score.height);
-    const textAt = this.#toFrame(side === 'left' ? play.x : left - gap, middle);
+    const textAt = this.#toFrame(side === 'right' ? left - gap : start, middle);
     text.object.position.set(textAt.x, textAt.y, 0);
     text.object.scale.setScalar(score.height);
     this.#scene.add(drums.object, text.object);
@@ -312,6 +329,17 @@ export class FrameArt {
   resetHighScore(score: number): void {
     this.#highScore.wheels.setTo(score);
     this.#highScore.drums.update();
+  }
+
+  /** Roll the level's number wheels on to a new level. */
+  setLevel(level: number): void {
+    this.#level.wheels.rollTo(level);
+  }
+
+  /** Show a level straight away, with no rolling, for example 1 at the start of a game. */
+  resetLevel(level = 1): void {
+    this.#level.wheels.setTo(level);
+    this.#level.drums.update();
   }
 
   /** Fly every letter in from the nearest side edge of the screen, one after another. */
@@ -397,7 +425,7 @@ export class FrameArt {
     for (const view of this.#letterViews) view.dispose();
     for (const view of this.#cornerText.values()) view.dispose();
     for (const { icon } of this.#lifeIcons) icon.dispose();
-    for (const counter of [this.#score, this.#highScore]) {
+    for (const counter of [this.#score, this.#highScore, this.#level]) {
       counter.drums.dispose();
       counter.text.dispose();
     }
@@ -418,7 +446,7 @@ export class FrameArt {
     this.#placeRiders();
     for (const letter of this.#allLetters) letter.update(seconds);
     for (const { icon, speed } of this.#lifeIcons) icon.object.rotation.y += speed * Math.PI * 2 * seconds;
-    for (const counter of [this.#score, this.#highScore]) {
+    for (const counter of [this.#score, this.#highScore, this.#level]) {
       counter.wheels.update(seconds);
       counter.drums.update();
     }
