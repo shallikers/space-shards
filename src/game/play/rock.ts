@@ -41,6 +41,8 @@ export interface RockSettings {
   readonly materials: Readonly<Record<RockMaterial, MaterialSettings>>;
   readonly spinKick: readonly number[];
   readonly settle: number;
+  /** A rock drifting in moves towards the screen at no less than this share of its drift speed, on each side it is not yet inside. */
+  readonly enterSpeed: number;
   readonly splitSpeed: number;
   readonly hitShare: number;
   /** A hit counts at the rock's drawn outline, shrunk to this share. */
@@ -282,10 +284,12 @@ export class Rock {
     const { halfWidth, halfHeight } = this.#bounds;
     if (this.entering) {
       if (Math.abs(this.x) + this.radius <= halfWidth && Math.abs(this.y) + this.radius <= halfHeight) this.entering = false;
-      // A rock outside the play area that is heading further away, such as a piece of a rock broken
-      // as it came in, turns back, so it always comes onto the screen.
-      if (Math.abs(this.x) > halfWidth && this.x * this.vx > 0) this.vx = -this.vx;
-      if (Math.abs(this.y) > halfHeight && this.y * this.vy > 0) this.vy = -this.vy;
+      // On each side it is not yet inside, a rock drifting in heads towards the screen at a least speed.
+      // Without this, a rock could drift along outside an edge, or half over it, for ever: for example a
+      // piece of a rock broken as it came in, sent sideways. That was the cause of levels that would not end.
+      const least = drift * settings.enterSpeed;
+      if (Math.abs(this.x) + this.radius > halfWidth && -Math.sign(this.x) * this.vx < least) this.vx = -Math.sign(this.x) * least;
+      if (Math.abs(this.y) + this.radius > halfHeight && -Math.sign(this.y) * this.vy < least) this.vy = -Math.sign(this.y) * least;
       return;
     }
     this.x = wrap(this.x, halfWidth);

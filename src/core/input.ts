@@ -1,7 +1,11 @@
 import { Signal } from './signal';
 
-/** What the player asks for. Game code asks about these, never about keys. */
-export type Action = 'up' | 'down' | 'left' | 'right' | 'select' | 'back';
+/**
+ * What the player asks for. Game code asks about these, never about keys.
+ * 'confirm' is Return: the menus treat it as 'select', but the game keeps it
+ * apart, so Return can quit a paused game while Space, the fire key, cannot.
+ */
+export type Action = 'up' | 'down' | 'left' | 'right' | 'select' | 'confirm' | 'back';
 
 /** Which keys ask for which action. */
 const KEYS: Readonly<Record<string, Action>> = {
@@ -10,7 +14,7 @@ const KEYS: Readonly<Record<string, Action>> = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
   ' ': 'select',
-  Enter: 'select',
+  Enter: 'confirm',
   Escape: 'back',
 };
 

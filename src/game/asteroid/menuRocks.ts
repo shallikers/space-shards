@@ -4,7 +4,7 @@ import { SeededRandom } from '../../core/random';
 import { AsteroidView, type AsteroidLook } from './asteroidView';
 import { Morse } from '../play/morse';
 import { bumpRocks } from '../play/rockBumps';
-import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings, type RockSize } from '../play/rock';
+import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings } from '../play/rock';
 import { RockView } from '../play/rockView';
 import { Saucer, type SaucerSettings } from '../play/saucer';
 import { SaucerView, type SaucerLook } from '../play/saucerView';
@@ -12,14 +12,16 @@ import type { PlayBounds } from '../play/wrap';
 
 /** The home screen backdrop's numbers, from the tuning file. */
 export interface MenuRocksSettings {
-  /** How many rocks of each size drift behind the menus, large to small. */
-  readonly counts: readonly number[];
+  /** How many rocks drift behind the menus. Each is a size its material really passes through in play. */
+  readonly count: number;
   /** How often each material appears, out of the total. */
   readonly materials: Readonly<Record<RockMaterial, number>>;
   /** The rocks drift this share of their speed in play, so the menus stay calm. */
   readonly speedShare: number;
   /** The wait between saucers passing, in seconds, picked between these. */
   readonly saucerGap: { readonly fewest: number; readonly most: number };
+  /** The first saucer comes after this share of the usual wait. */
+  readonly firstSaucerShare: number;
 }
 
 /** What the backdrop is made from: the game's own rocks and saucer, and how each is drawn. */
@@ -57,29 +59,30 @@ export class MenuRocks implements Backdrop {
     this.#random = new SeededRandom(seed);
     const random = this.#random;
     const { halfWidth, halfHeight } = parts.bounds;
-    settings.counts.forEach((count, size) => {
-      for (let i = 0; i < count; i++) {
-        const angle = random.range(0, Math.PI * 2);
-        const speed = (parts.rocks.driftSpeed[size] ?? 1) * settings.speedShare;
-        const rock = new Rock(
-          Math.floor(random.range(1, 1e9)), size as RockSize, parts.rocks, parts.shape, parts.bounds,
-          { x: 0, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed },
-          this.#pickMaterial(),
-        );
-        // Somewhere clear of the rocks already placed, so none start overlapped.
-        for (let tries = 0; tries < 50; tries++) {
-          rock.x = random.range(-halfWidth, halfWidth);
-          rock.y = random.range(-halfHeight, halfHeight);
-          if (this.#rocks.every(({ rock: other }) => other.distanceTo(rock.x, rock.y) > other.reach + rock.reach)) break;
-        }
-        const view = new RockView(rock, new AsteroidView(rock.asteroid, parts.rockLooks[rock.material]), parts.bounds);
-        view.object.position.z = BEHIND;
-        this.object.add(view.object);
-        this.#rocks.push({ rock, view });
-        this.#rockList.push(rock);
+    for (let i = 0; i < settings.count; i++) {
+      const material = this.#pickMaterial();
+      const sizes = parts.rocks.materials[material].sizes;
+      const size = sizes[Math.floor(random.range(0, sizes.length))] ?? 0;
+      const angle = random.range(0, Math.PI * 2);
+      const speed = (parts.rocks.driftSpeed[size] ?? 1) * settings.speedShare;
+      const rock = new Rock(
+        Math.floor(random.range(1, 1e9)), size, parts.rocks, parts.shape, parts.bounds,
+        { x: 0, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed },
+        material,
+      );
+      // Somewhere clear of the rocks already placed, so none start overlapped.
+      for (let tries = 0; tries < 50; tries++) {
+        rock.x = random.range(-halfWidth, halfWidth);
+        rock.y = random.range(-halfHeight, halfHeight);
+        if (this.#rocks.every(({ rock: other }) => other.distanceTo(rock.x, rock.y) > other.reach + rock.reach)) break;
       }
-    });
-    this.#saucerWait = random.range(settings.saucerGap.fewest, settings.saucerGap.most) / 2;
+      const view = new RockView(rock, new AsteroidView(rock.asteroid, parts.rockLooks[rock.material]), parts.bounds);
+      view.object.position.z = BEHIND;
+      this.object.add(view.object);
+      this.#rocks.push({ rock, view });
+      this.#rockList.push(rock);
+    }
+    this.#saucerWait = random.range(settings.saucerGap.fewest, settings.saucerGap.most) * settings.firstSaucerShare;
   }
 
   /** The rocks drifting behind the menus. For tests. */

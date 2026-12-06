@@ -15,7 +15,9 @@ function makeBackdrop(seed = 3): MenuRocks {
 describe('MenuRocks', () => {
   it("shows the tuning file's number of the game's rocks", () => {
     const backdrop = makeBackdrop();
-    expect(backdrop.rocks.length).toBe(tuning.menuRocks.counts.reduce((sum, count) => sum + count, 0));
+    expect(backdrop.rocks.length).toBe(tuning.menuRocks.count);
+    // Only sizes the game really makes for each material.
+    for (const rock of backdrop.rocks) expect(tuning.play.rocks.materials[rock.material].sizes).toContain(rock.size);
     backdrop.dispose();
   });
 

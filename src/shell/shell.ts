@@ -174,7 +174,9 @@ export class Shell {
   }
 
   #onAction(action: Action): void {
-    if (this.#ready()) this.#screen.onAction(action);
+    if (!this.#ready()) return;
+    // Return chooses on every screen, as Space does. Only the game tells them apart.
+    this.#screen.onAction(action === 'confirm' && this.#screenName !== 'game' ? 'select' : action);
   }
 
   /** Swap the screen showing for another. */

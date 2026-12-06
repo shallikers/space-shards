@@ -49,8 +49,8 @@ export interface ShardsLook {
   readonly explosion: ExplosionLook & { readonly afterBursts: number; readonly afterBurstGap: number };
   /** The saucer's look, and its morse message in dots and dashes, with the length of one dot in seconds. */
   readonly saucer: SaucerLook & { readonly morse: string; readonly morseUnit: number };
-  /** The hint shown in the play area while the game is paused, below the ship. */
-  readonly pauseHint: string;
+  /** The hint shown in the play area while the game is paused: its words, height, and how far below the middle, as a share of the play area's height. */
+  readonly pause: { readonly hint: string; readonly height: number; readonly below: number };
   /** The points that show where a saucer was shot down: how tall, and for how long. */
   readonly points: { readonly height: number; readonly seconds: number };
   /** The pieces a shot-down saucer breaks into, for each of its colours: how many, and how much faster, bigger and brighter than rock dust. */
@@ -317,17 +317,18 @@ export class ShardsGame implements GameScene {
   }
 
   /**
-   * Escape pauses the game and carries on again. While paused, Enter quits,
-   * so the game is never ended by a single stray key.
+   * Escape pauses the game and carries on again. While paused, Return quits,
+   * so the game is never ended by a single stray key; Space does nothing.
+   * A ship mid-way from the lives counter cannot be paused, as the frame
+   * flies that part on its own clock.
    */
   onAction(action: Action): void {
-    if (action === 'back') this.#setPaused(!this.#pause);
-    else if (action === 'select') {
-      if (this.#pause) {
-        this.#setPaused(false);
-        this.round.quit();
-      } else this.round.fire();
-    }
+    if (action === 'back') {
+      if (this.#pause || this.round.state !== 'launching') this.#setPaused(!this.#pause);
+    } else if (action === 'confirm' && this.#pause) {
+      this.#setPaused(false);
+      this.round.quit();
+    } else if ((action === 'select' || action === 'confirm') && !this.#pause) this.round.fire();
   }
 
   onPointerMove(): void {}
@@ -339,7 +340,7 @@ export class ShardsGame implements GameScene {
   #setPaused(on: boolean): void {
     if (on === this.isPaused) return;
     if (on) {
-      this.#pause = addText(this.#kit, this.object, this.#look.pauseHint, this.#look.headingHeight * 0.4, -this.#kit.height * 0.2, this.#kit.bright);
+      this.#pause = addText(this.#kit, this.object, this.#look.pause.hint, this.#look.pause.height, -this.#kit.height * this.#look.pause.below, this.#kit.bright);
       this.#pause.object.position.z = ABOVE_ROCKS + 1;
     } else if (this.#pause) {
       this.object.remove(this.#pause.object);

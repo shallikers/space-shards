@@ -70,3 +70,53 @@ describe('ShardsGame and its saucer', () => {
     game.dispose();
   });
 });
+
+describe('Pausing', () => {
+  /** A real game, played until the player has the ship. */
+  function playing(): ShardsGame {
+    const { game } = makeGame();
+    for (let t = 0; t < 10 && game.round.state !== 'playing'; t += STEP) game.update(STEP);
+    return game;
+  }
+
+  it('pauses on Escape, holding everything still, and carries on with Escape again', () => {
+    const game = playing();
+    const paused: boolean[] = [];
+    game.paused.connect((on) => paused.push(on));
+    game.onAction('back');
+    expect(game.isPaused).toBe(true);
+    const rock = game.round.rocks[0]!;
+    const where = [rock.x, rock.y];
+    for (let t = 0; t < 1; t += STEP) game.update(STEP);
+    expect([rock.x, rock.y]).toEqual(where);
+    game.onAction('back');
+    expect(game.isPaused).toBe(false);
+    expect(paused).toEqual([true, false]);
+    game.dispose();
+  });
+
+  it('while paused, Return quits, but Space and clicks do nothing', () => {
+    const game = playing();
+    let ended = 0;
+    game.ended.connect(() => ended++);
+    game.onAction('back');
+    game.onAction('select');
+    game.onPointerPress();
+    expect(game.round.bullets.activeCount).toBe(0);
+    expect(game.isPaused).toBe(true);
+    game.onAction('confirm');
+    expect(game.isPaused).toBe(false);
+    expect(game.round.state).toBe('ended');
+    expect(ended).toBe(1);
+    game.dispose();
+  });
+
+  it('does not pause while a ship is on its way from the lives counter', () => {
+    const { game } = makeGame();
+    for (let t = 0; t < 10 && game.round.state !== 'launching'; t += STEP) game.update(STEP);
+    expect(game.round.state).toBe('launching');
+    game.onAction('back');
+    expect(game.isPaused).toBe(false);
+    game.dispose();
+  });
+});

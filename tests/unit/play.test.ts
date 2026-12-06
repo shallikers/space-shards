@@ -875,4 +875,19 @@ describe('Play-testing fixes', () => {
     expect(round.rocks.some((rock) => Number.isNaN(rock.x))).toBe(false);
     expect(cleared).toBe(1);
   });
+
+  it('sends every piece of a rock broken as it drifts in onto the screen, even pieces sent sideways', () => {
+    for (const seed of [2, 5, 8, 11]) {
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0]] as const) {
+        // Over the right-hand edge, coming in, and broken by a blow along the edge or outwards.
+        const rock = rockAt(0, seed, { x: bounds.halfWidth + 0.8, y: 2, vx: -1.5, vy: 0 });
+        rock.entering = true;
+        const pieces = rock.breakUp(dx, dy);
+        expect(pieces.length).toBeGreaterThan(0);
+        // Moved by hand, rule by rule, with no safety net, to show the rule alone brings them in.
+        run(play.round.lostRockSeconds * 0.9, (dt) => pieces.forEach((piece) => piece.update(dt)));
+        for (const piece of pieces) expect(piece.entering, `seed ${seed}, blow ${dx},${dy}`).toBe(false);
+      }
+    }
+  });
 });

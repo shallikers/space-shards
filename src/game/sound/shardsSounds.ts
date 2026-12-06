@@ -56,9 +56,10 @@ export interface ShardsSoundSettings {
   readonly shipExplosion: {
     readonly crack: Rumble;
     readonly boom: Rumble;
-    readonly fall: { readonly startHz: number; readonly endHz: number; readonly seconds: number; readonly volume: number };
+    /** The falling tone; its filter follows its pitch at this many times it, so the buzz darkens as it falls. */
+    readonly fall: { readonly startHz: number; readonly endHz: number; readonly seconds: number; readonly volume: number; readonly filterRatio: number };
     /** Small crackles scattered over a moment after the boom, like pieces breaking off. */
-    readonly crackles: Rumble & { readonly count: number; readonly withinSeconds: number };
+    readonly crackles: Rumble & { readonly count: number; readonly afterSeconds: number; readonly withinSeconds: number };
   };
   /** How every rumble is shaped. */
   readonly rumble: RumbleShape;
@@ -191,15 +192,15 @@ export class ShardsSounds implements GameSounds {
     tone.frequency.exponentialRampToValueAtTime(fall.endHz, now + fall.seconds);
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(fall.startHz * 2, now);
-    filter.frequency.exponentialRampToValueAtTime(fall.endHz * 2, now + fall.seconds);
+    filter.frequency.setValueAtTime(fall.startHz * fall.filterRatio, now);
+    filter.frequency.exponentialRampToValueAtTime(fall.endHz * fall.filterRatio, now + fall.seconds);
     const gain = context.createGain();
     gain.gain.setValueAtTime(fall.volume, now);
     gain.gain.exponentialRampToValueAtTime(SILENCE, now + fall.seconds);
     tone.connect(filter).connect(gain).connect(destination);
     tone.start(now);
     tone.stop(now + fall.seconds);
-    for (let i = 0; i < crackles.count; i++) this.#rumble(crackles, 0.1 + Math.random() * crackles.withinSeconds);
+    for (let i = 0; i < crackles.count; i++) this.#rumble(crackles, crackles.afterSeconds + Math.random() * crackles.withinSeconds);
   }
 
   /** A rumble, starting now or this many seconds from now. */

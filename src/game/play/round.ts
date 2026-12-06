@@ -662,27 +662,31 @@ export class Round {
   }
 
   /**
-   * A safety net, so a level can always be finished. A rock whose position
-   * has gone wrong is removed, and a rock that has been wholly out of sight
-   * for a while is steered straight back towards the middle.
+   * A safety net, so a level can always be finished, behind the rule that
+   * rocks drifting in always head for the screen (see Rock.update). A rock
+   * whose position has gone wrong is removed, and a rock that has been wholly
+   * out of sight for a while is steered back towards the middle.
    */
   #findLostRocks(seconds: number): void {
     const { halfWidth, halfHeight } = this.#options.bounds;
     for (const rock of [...this.rocks]) {
       if (![rock.x, rock.y, rock.vx, rock.vy].every(Number.isFinite)) {
+        // Removed quietly: there is nowhere sensible to show dust.
         this.#lostFor.delete(rock);
         this.#removeRock(rock);
-        this.rockBurst.emit(rock);
         continue;
       }
       const hidden = Math.abs(rock.x) - rock.radius >= halfWidth || Math.abs(rock.y) - rock.radius >= halfHeight;
       const lost = hidden ? (this.#lostFor.get(rock) ?? 0) + seconds : 0;
       this.#lostFor.set(rock, lost);
       if (lost < this.#options.round.lostRockSeconds) continue;
-      const distance = Math.hypot(rock.x, rock.y) || 1;
-      const speed = Math.max(rock.speed, 1);
-      rock.vx = (-rock.x / distance) * speed;
-      rock.vy = (-rock.y / distance) * speed;
+      // Towards somewhere near the middle, as a new level's rocks are aimed, at its drift speed or more.
+      const aimX = this.#random.range(-0.5, 0.5) * halfWidth;
+      const aimY = this.#random.range(-0.5, 0.5) * halfHeight;
+      const distance = Math.hypot(aimX - rock.x, aimY - rock.y) || 1;
+      const speed = Math.max(rock.speed, this.#options.rocks.driftSpeed[rock.size] ?? 0);
+      rock.vx = ((aimX - rock.x) / distance) * speed;
+      rock.vy = ((aimY - rock.y) / distance) * speed;
       rock.entering = true;
       this.#lostFor.set(rock, 0);
     }

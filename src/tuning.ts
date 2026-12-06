@@ -324,14 +324,16 @@ export const tuning = {
 
   /** The rocks drifting slowly behind the menu. */
   menuRocks: {
-    /** How many of the game's rocks drift behind the menus, of each size: large, large-medium (iron's extra size), medium, small. */
-    counts: [3, 1, 3, 4],
+    /** How many of the game's rocks drift behind the menus. Each is a size its material really passes through in play. */
+    count: 11,
     /** How often each material appears, out of the total. */
     materials: { slate: 1, grey: 2, iron: 1 },
     /** They drift at this share of their speed in play, so the menus stay calm. */
     speedShare: 0.5,
     /** The wait between saucers passing behind the menus, in seconds, picked between these. They pass silently. */
     saucerGap: { fewest: 12, most: 20 },
+    /** The first saucer comes after this share of the usual wait, so it is seen soon. */
+    firstSaucerShare: 0.5,
   },
 
   rock: {
@@ -439,9 +441,9 @@ export const tuning = {
       /** The deepest, longest boom in the game. */
       boom: { thumpHz: 30, cutoffHz: 520, seconds: 2.6, volume: 1 },
       /** A buzzing tone sliding down, like the ship's power dying. */
-      fall: { startHz: 520, endHz: 38, seconds: 1.4, volume: 0.2 },
+      fall: { startHz: 520, endHz: 38, seconds: 1.4, volume: 0.2, filterRatio: 2 },
       /** Small crackles scattered over a moment after the boom, like pieces breaking off. */
-      crackles: { thumpHz: 95, cutoffHz: 2400, seconds: 0.18, volume: 0.35, count: 6, withinSeconds: 1.3 },
+      crackles: { thumpHz: 95, cutoffHz: 2400, seconds: 0.18, volume: 0.35, count: 6, afterSeconds: 0.1, withinSeconds: 1.3 },
     },
     /** The shape of every rumble: how the thump falls and fades, and how the noise darkens. */
     rumble: { thumpRise: 1.5, thumpFall: 0.4, thumpFade: 0.6, darken: 0.4, filterQ: 1.5 },
@@ -571,6 +573,8 @@ export const tuning = {
       },
       /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
       settle: 0.6,
+      /** A rock drifting in heads towards the screen at no less than this share of its drift speed, so every rock arrives. */
+      enterSpeed: 0.35,
       /** How fast pieces fly apart when a rock splits, on top of the rock's own movement. */
       splitSpeed: 3,
       /** A rock's size for hitting things, as a share of its radius. Rocks are lumpy, so a little less than the radius. */
@@ -673,7 +677,12 @@ export const tuning = {
       look: 'shield' as 'flash' | 'shield' | 'glow',
       /** Colour of the shield and the glow. */
       colour: 0xffd24a,
+      /** How the shell and the glow breathe: breaths per second (in radians), and how much the shell swells, its opacity and the glow's strength, each a base plus a breathing part. */
+      breathe: { rate: 3, swell: 0.04, opacity: 0.2, opacityBreath: 0.08, glow: 0.35, glowBreath: 0.35 },
     },
+
+    /** While the game is paused: the hint in the play area, its height, and how far below the middle it sits, as a share of the play area's height. */
+    pause: { hint: 'ESC TO CARRY ON     ENTER TO QUIT', height: 0.54, below: 0.2 },
 
     /** Flying saucers: rare, worth a lot, and gone if not shot. See docs/design.md section 8. */
     saucers: {
