@@ -506,7 +506,7 @@ export const tuning = {
        * puts a faceted bubble round it, and 'glow' lights the ship gold. Add
        * ?shield=flash (or shield or glow) to the address to try each.
        */
-      look: 'shield' as 'flash' | 'shield' | 'glow',
+      look: 'glow' as 'flash' | 'shield' | 'glow',
       /** Colour of the shield and the glow. */
       colour: 0xffd24a,
     },
