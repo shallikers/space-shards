@@ -1,7 +1,9 @@
 import type { Object3D } from 'three';
 import type { Action, Input } from '../core/input';
 import type { Signal } from '../core/signal';
-import type { FrameCorner } from './frame/frameArt';
+import type { FrameCorner, GateFlight } from './frame/frameArt';
+
+export type { GateFlight };
 import { HighScoreTable, type ScoreStore } from './scores/highScores';
 import { AttractScreen, type AttractLook } from './screens/attractScreen';
 import { CreditsScreen, type CreditLine, type CreditsLook } from './screens/creditsScreen';
@@ -23,6 +25,14 @@ export interface GameScene extends Screen {
   readonly scoreChanged: Signal<number>;
   /** The player reached a new level. */
   readonly levelChanged: Signal<number>;
+  /** How many ships wait in the lives counter changed. */
+  readonly livesChanged: Signal<number>;
+  /** The player's ship was destroyed. */
+  readonly shipLost: Signal;
+  /** A ship leaves the lives counter for the play area. */
+  readonly shipLaunched: Signal<GateFlight>;
+  /** A level was cleared. The payload is the new level's number. */
+  readonly levelCleared: Signal<number>;
   /** The game is over, with its final score. */
   readonly ended: Signal<number>;
 }
@@ -45,6 +55,10 @@ export interface ShellFrame {
   resetHighScore(score: number): void;
   setLevel(level: number): void;
   resetLevel(level?: number): void;
+  setLives(count: number): void;
+  launchLife(flight: GateFlight): void;
+  shake(): void;
+  recede(): void;
 }
 
 /** The shell's look and timing. Set from the tuning file. */
@@ -74,6 +88,8 @@ export interface ShellOptions {
   readonly version: string;
   /** The company shown at the bottom left of the frame. */
   readonly company: string;
+  /** How many lives a game starts with, shown in the frame between games. */
+  readonly startingLives: number;
   /** The player's settings, such as sound on or off. */
   readonly settings: Settings;
   /** A short line shown after the company, with a small gap. Optional. */
@@ -109,6 +125,7 @@ export class Shell {
     options.frame.resetScore(0);
     options.frame.resetHighScore(this.#best());
     options.frame.resetLevel(1);
+    options.frame.setLives(options.startingLives);
     if (options.backdrop) options.scene.add(options.backdrop.object);
 
     const { input } = options;
@@ -126,6 +143,11 @@ export class Shell {
   /** The name of the screen showing, for tests and play-testers. */
   get screenName(): string {
     return this.#screenName;
+  }
+
+  /** The screen showing, for tests and play-testers. */
+  get screen(): Screen {
+    return this.#screen;
   }
 
   update(seconds: number): void {
@@ -238,6 +260,12 @@ export class Shell {
       if (score > this.#best()) this.#options.frame.setHighScore(score);
     });
     game.levelChanged.connect((level) => this.#options.frame.setLevel(level));
+    game.livesChanged.connect((lives) => this.#options.frame.setLives(lives));
+    // The frame's letters shake when the ship is destroyed.
+    game.shipLost.connect(() => this.#options.frame.shake());
+    game.shipLaunched.connect((flight) => this.#options.frame.launchLife(flight));
+    // The frame's letters recede into the distance and come back to celebrate a cleared level.
+    game.levelCleared.connect(() => this.#options.frame.recede());
     game.ended.connect((score) => queueMicrotask(() => this.#gameOver(score)));
     this.#options.frame.setPulsing(true);
     this.#show(game, 'game');
@@ -245,6 +273,7 @@ export class Shell {
 
   #gameOver(score: number): void {
     this.#options.frame.setPulsing(false);
+    this.#options.frame.setLives(this.#options.startingLives);
     if (!this.#table.qualifies(score)) {
       this.#showMenu();
       return;

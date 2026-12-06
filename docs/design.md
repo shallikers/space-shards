@@ -18,6 +18,10 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
+| Brake | None | A slow brake on the down arrow |
+| A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and glows gold while it cannot be hurt |
+| Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
+| Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
 
 Where a change depends on numbers, such as hits to split, the numbers are tuning values and are confirmed by play-testing.
 
@@ -178,7 +182,30 @@ The shell is the menu and its screens, round the game. It is built so later game
 
 Timings, sizes and colours are tuning values.
 
-## 5. Open Questions
+## 5. Play
+
+### 5.1 The Ship and Controls
+
+- The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
+- It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
+- Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape ends the game.
+- The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
+- The ship leans into its turns, rolling about its long axis.
+- Space fires one bullet per press, from the ship's nose. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
+
+### 5.2 The Round
+
+- The player has three ships, and gains one every 10,000 points. The waiting ships spin in the top band.
+- **Flying in.** Each ship leaves the lives counter, turns to face its path, and flies nose first through the play area's top right corner into the middle. The handover from the frame to the play area is seamless.
+- **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt, and glows gold to show it.
+- Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in.
+- **Clearing a level.** The ship flies a celebration lap round the screen, banking into the turn, while the new level's number shows and the frame's letters recede and come back. It then spirals into the middle, pointing up, ready to play, as the next level's rocks drift in. The ship stays in play: it does not go back to the frame.
+- **Losing a ship.** The ship explodes in a white-hot flash with a shock ring, breaks into pieces, and throws bursts of sparks. The frame's letters shake. The rock it hit breaks, and still scores. The next ship flies in once the middle is clear; rocks near the middle are pushed gently away.
+- **Game over.** After the last ship, GAME OVER shows, then the shell takes over: initials for a high score, then the menu.
+
+The speeds, timings, counts and colours are tuning values.
+
+## 6. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 
@@ -188,5 +215,6 @@ These points are to be settled by play-testing or by later decisions.
 - Where the scores go, and what the bottom band holds.
 - The words shown when the player is told to get ready. Classic machines said "PLAYER ONE READY" or "PLAYER 1".
 - When the letters recede during play, for example between levels.
+- Whether bullets wrap round the edges, as in the classic game. The prototype removes them at the edge.
 
 Each answer is recorded in this document when it is decided.

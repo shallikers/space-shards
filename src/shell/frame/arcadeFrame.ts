@@ -1,4 +1,4 @@
-import { FrameArt, type FrameArtSettings, type FrameCorner } from './frameArt';
+import { FrameArt, type FrameArtSettings, type FrameCorner, type GateFlight } from './frameArt';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
 
 /** What the frame shows. A later game in the series passes its own words, colours and riders. */
@@ -90,6 +90,11 @@ export class ArcadeFrame {
   /** Show how many lives the player has, as a row of icons above the right-hand word. */
   setLives(count: number): void {
     this.#art.setLives(count);
+  }
+
+  /** Send a ship from the lives counter flying into the play area's top right corner. */
+  launchLife(flight: GateFlight): void {
+    this.#art.launchLife(flight);
   }
 
   /** Roll the level on to a new number. */
