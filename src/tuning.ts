@@ -436,7 +436,7 @@ export const tuning = {
     /**
      * The background music: slow pads drifting through four chords in D
      * minor, with chimes like distant stars, all in a long echo. Notes are
-     * MIDI numbers: 60 is middle C. See docs/design.md section 4.
+     * MIDI numbers: 60 is middle C. See docs/design.md section 6.
      */
     music: {
       /** The music's volume, under the sound effects. */
