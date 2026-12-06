@@ -8,6 +8,10 @@
  * Distances are in world units. The playfield is 20 world units tall.
  * Times are in seconds.
  */
+
+/** The ranges of colours the rocks in play can use. */
+export type RockPalette = 'grey' | 'earth' | 'mineral';
+
 export const tuning = {
   /** The arcade-machine screen. See docs/design.md section 3. */
   screen: {
@@ -454,8 +458,44 @@ export const tuning = {
       splitSpeed: 1.6,
       /** A rock's size for hitting things, as a share of its radius. Rocks are lumpy, so a little less than the radius. */
       hitShare: 0.85,
-      /** Colour of the rocks in play. */
-      colour: 0x8c8c8c,
+      /**
+       * The broken faces left by chips and breaks: rough surfaces of
+       * triangles. spacing is the distance between their corners, as a share
+       * of the rock's average edge, so the triangles match the rock's own.
+       * roughness is how far each corner stands out from flat, as a share of
+       * the spacing.
+       */
+      breakSurface: { spacing: 1, roughness: 0.3 },
+      /** How deep each hit chips into a rock, as a share of its size. */
+      chipDepth: 0.08,
+      /** How fast a chip flies off the rock. */
+      chipSpeed: 2.5,
+      /** How long a chip takes to shrink away, in seconds. */
+      chipSeconds: 0.9,
+    },
+
+    /** How the rocks in play are coloured. */
+    rockLook: {
+      /**
+       * Which range of colours the rocks use, from the ranges below. Each
+       * rock gets its own colour within the range. Add ?rocks=grey (or
+       * earth or mineral) to the address to try each.
+       */
+      palette: 'earth' as RockPalette,
+      palettes: {
+        /** Cool to warm greys: close to the original grey rocks. */
+        grey: [0x6e7076, 0x8c8c8c, 0x9a958b],
+        /** Grey through brown and sandstone to rust. */
+        earth: [0x7d7a78, 0x8c8c8c, 0x8f7f6a, 0x9c7c5c, 0x8e6047],
+        /** Grey with hints of slate blue, moss green and iron red. */
+        mineral: [0x5f6b7a, 0x8c8c8c, 0x7c876c, 0x94735c, 0xa25f40],
+      },
+      /** How much each face's shade varies, as a share of its brightness. */
+      faceShade: 0.09,
+      /** How much lighter freshly broken rock is than the weathered surface. */
+      freshLighten: 0.28,
+      /** The glow of a fresh break: hot orange, cooling over this many seconds. */
+      heat: { colour: 0xff6a1a, seconds: 1.4 },
     },
 
     /** The debris a small rock bursts into, and the chips and sparks a hit throws off. */

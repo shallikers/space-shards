@@ -1,7 +1,7 @@
 import { Signal } from '../../core/signal';
 import { SeededRandom } from '../../core/random';
 import { Bullets, type BulletSettings } from './bullets';
-import { Rock, type RockSettings, type RockShapeSettings } from './rock';
+import { Rock, type Chip, type RockSettings, type RockShapeSettings } from './rock';
 import { Ship, type ShipControls, type ShipSettings } from './ship';
 import type { PlayBounds } from './wrap';
 
@@ -48,6 +48,8 @@ export interface RockHit {
   readonly y: number;
   readonly dx: number;
   readonly dy: number;
+  /** The chip the hit knocked off, if any. */
+  readonly chip: Chip | null;
 }
 
 /** Where the ship was, and how it was moving, when it was destroyed. */
@@ -459,7 +461,7 @@ export class Round {
       const dy = bullet.vy / speed;
       const tilt = this.#random.range(-1, 1);
       const broken = rock.hit(bullet.x, bullet.y, dx, dy, tilt);
-      this.rockHit.emit({ rock, x: bullet.x, y: bullet.y, dx, dy });
+      this.rockHit.emit({ rock, x: bullet.x, y: bullet.y, dx, dy, chip: rock.takeChip() });
       if (broken) this.#breakRock(rock, dx, dy);
     }
   }

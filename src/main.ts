@@ -29,6 +29,13 @@ function seedFromAddress(): number {
 }
 
 /** Use ?shield=flash, ?shield=shield or ?shield=glow in the address to try each way of showing the ship cannot be hurt. */
+/** The rocks' colour range: the tuning file's, unless the address picks another with ?rocks=. */
+function rockPalette(): readonly number[] {
+  const { palette, palettes } = tuning.play.rockLook;
+  const text = new URLSearchParams(window.location.search).get('rocks');
+  return text === 'grey' || text === 'earth' || text === 'mineral' ? palettes[text] : palettes[palette];
+}
+
 function invulnerableLook(): InvulnerableLook {
   const text = new URLSearchParams(window.location.search).get('shield');
   return text === 'flash' || text === 'shield' || text === 'glow' ? text : tuning.play.invulnerable.look;
@@ -116,7 +123,8 @@ const shell = new Shell({
       },
       shipColours: tuning.ship,
       bullets,
-      rockColour: rocks.colour,
+      rocks: { ...tuning.play.rockLook, colours: rockPalette() },
+      chipSeconds: rocks.chipSeconds,
       debris,
       explosion: tuning.play.explosion,
       headingHeight: tuning.shell.headingHeight,

@@ -15,7 +15,17 @@ export interface RockShape {
   readonly seed: number;
   readonly vertices: readonly Vec3[];
   readonly faces: readonly Face[];
+  /** For each face, a small variation in its shade, from -1 (darker) to 1 (lighter). */
+  readonly shades: readonly number[];
+  /**
+   * For each face, when it was broken open, in seconds of the rock's age, or
+   * NEVER_BROKEN for the rock's weathered outer surface.
+   */
+  readonly brokenAt: readonly number[];
 }
+
+/** The brokenAt value of a face that has never been broken: long enough ago that any glow has cooled. */
+export const NEVER_BROKEN = -1000;
 
 export interface RockShapeOptions {
   /**
@@ -97,7 +107,8 @@ export function generateRockShape(seed: number, options: RockShapeOptions): Rock
     ];
   });
 
-  return { seed, vertices, faces: ball.faces };
+  const shades = ball.faces.map(() => random.range(-1, 1));
+  return { seed, vertices, faces: ball.faces, shades, brokenAt: ball.faces.map(() => NEVER_BROKEN) };
 }
 
 /**
