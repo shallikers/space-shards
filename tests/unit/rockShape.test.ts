@@ -6,6 +6,9 @@ const options = {
   roughness: 0.3,
   stretch: { least: 1.25, most: 1.7 },
   eggTaper: { least: 0, most: 0.3 },
+  bumpCount: { fewest: 5, most: 9 },
+  bumpWidth: { narrowest: 35, widest: 70 },
+  cornerWobble: 0.25,
 };
 /** The same, with no stretch and no egg shape, so the rock is a lumpy ball. */
 const ballOptions = { ...options, stretch: { least: 1, most: 1 }, eggTaper: { least: 0, most: 0 } };

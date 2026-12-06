@@ -19,13 +19,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
 const stage = new Stage(canvas);
-const asteroid = new Asteroid(seedFromAddress(), {
-  radius: tuning.rock.largeRadius,
-  roughness: tuning.rock.roughness,
-  stretch: tuning.rock.stretch,
-  eggTaper: tuning.rock.eggTaper,
-  restSpinSpeed: tuning.rock.restSpinSpeed,
-});
+const asteroid = new Asteroid(seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius });
 const view = new AsteroidView(asteroid);
 stage.scene.add(view.object);
 

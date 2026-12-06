@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
-import { Asteroid, MIN_SPIN_AXIS_SHARE } from '../../src/game/asteroid/asteroid';
+import { Asteroid, MAX_SPIN_AXIS_SHARE } from '../../src/game/asteroid/asteroid';
 import { tuning } from '../../src/tuning';
 
-const settings = {
-  radius: tuning.rock.largeRadius,
-  roughness: tuning.rock.roughness,
-  stretch: tuning.rock.stretch,
-  eggTaper: tuning.rock.eggTaper,
-  restSpinSpeed: tuning.rock.restSpinSpeed,
-};
+const settings = { ...tuning.rock, radius: tuning.rock.largeRadius };
 
 describe('Asteroid', () => {
   it('gives the same spin axis, spin speed and starting facing for the same seed', () => {
@@ -39,9 +33,18 @@ describe('Asteroid', () => {
       const axis = new Asteroid(seed, settings).spinAxis;
       expect(axis.length()).toBeCloseTo(1, 10);
       for (const share of axis.toArray()) {
-        expect(Math.abs(share)).toBeGreaterThanOrEqual(MIN_SPIN_AXIS_SHARE);
+        expect(Math.abs(share)).toBeGreaterThanOrEqual(settings.minSpinAxisShare);
       }
     }
+  });
+
+  it('refuses a spin tilt that no direction could meet, instead of freezing', () => {
+    expect(() => new Asteroid(1, { ...settings, minSpinAxisShare: 0.6 })).toThrow(/minSpinAxisShare/);
+  });
+
+  it('accepts the largest possible spin tilt', () => {
+    const axis = new Asteroid(1, { ...settings, minSpinAxisShare: MAX_SPIN_AXIS_SHARE }).spinAxis;
+    for (const share of axis.toArray()) expect(Math.abs(share)).toBeGreaterThanOrEqual(MAX_SPIN_AXIS_SHARE);
   });
 
   it('turns at its rest spin speed', () => {

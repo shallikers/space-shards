@@ -27,8 +27,14 @@ export interface RockShapeOptions {
   readonly roughness: number;
   /** The range for how much longer the long side is than the short side. 1 means not stretched. */
   readonly stretch: { readonly least: number; readonly most: number };
-  /** The range for how much fatter one end is than the other. 0 means no egg shape. */
+  /** The range for how much wider the fat end is than the thin end, as a share of the width. */
   readonly eggTaper: { readonly least: number; readonly most: number };
+  /** The range for how many bumps and dents shape the rock. */
+  readonly bumpCount: { readonly fewest: number; readonly most: number };
+  /** The range for how wide each bump is, in degrees seen from the rock's centre. */
+  readonly bumpWidth: { readonly narrowest: number; readonly widest: number };
+  /** Extra unevenness at each corner, as a share of the largest bump. */
+  readonly cornerWobble: number;
 }
 
 /**
@@ -53,12 +59,16 @@ export function generateRockShape(seed: number, options: RockShapeOptions): Rock
   const bulk = Math.cbrt(ratio * (1 + (ratio - 1) * middle));
   const sides: Vec3 = [ratio / bulk, (1 + (ratio - 1) * middle) / bulk, 1 / bulk];
 
-  const bumps = Array.from({ length: random.int(5, 9) }, () => ({
+  const toRadians = Math.PI / 180;
+  const bumps = Array.from({ length: random.int(options.bumpCount.fewest, options.bumpCount.most) }, () => ({
     direction: random.direction(),
     // Positive pushes the surface out into a hill; negative pulls it into a hollow.
     height: random.range(-1, 1),
-    // How far the bump reaches, as the cosine of its angular radius (about 35 to 70 degrees).
-    reach: random.range(Math.cos((70 * Math.PI) / 180), Math.cos((35 * Math.PI) / 180)),
+    // How far the bump reaches, as the cosine of its angular width.
+    reach: random.range(
+      Math.cos(options.bumpWidth.widest * toRadians),
+      Math.cos(options.bumpWidth.narrowest * toRadians),
+    ),
   }));
 
   // How far each corner moves, before scaling to the roughness.
@@ -71,7 +81,7 @@ export function generateRockShape(seed: number, options: RockShapeOptions): Rock
         offset += bump.height * t * t;
       }
     }
-    return offset + random.range(-0.25, 0.25);
+    return offset + random.range(-options.cornerWobble, options.cornerWobble);
   });
 
   // Scale so the largest movement equals the roughness exactly.

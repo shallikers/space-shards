@@ -19,6 +19,27 @@ export const tuning = {
      */
     roughness: 0.28,
 
+    /** How many broad bumps and dents shape a rock. The seed picks a number in this range. */
+    bumpCount: {
+      fewest: 5,
+      most: 9,
+    },
+
+    /**
+     * How wide each bump or dent is, as the angle it spreads across, seen from
+     * the rock's centre, in degrees. Wider bumps give smoother, broader lumps.
+     */
+    bumpWidth: {
+      narrowest: 35,
+      widest: 70,
+    },
+
+    /**
+     * Extra unevenness at each corner, on top of the bumps, as a share of the
+     * largest bump. This keeps the facets from looking too regular.
+     */
+    cornerWobble: 0.25,
+
     /**
      * Rocks are stretched into ellipse shapes. The seed picks how much longer
      * the long side is than the short side, from this range. 1 means a ball.
@@ -29,8 +50,10 @@ export const tuning = {
     },
 
     /**
-     * Rocks are egg-shaped. The seed picks how much fatter one end is than
-     * the other, from this range. 0.3 means 30% fatter. 0 means no egg shape.
+     * Rocks are egg-shaped. The seed picks a value from this range. The rock is
+     * this much wider at its fat end than at its thin end, as a share of its
+     * width: 0.3 makes the fat end 15% wider than the middle and the thin end
+     * 15% narrower. 0 means no egg shape.
      */
     eggTaper: {
       least: 0,
@@ -45,6 +68,13 @@ export const tuning = {
       slowest: 0.03,
       fastest: 0.1,
     },
+
+    /**
+     * How tilted the rest spin must be. Each of the three axes gets at least
+     * this share of the spin, so every rock turns both flat and end over end.
+     * Must be between 0 and 0.57. Higher values give a more even tumble.
+     */
+    minSpinAxisShare: 0.2,
   },
 } as const;
 
