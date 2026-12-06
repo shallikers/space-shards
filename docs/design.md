@@ -114,6 +114,8 @@ The tuning file holds at least:
 
 New tuning values are added to the same file as the game grows.
 
+The tuning file is `src/tuning.ts`. It is a TypeScript file that holds only named values, each with a comment giving its meaning and unit. The compiler checks it, so a misspelt or missing value stops the build instead of failing during play. Steve chose this format on 6 Dec 2026.
+
 ## 3. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
@@ -121,6 +123,5 @@ These points are to be settled by play-testing or by later decisions.
 - How the fault lines look when they are hidden: invisible, or faint cracks from the start.
 - Whether three hits on a large rock feels good in play.
 - Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
-- The tuning file's format and location, to be set in the first build.
 
 Each answer is recorded in this document when it is decided.
