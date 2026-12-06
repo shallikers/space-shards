@@ -13,7 +13,7 @@ export interface RingSettings {
   readonly tilt: number;
   /** How flat the rings are: height divided by width. 1 is a circle. */
   readonly flatness: number;
-  /** The width of each ring, in frame units. Up to 6 rings. */
+  /** The width of each ring, in frame units. Up to 8 rings. */
   readonly radii: readonly number[];
   /** Thickness of each ring's line, in frame units. */
   readonly lineWidth: number;
@@ -24,7 +24,7 @@ export interface RingSettings {
 }
 
 /** The largest number of rings the background shader can draw. */
-export const MAX_RINGS = 6;
+export const MAX_RINGS = 8;
 
 /**
  * A point on a ring, in frame units with y up.

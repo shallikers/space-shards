@@ -104,8 +104,8 @@ export const tuning = {
       tilt: -27,
       /** How flat the rings are: height divided by width. 1 is a circle. */
       flatness: 0.3,
-      /** The width of each ring, from its centre to its edge. Up to 6 rings. */
-      radii: [6.9, 7.35, 7.9, 8.6],
+      /** The width of each ring, from its centre to its edge. Up to 8 rings, in any order: rocks refer to rings by their place in this list. */
+      radii: [6.9, 7.35, 7.9, 8.6, 6.45, 9.35, 6.1, 10.2],
       /** Thickness of each ring's line. */
       lineWidth: 0.025,
       /** Colour of the rings: pale blue. */
