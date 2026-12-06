@@ -269,9 +269,9 @@ export const tuning = {
   ship: {
     /** Length of the ship in the game, in play-area units. A large rock is 4.4 across. */
     length: 1.3,
-    /** Mock-up colours: a pale silver fuselage, gunmetal wings and engines, a gold canopy and an orange engine glow. */
+    /** Mock-up colours: a pale silver hull, gunmetal engine pods, a gold canopy and an orange engine glow. */
     hull: 0xd6dbe6,
-    wing: 0x7d8799,
+    engine: 0x7d8799,
     cockpit: 0xffc21f,
     glow: 0xff8a2a,
   },
