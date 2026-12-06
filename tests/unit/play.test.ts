@@ -340,6 +340,24 @@ describe('Round', () => {
     expect(round.rocks).toHaveLength(play.round.firstLevelRocks);
   });
 
+  it('starts each level with the number of rocks in the design table', () => {
+    // docs/design.md section 7: four rocks, one more every two levels, up to eleven.
+    const table = [4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11];
+    table.forEach((rocks, i) => {
+      const round = new Round(5, roundOptions());
+      round.level = i + 1;
+      round.start();
+      expect(round.rocks, `level ${i + 1}`).toHaveLength(rocks);
+    });
+  });
+
+  it('has no slate before slate arrives, nor iron before iron', () => {
+    const round = new Round(9, roundOptions());
+    const { slate, iron } = play.rocks.materials;
+    for (let level = 1; level < slate.fromLevel; level++) expect(round.levelShares(level).slate).toBe(0);
+    for (let level = 1; level < iron.fromLevel; level++) expect(round.levelShares(level).iron).toBe(0);
+  });
+
   it('puts at least one rock of a new material in the level it arrives on', () => {
     for (const material of ['slate', 'iron'] as const) {
       const round = new Round(3, roundOptions());
