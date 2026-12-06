@@ -1,5 +1,5 @@
 import { Timer } from 'three';
-import packageInfo from '../package.json';
+import { version } from '../package.json';
 import { CREDITS } from './credits';
 import { Input } from './core/input';
 import { randomSeed } from './core/random';
@@ -88,7 +88,7 @@ const shell = new Shell({
   toPlayArea: (point) => stage.toWorld(point),
   store: browserStore('space-shards.high-scores'),
   credits: CREDITS,
-  version: `V${packageInfo.version}`,
+  version: `V${version}`,
   settings: new Settings(browserStore('space-shards.settings')),
   company: 'SHALLIGAMES',
   tagline: 'POWERED BY AI',

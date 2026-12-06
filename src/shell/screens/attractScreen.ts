@@ -9,6 +9,8 @@ import { addText } from './text';
 export interface AttractLook {
   readonly highScoresSeconds: number;
   readonly blinkSeconds: number;
+  /** The share of each blink that PRESS ANY KEY is showing. */
+  readonly blinkOnShare: number;
   readonly noteHeight: number;
 }
 
@@ -52,7 +54,7 @@ export class AttractScreen implements Screen {
 
   update(seconds: number): void {
     this.#clock += seconds;
-    this.#note.object.visible = this.#clock % this.#look.blinkSeconds < this.#look.blinkSeconds * 0.6;
+    this.#note.object.visible = this.#clock % this.#look.blinkSeconds < this.#look.blinkSeconds * this.#look.blinkOnShare;
     this.#timer += seconds;
     if (this.#showing instanceof HighScoresScreen && this.#timer >= this.#look.highScoresSeconds) {
       this.#show(this.#makeCredits());
