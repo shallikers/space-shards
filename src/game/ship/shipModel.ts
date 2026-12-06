@@ -57,8 +57,9 @@ const LEFT_SKID: Vec3[] = [-0.102, -0.078].flatMap((x): Vec3[] => [
   [x, 0.28, -0.005], [x, 0.22, -0.035], [x, -0.25, -0.09], [x, -0.25, -0.04],
 ]);
 
-const LEFT_ENGINE: Vec3[] = [...ring(-0.12, -0.04, 0.12, 0.025), ...ring(-0.12, -0.17, 0.12, 0.055), ...ring(-0.12, -0.38, 0.12, 0.05)];
-const LEFT_GLOW: Vec3[] = [...ring(-0.12, -0.38, 0.12, 0.038), [-0.12, -0.44, 0.12]];
+/** The left engine pod and its glow, centred at x (below 0). */
+const leftEngine = (x: number): Vec3[] => [...ring(x, -0.04, 0.12, 0.025), ...ring(x, -0.17, 0.12, 0.055), ...ring(x, -0.38, 0.12, 0.05)];
+const leftGlow = (x: number): Vec3[] => [...ring(x, -0.38, 0.12, 0.038), [x, -0.44, 0.12]];
 
 const CANOPY: Vec3[] = [
   [0, 0.36, 0.05],
@@ -78,7 +79,9 @@ export class ShipModel {
   readonly #materials: MeshStandardMaterial[];
   readonly #geometries: BufferGeometry[] = [];
 
-  constructor(colours: ShipColours) {
+  constructor(colours: ShipColours, engineX = -0.12) {
+    const LEFT_ENGINE = leftEngine(engineX);
+    const LEFT_GLOW = leftGlow(engineX);
     const hull = new MeshStandardMaterial({ color: colours.hull, roughness: 0.45, metalness: 0.35, flatShading: true });
     const engine = new MeshStandardMaterial({ color: colours.engine, roughness: 0.55, metalness: 0.4, flatShading: true });
     const cockpit = new MeshStandardMaterial({
