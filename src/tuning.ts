@@ -3,7 +3,7 @@
  *
  * Every number that sets the feel of the game lives here, so a play-test
  * result can be applied as a one-line change. The design document,
- * docs/design.md section 2.7, lists what belongs in this file.
+ * docs/design.md section 2.8, lists what belongs in this file.
  *
  * Distances are in world units. The playfield is 20 world units tall.
  * Times are in seconds.
@@ -402,7 +402,7 @@ export const tuning = {
     minSpinAxisShare: 0.2,
   },
 
-  /** How the game plays. See docs/design.md section 2 for the rocks and section 4 for the ship. Speeds are in play-area units per second. */
+  /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
   play: {
     ship: {
       /** How fast the ship turns, in degrees per second. */

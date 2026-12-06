@@ -86,3 +86,24 @@ test('clearing the last rock starts the next level with a celebration lap', asyn
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'playing', null, { timeout: 8000 });
   expect(errors).toEqual([]);
 });
+
+test('a large rock breaks apart into smaller pieces of its own shape', async ({ page }) => {
+  const errors = await startGame(page);
+  // One large grey rock, straight ahead of the ship, standing still.
+  await onRound(page, (r) => {
+    const rock = r.rocks.find((k) => (k as unknown as { size: number; material: string }).size === 0);
+    r.rocks.splice(0, r.rocks.length, ...(rock ? [rock] : []));
+    if (rock) Object.assign(rock, { x: r.ship.x, y: r.ship.y + 6, vx: 0, vy: 0, entering: false });
+    r.ship.angle = 0;
+  });
+  for (let i = 0; i < 6 && (await onRound(page, (r) => r.rocks.length)) <= 1; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(350);
+  }
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'screenshots/game-break-up.png' });
+  const sizes = await onRound(page, (r) => r.rocks.map((k) => (k as unknown as { size: number }).size));
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(sizes.every((size) => size > 0)).toBe(true);
+  expect(errors).toEqual([]);
+});
