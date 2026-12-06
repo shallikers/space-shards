@@ -142,15 +142,32 @@ export const tuning = {
 
     /**
      * Our own rocks, riding the rings. Each sits on a ring, a given angle round
-     * it, in degrees. Each tumbles at its rest spin.
+     * it, in degrees. Each tumbles at its rest spin. The rings that show most
+     * carry the most rocks. Rocks on one ring are evenly spaced, so they never
+     * bunch, as a ring's rocks all drift at the same speed. Rings 5 and 7 run
+     * mostly off the screen, so ring 5 carries one rock and ring 7 none.
      */
     rocks: [
-      { seed: 3, radius: 0.4, ring: 2, angle: 225 },
-      { seed: 100, radius: 0.36, ring: 0, angle: 192 },
-      { seed: 2024, radius: 0.4, ring: 3, angle: 163 },
-      { seed: 9, radius: 0.42, ring: 1, angle: 42 },
-      { seed: 42, radius: 0.34, ring: 3, angle: 12 },
-      { seed: 7, radius: 0.38, ring: 2, angle: 333 },
+      { seed: 3, radius: 0.4, ring: 0, angle: 0 },
+      { seed: 100, radius: 0.36, ring: 0, angle: 120 },
+      { seed: 2024, radius: 0.4, ring: 0, angle: 240 },
+      { seed: 9, radius: 0.42, ring: 1, angle: 22 },
+      { seed: 42, radius: 0.34, ring: 1, angle: 112 },
+      { seed: 7, radius: 0.38, ring: 1, angle: 202 },
+      { seed: 15, radius: 0.3, ring: 1, angle: 292 },
+      { seed: 61, radius: 0.32, ring: 2, angle: 45 },
+      { seed: 88, radius: 0.36, ring: 2, angle: 135 },
+      { seed: 123, radius: 0.4, ring: 2, angle: 225 },
+      { seed: 256, radius: 0.28, ring: 2, angle: 315 },
+      { seed: 512, radius: 0.34, ring: 3, angle: 67 },
+      { seed: 777, radius: 0.38, ring: 3, angle: 157 },
+      { seed: 1984, radius: 0.42, ring: 3, angle: 247 },
+      { seed: 31, radius: 0.3, ring: 3, angle: 337 },
+      { seed: 57, radius: 0.36, ring: 4, angle: 10 },
+      { seed: 404, radius: 0.32, ring: 4, angle: 190 },
+      { seed: 999, radius: 0.4, ring: 6, angle: 100 },
+      { seed: 1337, radius: 0.34, ring: 6, angle: 280 },
+      { seed: 2718, radius: 0.38, ring: 5, angle: 40 },
     ],
 
     /** How fast the rocks drift round the innermost ring, in degrees per second. Outer rings drift more slowly. */
@@ -158,8 +175,161 @@ export const tuning = {
 
     /** Colour of the rocks in the frame: dusky violet, so they sit back behind the game. */
     rockColour: 0x55477a,
+
+    /** The numbers in the top band: the level at the left, the high score in the centre and the score at the right. Their digits roll up on number wheels when they change. */
+    score: {
+      label: 'SCORE',
+      /** The high score's label, at the top centre. The score itself is at the top right. */
+      highLabel: 'HIGH',
+      /** The level's label, at the top left. */
+      levelLabel: 'LEVEL',
+      /** How many digits the level shows, with a zero in front. */
+      levelDigits: 2,
+      /** How many digits the score shows, with zeros in front. */
+      digits: 6,
+      /** Height of the score's letters. */
+      height: 0.3,
+      /** How much the numbers and labels light themselves, from 0 to 1. */
+      glow: 0.12,
+      wheels: {
+        /** The fastest a digit's wheel turns, in digits per second. */
+        maxSpeed: 7,
+        /** How gently a wheel slows as it reaches its digit: higher slows later and more sharply. */
+        ease: 3,
+      },
+    },
+
+    /** The small text in the bottom band's corners: the company at the left and the version number at the right. */
+    corners: {
+      /** Height of the letters. */
+      height: 0.22,
+      /** Colours: dim, so they stay in the background. */
+      dimFace: 0x8f5d10,
+      dimEdge: 0x3a1606,
+      /** How much the letters light themselves, from 0 to 1: barely, so they stay dim. */
+      glow: 0.03,
+    },
   },
 
+
+  /**
+   * The menu and its screens, shown in the play area. See docs/design.md section 4.
+   * Sizes are in play-area units: the play area is 20 tall and about 26.7 wide.
+   */
+  shell: {
+    /** Colours of bright text, such as the chosen menu item: gold. Glow is how much the faces light themselves, from 0 to 1. */
+    bright: { face: 0xffc21f, edge: 0x7a2e0c, glow: 0.12 },
+    /** Colours of dim text, such as menu items not chosen: dark amber. */
+    dim: { face: 0x8f5d10, edge: 0x3a1606, glow: 0.03 },
+
+    menu: {
+      /** Height of each menu item's letters. */
+      itemHeight: 1.15,
+      /** Distance from one menu item to the next, top to bottom. */
+      itemSpacing: 2.1,
+      /** How much the chosen item swells and shrinks, as a share of its size. */
+      pulseAmount: 0.06,
+      /** How long one swell and shrink of the chosen item takes, in seconds. */
+      pulseSeconds: 1.4,
+      /** How far the chosen item tips back, in radians, so its face and bevel catch the light. */
+      tip: 0.5,
+      /** How quickly an item tips forward or back, in seconds. */
+      tipSeconds: 0.15,
+    },
+
+    /**
+     * Height of the largest text: READY PLAYER ONE and headings such as HIGH
+     * SCORES. READY PLAYER ONE fits on one line in about 70% of the play
+     * area's width, leaving padding either side. Every other size is smaller.
+     */
+    headingHeight: 1.35,
+    /** Height of the lines of the high score table. */
+    tableHeight: 0.85,
+    /** Height of small notes, such as PRESS ANY KEY. */
+    noteHeight: 0.6,
+
+    credits: {
+      /** Height of the credits' letters. */
+      lineHeight: 0.62,
+      /** Distance from one line of the credits to the next. */
+      lineSpacing: 1.1,
+      /** How fast the credits scroll up, in play-area units per second. */
+      scrollSpeed: 1.8,
+    },
+
+    attract: {
+      /** How long the high scores show in attract mode, in seconds, before the credits. */
+      highScoresSeconds: 7,
+      /** How long PRESS ANY KEY takes to blink on and off, in seconds. */
+      blinkSeconds: 1,
+      /** The share of each blink that PRESS ANY KEY is showing. */
+      blinkOnShare: 0.6,
+    },
+
+    /** How long READY PLAYER ONE shows before play starts, in seconds. */
+    readySeconds: 2.6,
+
+    /** After the screen changes, input is ignored for this long, in seconds, so one key press does not count twice. */
+    inputPause: 0.3,
+
+
+    highScores: {
+      /** How many places the table has. */
+      places: 10,
+      /** The table before anyone has played: the made-up ShalliGames team. */
+      starting: [
+        { initials: 'SHG', score: 50000 },
+        { initials: 'ACE', score: 45000 },
+        { initials: 'ZAP', score: 40000 },
+        { initials: 'ROK', score: 35000 },
+        { initials: 'PEW', score: 30000 },
+        { initials: 'NEO', score: 25000 },
+        { initials: 'MAX', score: 20000 },
+        { initials: 'JET', score: 15000 },
+        { initials: 'SKY', score: 10000 },
+        { initials: 'DOT', score: 5000 },
+      ],
+    },
+  },
+
+  /** The player's ship. A mock-up for now, until the ship is designed. */
+  ship: {
+    /** Length of the ship in the game, in play-area units. A large rock is 4.4 across. */
+    length: 1.3,
+    /** Mock-up colours: a pale silver hull, gunmetal engine pods, dark skids, a gold canopy and an orange engine glow. */
+    hull: 0xd6dbe6,
+    engine: 0x7d8799,
+    skid: 0x2a2d36,
+    cockpit: 0xffc21f,
+    glow: 0xff8a2a,
+  },
+
+  /** The lives, shown as small ships in the frame above SHARDS. */
+  lives: {
+    /** How many lives the mock-up shows. */
+    count: 3,
+    /** Distance between the ships, as a multiple of a ship's length. */
+    spacing: 1.25,
+    /** How far each ship leans to the right of upright, in degrees. */
+    lean: 30,
+    /**
+     * Each ship spins slowly about its own long axis, at its own speed within
+     * this range, in turns per second. The same range as the rocks' rest spin.
+     */
+    spinSpeed: { slowest: 0.03, fastest: 0.1 },
+  },
+
+  /** The rocks drifting slowly behind the menu. */
+  menuRocks: {
+    /** The rocks' seeds. One rock for each. */
+    seeds: [11, 23, 57, 81],
+    /** Radius of each rock. */
+    radius: 1.6,
+    /** How fast they drift, in play-area units per second. */
+    driftSpeed: 0.7,
+    /** Colour: dark grey, so the menu reads clearly in front. */
+    colour: 0x3f3f48,
+  },
 
   rock: {
     /** Radius of a large rock, in world units. */

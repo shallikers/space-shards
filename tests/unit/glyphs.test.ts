@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLYPH_HEIGHT, GLYPH_WIDTH, GLYPHS, glyphFor, type Point } from '../../src/shell/frame/letters/glyphs';
+import { GLYPH_HEIGHT, GLYPH_WIDTH, GLYPHS, glyphFor, type Point } from '../../src/shell/text/glyphs';
 
 /** The area inside an outline, by the shoelace formula. Positive when the outline runs anticlockwise. */
 function area(points: readonly Point[]): number {
@@ -27,18 +27,18 @@ function selfCrossing(points: readonly Point[]): boolean {
 }
 
 describe('the frame letters', () => {
-  it('has a glyph for every letter in SPACE and SHARDS', () => {
-    for (const letter of 'SPACESHARDS') expect(() => glyphFor(letter)).not.toThrow();
+  it('has a glyph for every letter, digit and symbol the game shows', () => {
+    for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-©') expect(() => glyphFor(letter)).not.toThrow();
   });
 
   it('says clearly when a letter has not been drawn', () => {
-    expect(() => glyphFor('Q')).toThrow(/No glyph/);
+    expect(() => glyphFor('#')).toThrow(/No glyph/);
   });
 
   for (const [letter, glyph] of Object.entries(GLYPHS)) {
     describe(letter, () => {
       it('stays within the letter grid', () => {
-        for (const [x, y] of [glyph.outline, ...glyph.holes].flat()) {
+        for (const [x, y] of [glyph.outline, ...glyph.holes, ...(glyph.islands ?? []).flatMap((i) => [i.outline, ...i.holes])].flat()) {
           expect(x).toBeGreaterThanOrEqual(0);
           expect(x).toBeLessThanOrEqual(GLYPH_WIDTH);
           expect(y).toBeGreaterThanOrEqual(0);
@@ -47,7 +47,7 @@ describe('the frame letters', () => {
       });
 
       it('has a solid outline that runs anticlockwise and never crosses itself', () => {
-        expect(area(glyph.outline)).toBeGreaterThan(0.2);
+        expect(area(glyph.outline)).toBeGreaterThan(0.05);
         expect(selfCrossing(glyph.outline)).toBe(false);
       });
 

@@ -1,15 +1,9 @@
-import { ExtrudeGeometry, Matrix4, Mesh, MeshStandardMaterial, Path, Shape, Vector2 } from 'three';
-import { GLYPH_HEIGHT, GLYPH_WIDTH, glyphFor, type Point } from './glyphs';
+import { ExtrudeGeometry, Mesh, MeshStandardMaterial } from 'three';
+import { buildLetterGeometry, type LetterShape } from '../../text/letterFont';
 import type { FrameLetter } from './frameLetter';
 
 /** The look of the letters. Set from the tuning file, so the art can be adjusted in one place. */
-export interface LetterLook {
-  /** Height of a letter, in frame units. */
-  readonly height: number;
-  /** How far the letters lean forward: sideways shift per unit of height. */
-  readonly slant: number;
-  /** Depth of a letter, as a share of its height. */
-  readonly depth: number;
+export interface LetterLook extends LetterShape {
   /** Colour of the letter's face. */
   readonly faceColour: number;
   /** Colour of the letter's sides and bevelled edge. */
@@ -18,10 +12,6 @@ export interface LetterLook {
   readonly turn: number;
   /** How far each letter tips back, in radians, so its bevelled top edge shows. */
   readonly tip: number;
-  /** How far the bevel cuts in from the letter's outline, as a share of its height. */
-  readonly bevelSize: number;
-  /** How far the bevel cuts back from the letter's face, as a share of its height. */
-  readonly bevelDepth: number;
 }
 
 /**
@@ -42,7 +32,7 @@ export class FrameLetterView {
    */
   constructor(letter: FrameLetter, look: LetterLook, facing: 1 | -1) {
     this.#letter = letter;
-    this.object = new Mesh(buildGeometry(letter.letter, look), materialsFor(look));
+    this.object = new Mesh(buildLetterGeometry(letter.letter, look), materialsFor(look));
     this.object.rotation.set(-look.tip, facing * look.turn, 0, 'YXZ');
     this.update();
   }
@@ -62,30 +52,6 @@ export class FrameLetterView {
   }
 }
 
-function buildGeometry(letter: string, look: LetterLook): ExtrudeGeometry {
-  const glyph = glyphFor(letter);
-  const shape = new Shape(glyph.outline.map(toVector));
-  shape.holes = glyph.holes.map((hole) => new Path(hole.map(toVector)));
-
-  const scale = look.height / GLYPH_HEIGHT;
-  const depth = look.height * look.depth;
-  const geometry = new ExtrudeGeometry(shape, {
-    depth: depth / scale,
-    bevelEnabled: true,
-    // One bevel step keeps the edge a single flat cut, in the low-poly style.
-    bevelSegments: 1,
-    bevelThickness: look.bevelDepth * GLYPH_HEIGHT,
-    bevelSize: look.bevelSize * GLYPH_HEIGHT,
-  });
-  // Centre the letter on its own middle, so it rests, flies and tilts about its centre.
-  geometry.translate(-GLYPH_WIDTH / 2, -GLYPH_HEIGHT / 2, -depth / scale);
-  // Lean it forward, then scale it to size.
-  geometry.applyMatrix4(new Matrix4().makeShear(0, 0, look.slant, 0, 0, 0));
-  geometry.scale(scale, scale, scale);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 function materialsFor(look: LetterLook): MeshStandardMaterial[] {
   // ExtrudeGeometry draws its front and back with the first material, and its sides and bevel with the second.
   return [
@@ -99,8 +65,4 @@ function materialsFor(look: LetterLook): MeshStandardMaterial[] {
     }),
     new MeshStandardMaterial({ color: look.edgeColour, roughness: 0.6, metalness: 0.2, flatShading: true }),
   ];
-}
-
-function toVector([x, y]: Point): Vector2 {
-  return new Vector2(x, y);
 }

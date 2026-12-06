@@ -1,4 +1,4 @@
-import { FrameArt, type FrameArtSettings } from './frameArt';
+import { FrameArt, type FrameArtSettings, type FrameCorner } from './frameArt';
 import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
 
 /** What the frame shows. A later game in the series passes its own words, colours and riders. */
@@ -70,6 +70,46 @@ export class ArcadeFrame {
   /** Start or stop the letters' slow pulse, for example while the player is playing. */
   setPulsing(on: boolean): void {
     this.#art.setPulsing(on);
+  }
+
+  /** Show a line of small text in a bottom corner of the frame: the company at the left, the version at the right. */
+  setCornerText(corner: FrameCorner, text: string): void {
+    this.#art.setCornerText(corner, text);
+  }
+
+  /** Roll the score on to a new number. */
+  setScore(score: number): void {
+    this.#art.setScore(score);
+  }
+
+  /** Show a score straight away, with no rolling. */
+  resetScore(score = 0): void {
+    this.#art.resetScore(score);
+  }
+
+  /** Show how many lives the player has, as a row of icons above the right-hand word. */
+  setLives(count: number): void {
+    this.#art.setLives(count);
+  }
+
+  /** Roll the level on to a new number. */
+  setLevel(level: number): void {
+    this.#art.setLevel(level);
+  }
+
+  /** Show a level straight away, with no rolling. */
+  resetLevel(level = 1): void {
+    this.#art.resetLevel(level);
+  }
+
+  /** Roll the high score on to a new number. */
+  setHighScore(score: number): void {
+    this.#art.setHighScore(score);
+  }
+
+  /** Show a high score straight away, with no rolling. */
+  resetHighScore(score: number): void {
+    this.#art.resetHighScore(score);
   }
 
   /** True while the letters are still flying in. */
