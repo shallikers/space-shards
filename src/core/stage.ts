@@ -7,7 +7,7 @@ import {
   WebGLRenderer,
 } from 'three';
 
-/** The playfield is always this many world units tall. Its width follows the window's shape. */
+/** The playfield is always this many world units tall. Its width follows the canvas's shape. */
 export const PLAYFIELD_HEIGHT = 20;
 
 /**

@@ -9,6 +9,21 @@
  * Times are in seconds.
  */
 export const tuning = {
+  /** The arcade-machine screen. See docs/design.md section 3. */
+  screen: {
+    /** Shape of the whole screen, frame included: width divided by height. */
+    aspect: 16 / 9,
+
+    /** Shape of the play area inside the frame: width divided by height. */
+    playAreaAspect: 4 / 3,
+
+    /**
+     * Height of each band above and below the play area, as a share of the
+     * screen's height. The side bands take whatever width is left.
+     */
+    bandHeight: 0.08,
+  },
+
   rock: {
     /** Radius of a large rock, in world units. */
     largeRadius: 2.2,

@@ -3,6 +3,7 @@ import { randomSeed } from './core/random';
 import { Stage } from './core/stage';
 import { Asteroid } from './game/asteroid/asteroid';
 import { AsteroidView } from './game/asteroid/asteroidView';
+import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { tuning } from './tuning';
 
 /** The longest step the game takes in one frame, so a paused tab does not jump on return. */
@@ -18,6 +19,8 @@ function seedFromAddress(): number {
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('The page has no #game canvas');
 
+// The frame goes first, so the canvas already has its play-area size when the stage starts.
+new ArcadeFrame(document.body, canvas, { leftWord: 'SPACE', rightWord: 'SHARDS', screen: tuning.screen });
 const stage = new Stage(canvas);
 const asteroid = new Asteroid(seedFromAddress(), { ...tuning.rock, radius: tuning.rock.largeRadius });
 const view = new AsteroidView(asteroid);
