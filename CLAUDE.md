@@ -155,6 +155,14 @@ These grow over time. When Steve rejects a change, ask which guardrail was missi
     - All input goes through one input layer. Game code asks about actions, such as thrust, never about keys.
     - The game scales to any screen size and shape.
 
+### Testing
+Test in proportion to the change, so work moves quickly. Steve agreed this on 6 Dec 2026.
+- Run the unit tests after each change. They take under a second.
+- While working, run only the browser tests for the part being changed.
+- Run the full browser suite once, before opening the pull request.
+- Repeat-run tests to prove they are reliable only when a new test depends on timing, a test fails at random, or Steve asks.
+- Ask the reviewer to re-check fixes only when a fix changes how something works, not for small fixes.
+
 ### Architecture
 Steve thinks in objects and reusable components, and knows Godot's scene tree and signals well. The architecture must give him a model he can understand and discuss without reading code. The class diagrams in each pull request are that model.
 - Write modern TypeScript: strict mode, ES modules, and no `any` without a comment saying why.
