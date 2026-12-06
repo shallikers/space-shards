@@ -15,8 +15,10 @@ export interface RoundSettings {
   readonly levelPauseSeconds: number;
   readonly launchSeconds: number;
   readonly arriveSeconds: number;
-  readonly departSeconds: number;
-  readonly landSeconds: number;
+  /** How long the celebration lap takes, in seconds. */
+  readonly lapSeconds: number;
+  /** How big the lap is: the oval's size as a share of the play area. */
+  readonly lapSize: number;
   /** How fast the ship crosses the play area's corner on its way in or out, in units per second. */
   readonly gateSpeed: number;
   readonly respawnSeconds: number;
@@ -66,24 +68,20 @@ export interface ShipLoss {
  * - launching: a ship is flying from the lives counter to the play area's edge (the frame draws this).
  * - arriving: the ship flies in from the edge to the middle.
  * - playing: the player has the ship.
- * - departing: the level is clear, and the ship flies out to the edge.
- * - landing: the ship flies from the edge back to the lives counter (the frame draws this).
- * - celebrating: the frame's letters recede and come back, while the new level's number shows.
+ * - lapping: the level is clear, and the ship flies a celebration lap round the screen while the
+ *   new level's number shows and the frame's letters recede and come back, then comes to rest in the middle.
+ * - celebrating: the same celebration with no ship in play, at the start of a game or when a crash
+ *   cleared the last rock. A ship then flies in from the lives counter.
  * - exploding: the ship was destroyed, and the next one waits for a safe space.
  * - gameOver: GAME OVER shows. ended: the round is over.
  */
 export type RoundState =
-  | 'launching' | 'arriving' | 'playing' | 'departing' | 'landing' | 'celebrating' | 'exploding' | 'gameOver' | 'ended';
+  | 'launching' | 'arriving' | 'playing' | 'lapping' | 'celebrating' | 'exploding' | 'gameOver' | 'ended';
 
-/** Where ships enter and leave the play area: just past its top right corner, below the lives counter. */
-/**
- * After the ship crosses the corner on its way out, it keeps going this long,
- * so the part still inside the play area leaves smoothly while the frame
- * draws the part outside.
- */
-const HANDOVER_SECONDS = 0.25;
+/** How far round the screen the celebration lap goes, in turns: a full lap, then a quarter more as it spirals into the middle. */
+const LAP_TURNS = 1.25;
 
-/** A ship's flight between the play area and the frame, as it crosses the corner. */
+/** A ship's flight from the frame into the play area, as it crosses the corner. */
 export interface ShipFlight {
   /** How long the frame's part of the flight takes. */
   readonly seconds: number;
@@ -99,15 +97,19 @@ export interface ShipFlight {
  * Progress along a path that starts and ends at given speeds, as a cubic
  * curve. t runs from 0 to 1; the speeds are in path lengths per t.
  */
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t);
+}
+
+/** An angle moved a share of the way to another, the short way round. */
+function turnTowards(from: number, to: number, share: number): number {
+  return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
+}
+
 function progress(t: number, startSpeed: number, endSpeed: number): number {
   const t2 = t * t;
   const t3 = t2 * t;
   return -2 * t3 + 3 * t2 + startSpeed * (t3 - 2 * t2 + t) + endSpeed * (t3 - t2);
-}
-
-/** How fast progress() is changing at t. */
-function progressRate(t: number, startSpeed: number, endSpeed: number): number {
-  return -6 * t * t + 6 * t + startSpeed * (3 * t * t - 4 * t + 1) + endSpeed * (3 * t * t - 2 * t);
 }
 
 /**
@@ -120,8 +122,9 @@ function progressRate(t: number, startSpeed: number, endSpeed: number): number {
  *
  * Each ship flies in from the lives counter, through the top right corner,
  * and cannot be hurt for a few seconds once it arrives. Each level's rocks
- * drift in from beyond the edges. When a level is clear, the ship flies home
- * to the lives counter, the level is celebrated, and a ship flies back in.
+ * drift in from beyond the edges. When a level is clear, the ship flies a
+ * celebration lap round the screen and comes to rest in the middle, as the
+ * next level's rocks drift in.
  */
 export class Round {
   readonly scoreChanged = new Signal<number>();
@@ -141,7 +144,6 @@ export class Round {
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
   readonly shipLaunched = new Signal<ShipFlight>();
   /** The ship leaves the play area for the lives counter. The payload is how long that flight takes. */
-  readonly shipLanding = new Signal<ShipFlight>();
   /** A level was cleared. The payload is the new level's number. */
   readonly levelCleared = new Signal<number>();
   /** The last life is gone. GAME OVER shows until the round ends. */
@@ -173,20 +175,15 @@ export class Round {
     this.lives = options.startingLives;
   }
 
-  /** Whether the ship is on screen: flying in, in play, or flying out. */
+  /** Whether the ship is on screen: flying in, in play, or flying its celebration lap. */
   get shipVisible(): boolean {
-    return this.state === 'arriving' || this.state === 'playing' || this.state === 'departing';
+    return this.state === 'arriving' || this.state === 'playing' || this.state === 'lapping';
   }
 
   /** Ships waiting in the lives counter. */
   get reserve(): number {
     const away = this.state === 'launching' || this.shipVisible;
     return this.lives - (away ? 1 : 0);
-  }
-
-  /** Whether to draw the ship. It stays drawn for a moment after it crosses the corner on its way out. */
-  get shipShown(): boolean {
-    return this.shipVisible || (this.state === 'landing' && this.#timer < HANDOVER_SECONDS);
   }
 
   /** The play area's top right corner, where ships come and go. */
@@ -249,19 +246,16 @@ export class Round {
         }
         break;
       case 'playing':
-        // A short pause once the last rock goes, then the ship flies home.
+        // A short pause once the last rock goes, then the celebration lap.
         if (this.rocks.length > 0) this.#timer = 0;
-        else if (this.#timer >= round.levelPauseSeconds) this.#beginDeparting();
+        else if (this.#timer >= round.levelPauseSeconds) this.#beginLap();
         break;
-      case 'departing':
-        this.#flyOut(Math.min(1, this.#timer / round.departSeconds));
-        if (this.#timer >= round.departSeconds) this.#beginLanding();
-        break;
-      case 'landing':
-        // The ship carries on out past the corner while the frame takes over.
-        this.ship.x += this.ship.vx * seconds;
-        this.ship.y += this.ship.vy * seconds;
-        if (this.#timer >= round.landSeconds) this.#celebrate();
+      case 'lapping':
+        this.#lap(Math.min(1, this.#timer / round.lapSeconds));
+        if (this.#timer >= round.lapSeconds) {
+          this.#enter('playing');
+          this.invulnerableLeft = this.#options.invulnerableSeconds;
+        }
         break;
       case 'celebrating':
         if (this.#timer >= this.#options.celebrateSeconds) this.#launch();
@@ -325,53 +319,61 @@ export class Round {
     return length > 0 ? Math.min(3, (this.#options.round.gateSpeed * seconds) / length) : 0;
   }
 
-  #beginDeparting(): void {
-    this.#enter('departing');
+  /** The level is clear: the next level begins with a celebration lap, as its rocks drift in. */
+  #beginLap(): void {
     this.bullets.clear();
     const ship = this.ship;
     this.#flight = { fromX: ship.x, fromY: ship.y, fromAngle: ship.angle };
     ship.vx = 0;
     ship.vy = 0;
-    ship.thrusting = true;
+    this.#celebrate('lapping');
   }
 
-  /** The ship's place on its flight out to the corner: it turns to face it, then speeds up to cross it at the gate speed. */
-  #flyOut(t: number): void {
+  /** Where the ship is on its lap, for t from 0 to 1. */
+  #lapPoint(t: number, turn: number): { x: number; y: number } {
     const { fromX, fromY, fromAngle } = this.#flight;
-    const gate = this.gate;
-    const heading = Math.atan2(-(gate.x - fromX), gate.y - fromY);
-    // Turn the short way round to face the gate in the first third of the flight.
-    const turn = Math.min(1, t / 0.33);
-    const difference = Math.atan2(Math.sin(heading - fromAngle), Math.cos(heading - fromAngle));
-    this.ship.angle = fromAngle + difference * turn * turn * (3 - 2 * turn);
-    const endSpeed = this.#gateSpeedAlong(Math.hypot(gate.x - fromX, gate.y - fromY), this.#options.round.departSeconds);
-    const along = progress(t, 0, endSpeed);
-    this.ship.x = fromX + (gate.x - fromX) * along;
-    this.ship.y = fromY + (gate.y - fromY) * along;
-    this.ship.turning = 0;
-    // The engines burn all the way out.
-    this.ship.thrusting = true;
+    const { halfWidth, halfHeight } = this.#options.bounds;
+    const share = this.#options.round.lapSize;
+    // The lap is an oval round the screen: rx and ry are its half-width and half-height.
+    const rx = halfWidth * share;
+    const ry = halfHeight * share;
+    const start = Math.hypot(fromX / rx, fromY / ry);
+    // A ship starting in the middle sets off the way it faces.
+    const from = start > 0.01 ? Math.atan2(fromY / ry, fromX / rx) : fromAngle + Math.PI / 2;
+    // Out to the oval over the first quarter, round it, then spiralling into the middle over the last 40%.
+    const out = smooth(Math.min(1, t / 0.25));
+    const inward = smooth(Math.max(0, (t - 0.6) / 0.4));
+    const reach = (start + (1 - start) * out) * (1 - inward);
+    const angle = from + turn * Math.PI * 2 * LAP_TURNS * smooth(t);
+    return { x: rx * reach * Math.cos(angle), y: ry * reach * Math.sin(angle) };
   }
 
-  /** The ship crosses the corner: the frame takes over and flies it home. */
-  #beginLanding(): void {
-    const round = this.#options.round;
-    const { fromX, fromY } = this.#flight;
-    const gate = this.gate;
-    const length = Math.hypot(gate.x - fromX, gate.y - fromY);
-    const rate = progressRate(1, 0, this.#gateSpeedAlong(length, round.departSeconds)) / round.departSeconds;
+  /**
+   * The celebration lap: the ship swings out round the screen, banking into
+   * the turn, then spirals into the middle and turns to point up, ready to play.
+   */
+  #lap(t: number): void {
+    const { fromX, fromY, fromAngle } = this.#flight;
+    // Go round whichever way the ship already faces, so it turns as little as it can at the start.
+    const facing = { x: -Math.sin(fromAngle), y: Math.cos(fromAngle) };
+    const turn = facing.y * fromX - facing.x * fromY >= 0 ? 1 : -1;
+    const here = this.#lapPoint(t, turn);
+    const ahead = this.#lapPoint(Math.min(1, t + 0.01), turn);
+    const behind = this.#lapPoint(Math.max(0, t - 0.01), turn);
+    const heading = Math.atan2(-(ahead.x - behind.x), ahead.y - behind.y);
     const ship = this.ship;
-    ship.x = gate.x;
-    ship.y = gate.y;
-    ship.vx = (gate.x - fromX) * rate;
-    ship.vy = (gate.y - fromY) * rate;
-    this.#enter('landing');
-    this.shipLanding.emit({ seconds: round.landSeconds, x: gate.x, y: gate.y, vx: ship.vx, vy: ship.vy });
+    ship.x = here.x;
+    ship.y = here.y;
+    // From its own heading onto the path at the start, and round to point up at the end.
+    const settle = smooth(Math.max(0, (t - 0.82) / 0.18));
+    ship.angle = turnTowards(turnTowards(fromAngle, heading, smooth(Math.min(1, t / 0.12))), 0, settle);
+    ship.turning = t > 0.1 && t < 0.85 ? turn * 0.7 : 0;
+    ship.thrusting = t < 0.75;
   }
 
-  #celebrate(): void {
+  #celebrate(state: 'celebrating' | 'lapping' = 'celebrating'): void {
     this.level += 1;
-    this.#enter('celebrating');
+    this.#enter(state);
     this.levelChanged.emit(this.level);
     this.levelCleared.emit(this.level);
     this.#startLevel();
@@ -531,7 +533,7 @@ export class Round {
 
   /** Disconnect everything listening to the round. */
   dispose(): void {
-    for (const signal of [this.scoreChanged, this.reserveChanged, this.levelChanged, this.shipLaunched, this.shipLanding, this.levelCleared, this.ended]) {
+    for (const signal of [this.scoreChanged, this.reserveChanged, this.levelChanged, this.shipLaunched, this.levelCleared, this.ended]) {
       signal.clear();
     }
     this.rockAdded.clear();

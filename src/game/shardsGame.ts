@@ -68,7 +68,6 @@ export class ShardsGame implements GameScene {
   readonly livesChanged = new Signal<number>();
   readonly shipLost = new Signal();
   readonly shipLaunched = new Signal<GateFlight>();
-  readonly shipLanding = new Signal<GateFlight>();
   readonly levelCleared = new Signal<number>();
   readonly ended = new Signal<number>();
   readonly round: Round;
@@ -113,7 +112,6 @@ export class ShardsGame implements GameScene {
     round.levelChanged.connect((level) => this.levelChanged.emit(level));
     round.reserveChanged.connect((reserve) => this.livesChanged.emit(reserve));
     round.shipLaunched.connect((flight) => this.shipLaunched.emit(toGateFlight(flight, options.bounds.halfHeight)));
-    round.shipLanding.connect((flight) => this.shipLanding.emit(toGateFlight(flight, options.bounds.halfHeight)));
     round.levelCleared.connect((level) => {
       this.#showMessage(`LEVEL ${String(level).padStart(2, '0')}`);
       this.levelCleared.emit(level);
@@ -221,8 +219,8 @@ export class ShardsGame implements GameScene {
       brake: held.isHeld('down'),
     });
     // The level's number shows only while it is celebrated.
-    if (round.state !== 'celebrating' && round.state !== 'gameOver' && round.state !== 'ended') this.#hideMessage();
-    this.#shipView.object.visible = round.shipShown;
+    if (round.state !== 'celebrating' && round.state !== 'lapping' && round.state !== 'gameOver' && round.state !== 'ended') this.#hideMessage();
+    this.#shipView.object.visible = round.shipVisible;
     this.#shipView.update(seconds, round.invulnerableLeft);
     this.#bulletsView.update();
     for (const view of this.#rockViews.values()) view.update();
@@ -255,7 +253,7 @@ export class ShardsGame implements GameScene {
     for (const view of this.#rockViews.values()) view.dispose();
     this.#rockViews.clear();
     this.#hideMessage();
-    for (const signal of [this.scoreChanged, this.levelChanged, this.livesChanged, this.shipLaunched, this.shipLanding, this.levelCleared, this.ended]) {
+    for (const signal of [this.scoreChanged, this.levelChanged, this.livesChanged, this.shipLaunched, this.levelCleared, this.ended]) {
       signal.clear();
     }
     this.shipLost.clear();

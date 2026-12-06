@@ -449,46 +449,43 @@ describe('Round', () => {
     expect(speed).toBeLessThan(play.round.gateSpeed * 1.2);
   });
 
-  it('flies the ship out across the corner at the gate speed, and keeps drawing it a moment as the frame takes over', () => {
-    const round = startPlaying(6);
-    const flights: ShipFlight[] = [];
-    round.shipLanding.connect((flight) => flights.push(flight));
-    round.rocks.splice(0);
-    run(play.round.levelPauseSeconds + play.round.departSeconds + 0.05, (dt) => round.update(dt, still));
-    const flight = flights[0];
-    if (!flight) throw new Error('No flight was sent');
-    expect(flight.x).toBeCloseTo(bounds.halfWidth, 6);
-    expect(flight.y).toBeCloseTo(bounds.halfHeight, 6);
-    expect(Math.hypot(flight.vx, flight.vy)).toBeCloseTo(play.round.gateSpeed, 3);
-    expect(round.state).toBe('landing');
-    expect(round.shipVisible).toBe(false);
-    expect(round.shipShown).toBe(true);
-    expect(round.ship.x).toBeGreaterThan(bounds.halfWidth);
-    run(0.3, (dt) => round.update(dt, still));
-    expect(round.shipShown).toBe(false);
-  });
-
-  it('when a level is clear, flies the ship home, celebrates, then starts the next level with more rocks', () => {
+  it('when a level is clear, flies a lap round the screen into the middle, as the next level starts', () => {
     const round = startPlaying(6);
     const levels: number[] = [];
     const cleared: number[] = [];
-    let landings = 0;
     let launches = 0;
     round.levelChanged.connect((level) => levels.push(level));
     round.levelCleared.connect((level) => cleared.push(level));
-    round.shipLanding.connect(() => landings++);
     round.shipLaunched.connect(() => launches++);
+    round.ship.x = 3;
+    round.ship.y = -2;
     round.rocks.splice(0);
-    run(play.round.levelPauseSeconds + play.round.departSeconds + 0.05, (dt) => round.update(dt, still));
-    expect(landings).toBe(1);
-    expect(round.reserve).toBe(3);
-    run(play.round.landSeconds, (dt) => round.update(dt, still));
-    expect(round.state).toBe('celebrating');
+    run(play.round.levelPauseSeconds + 0.05, (dt) => round.update(dt, still));
+    expect(round.state).toBe('lapping');
+    expect(round.shipVisible).toBe(true);
     expect(levels).toEqual([2]);
     expect(cleared).toEqual([2]);
     expect(round.rocks).toHaveLength(play.round.firstLevelRocks + play.round.extraRocksPerLevel);
-    run(2.2, (dt) => round.update(dt, still));
-    expect(launches).toBe(1);
+    // Round the screen: out near the edges at some point on the lap.
+    let widest = 0;
+    let fired = false;
+    run(play.round.lapSeconds - 0.1, (dt) => {
+      round.update(dt, still);
+      widest = Math.max(widest, Math.hypot(round.ship.x / bounds.halfWidth, round.ship.y / bounds.halfHeight));
+      round.fire();
+      fired ||= round.bullets.activeCount > 0;
+    });
+    expect(widest).toBeGreaterThan(play.round.lapSize * 0.95);
+    expect(fired).toBe(false);
+    run(0.15, (dt) => round.update(dt, still));
+    // Then at rest in the middle, pointing up, safe for a few seconds, with no trip to the lives counter.
+    expect(round.state).toBe('playing');
+    expect(Math.hypot(round.ship.x, round.ship.y)).toBeLessThan(0.05);
+    expect(Math.abs(Math.sin(round.ship.angle))).toBeLessThan(0.01);
+    expect(Math.cos(round.ship.angle)).toBeGreaterThan(0);
+    expect(round.invulnerableLeft).toBeGreaterThan(play.invulnerable.seconds - 0.2);
+    expect(round.reserve).toBe(2);
+    expect(launches).toBe(0);
   });
 
   it('gives an extra life every 10,000 points', () => {
