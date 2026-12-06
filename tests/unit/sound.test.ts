@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { AudioOut } from '../../src/core/audio';
+import { ShardsSounds } from '../../src/game/sound/shardsSounds';
+import { tuning } from '../../src/tuning';
+
+/** A stand-in for the browser's audio context that records the pitches and volumes set on it. */
+function fakeContext(): { context: AudioContext; pitches: number[]; volumes: number[]; started: number } {
+  const record = { pitches: [] as number[], volumes: [] as number[], started: 0 };
+  const param = (into: number[]) => ({
+    value: 0,
+    setValueAtTime: (v: number) => into.push(v),
+    exponentialRampToValueAtTime: () => undefined,
+    setTargetAtTime: (v: number) => into.push(v),
+  });
+  const node = () => ({ connect: (next: unknown) => next });
+  const source = () => ({ ...node(), start: () => record.started++, stop: () => undefined });
+  const fake = {
+    state: 'running',
+    currentTime: 0,
+    sampleRate: 100,
+    destination: node(),
+    resume: () => Promise.resolve(),
+    createGain: () => ({ ...node(), gain: param(record.volumes) }),
+    createOscillator: () => ({ ...source(), type: '', frequency: param(record.pitches) }),
+    createBufferSource: () => ({ ...source(), buffer: null, loop: false }),
+    createBiquadFilter: () => ({ ...node(), type: '', Q: { value: 0 }, frequency: param([]) }),
+    createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
+  };
+  // A partial stand-in: only the parts the sounds use are here.
+  return { context: fake as unknown as AudioContext, ...record, get started() { return record.started; } };
+}
+
+describe('AudioOut', () => {
+  it('gives no output until the player has pressed something', () => {
+    const fake = fakeContext();
+    const audio = new AudioOut(true, 0.5, () => fake.context);
+    expect(audio.output).toBeUndefined();
+    audio.wake();
+    expect(audio.output?.context).toBe(fake.context);
+  });
+
+  it('gives no output while sound is off, and turns the master volume down and up', () => {
+    const fake = fakeContext();
+    const audio = new AudioOut(true, 0.5, () => fake.context);
+    audio.wake();
+    audio.enabled = false;
+    expect(audio.output).toBeUndefined();
+    expect(fake.volumes.at(-1)).toBe(0);
+    audio.enabled = true;
+    expect(audio.output).toBeDefined();
+    expect(fake.volumes.at(-1)).toBe(0.5);
+  });
+
+  it('plays nothing, and does not fail, where the browser has no audio', () => {
+    const audio = new AudioOut(true, 0.5, () => undefined);
+    audio.wake();
+    expect(audio.output).toBeUndefined();
+    expect(() => new ShardsSounds(audio, tuning.sound).shot()).not.toThrow();
+  });
+});
+
+describe('ShardsSounds', () => {
+  function makeSounds() {
+    const fake = fakeContext();
+    const audio = new AudioOut(true, 1, () => fake.context);
+    audio.wake();
+    return { fake, sounds: new ShardsSounds(audio, tuning.sound) };
+  }
+
+  it('plays the shot as a pitch that falls', () => {
+    const { fake, sounds } = makeSounds();
+    sounds.shot();
+    expect(fake.pitches).toEqual([tuning.sound.shot.startHz]);
+    expect(tuning.sound.shot.endHz).toBeLessThan(tuning.sound.shot.startHz);
+  });
+
+  it('thumps lower for a bigger rock', () => {
+    const thumpOf = (size: 0 | 1 | 2 | 3): number => {
+      const { fake, sounds } = makeSounds();
+      sounds.rockHit(size, false);
+      return fake.pitches[0] ?? 0;
+    };
+    expect(thumpOf(0)).toBeLessThan(thumpOf(1));
+    expect(thumpOf(1)).toBeLessThan(thumpOf(2));
+    expect(thumpOf(2)).toBeLessThan(thumpOf(3));
+  });
+
+  it('rumbles louder when the hit breaks the rock', () => {
+    const loudest = (broken: boolean): number => {
+      const { fake, sounds } = makeSounds();
+      sounds.rockHit(2, broken);
+      return Math.max(...fake.volumes);
+    };
+    expect(loudest(true)).toBeGreaterThan(loudest(false));
+  });
+
+  it('plays nothing while sound is off', () => {
+    const fake = fakeContext();
+    const audio = new AudioOut(false, 1, () => fake.context);
+    audio.wake();
+    const sounds = new ShardsSounds(audio, tuning.sound);
+    sounds.shot();
+    sounds.rockHit(0, true);
+    sounds.shipExploded();
+    expect(fake.started).toBe(0);
+  });
+});

@@ -396,6 +396,32 @@ export const tuning = {
     minSpinAxisShare: 0.2,
   },
 
+  /**
+   * The sound effects, made in the browser. Pitches are in hertz, times in
+   * seconds, volumes from 0 to 1. See docs/design.md section 4.
+   */
+  sound: {
+    /** The master volume, for every sound at once. */
+    volume: 0.6,
+    /** The shot: a square wave falling fast from one pitch to another, the classic "pew". */
+    shot: { startHz: 1500, endHz: 220, seconds: 0.13, volume: 0.3 },
+    /**
+     * A rock being hit: a low thump with deep noise over it. One value per
+     * size, large to small: bigger rocks thump lower and rumble deeper and longer.
+     */
+    rockHit: {
+      thumpHz: [48, 62, 78, 115],
+      cutoffHz: [240, 330, 440, 750],
+      seconds: [0.5, 0.42, 0.34, 0.22],
+      volume: 0.55,
+      /** A rock that breaks is this many times louder, and this many times longer. */
+      breakLouder: 1.6,
+      breakLonger: 1.7,
+    },
+    /** The ship's explosion: the longest, deepest rumble. */
+    shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
+  },
+
   /** How the game plays. See docs/design.md section 2 for the rocks and section 4 for the ship. Speeds are in play-area units per second. */
   play: {
     ship: {

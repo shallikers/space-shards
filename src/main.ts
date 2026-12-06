@@ -1,6 +1,7 @@
 import { Timer } from 'three';
 import packageInfo from '../package.json';
 import { CREDITS } from './credits';
+import { AudioOut } from './core/audio';
 import { Input } from './core/input';
 import { randomSeed } from './core/random';
 import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
@@ -9,6 +10,7 @@ import { MenuRocks } from './game/asteroid/menuRocks';
 import type { InvulnerableLook } from './game/play/shipView';
 import { ShardsGame } from './game/shardsGame';
 import { ShipModel } from './game/ship/shipModel';
+import { ShardsSounds } from './game/sound/shardsSounds';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { FRAME_HEIGHT } from './shell/frame/frameArt';
 import { browserStore } from './shell/scores/highScores';
@@ -79,6 +81,15 @@ const kit: ScreenKit = {
   height: PLAYFIELD_HEIGHT,
 };
 
+// Sound follows the SOUND ON/OFF setting, and starts on the player's first key press or click.
+const settings = new Settings(browserStore('space-shards.settings'));
+const audio = new AudioOut(settings.soundOn, tuning.sound.volume);
+audio.listen(window);
+settings.changed.connect((changed) => {
+  audio.enabled = changed.soundOn;
+});
+const sounds = new ShardsSounds(audio, tuning.sound);
+
 const shell = new Shell({
   kit,
   look: tuning.shell,
@@ -89,7 +100,7 @@ const shell = new Shell({
   store: browserStore('space-shards.high-scores'),
   credits: CREDITS,
   version: `V${packageInfo.version}`,
-  settings: new Settings(browserStore('space-shards.settings')),
+  settings,
   company: 'SHALLIGAMES',
   tagline: 'POWERED BY AI',
   startingLives: tuning.lives.count,
@@ -124,7 +135,7 @@ const shell = new Shell({
       debris,
       explosion: tuning.play.explosion,
       headingHeight: tuning.shell.headingHeight,
-    });
+    }, sounds);
   },
   backdrop: new MenuRocks(tuning.menuRocks, tuning.rock, width, PLAYFIELD_HEIGHT),
 });

@@ -1,0 +1,146 @@
+import type { AudioOut } from '../../core/audio';
+import type { RockSize } from '../play/rock';
+
+/** The sounds the game scene asks for. The game scene does not know how they are made. */
+export interface GameSounds {
+  /** The ship fired. */
+  shot(): void;
+  /** A rock of this size was hit. If it broke, the rumble is louder and longer. */
+  rockHit(size: RockSize, broken: boolean): void;
+  /** The ship was destroyed. */
+  shipExploded(): void;
+}
+
+/** Sounds that play nothing, for tests and for scenes with no sound. */
+export const SILENT: GameSounds = { shot() {}, rockHit() {}, shipExploded() {} };
+
+/** A rumble: a low thump with filtered noise over it. */
+interface Rumble {
+  /** The thump's pitch, in hertz. It starts half as high again and falls to this. */
+  readonly thumpHz: number;
+  /** How bright the noise is: the highest pitch let through, in hertz. Lower is deeper. */
+  readonly cutoffHz: number;
+  readonly seconds: number;
+  readonly volume: number;
+}
+
+/** The numbers for every sound, from the tuning file. */
+export interface ShardsSoundSettings {
+  readonly shot: { readonly startHz: number; readonly endHz: number; readonly seconds: number; readonly volume: number };
+  /** One value per rock size, large to small, for the thump, the noise and the length. */
+  readonly rockHit: {
+    readonly thumpHz: readonly number[];
+    readonly cutoffHz: readonly number[];
+    readonly seconds: readonly number[];
+    readonly volume: number;
+    /** A rock that breaks is this many times louder, and this many times longer. */
+    readonly breakLouder: number;
+    readonly breakLonger: number;
+  };
+  readonly shipExplosion: Rumble;
+}
+
+/** The quietest a sound fades to before it stops. Fades are exponential, so they cannot reach zero. */
+const SILENCE = 0.0001;
+
+/**
+ * Space Shards' sound effects, made from oscillators and noise as the sound
+ * chips of old machines made them, but in the browser. There are no sound
+ * files.
+ *
+ * - The shot is a square wave whose pitch falls fast: the classic "pew".
+ * - A rock hit is a rumble: a low thump with deep noise over it. Bigger rocks
+ *   thump and rumble lower.
+ * - The ship's explosion is a longer, deeper rumble.
+ */
+export class ShardsSounds implements GameSounds {
+  readonly #audio: AudioOut;
+  readonly #settings: ShardsSoundSettings;
+  #noise: AudioBuffer | undefined;
+
+  constructor(audio: AudioOut, settings: ShardsSoundSettings) {
+    this.#audio = audio;
+    this.#settings = settings;
+  }
+
+  shot(): void {
+    const out = this.#audio.output;
+    if (!out) return;
+    const { context, destination } = out;
+    const { startHz, endHz, seconds, volume } = this.#settings.shot;
+    const now = context.currentTime;
+    const tone = context.createOscillator();
+    tone.type = 'square';
+    tone.frequency.setValueAtTime(startHz, now);
+    tone.frequency.exponentialRampToValueAtTime(endHz, now + seconds);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(SILENCE, now + seconds);
+    tone.connect(gain).connect(destination);
+    tone.start(now);
+    tone.stop(now + seconds);
+  }
+
+  rockHit(size: RockSize, broken: boolean): void {
+    const hit = this.#settings.rockHit;
+    const louder = broken ? hit.breakLouder : 1;
+    const longer = broken ? hit.breakLonger : 1;
+    this.#rumble({
+      thumpHz: hit.thumpHz[size] ?? 80,
+      cutoffHz: hit.cutoffHz[size] ?? 400,
+      seconds: (hit.seconds[size] ?? 0.3) * longer,
+      volume: Math.min(1, hit.volume * louder),
+    });
+  }
+
+  shipExploded(): void {
+    this.#rumble(this.#settings.shipExplosion);
+  }
+
+  #rumble({ thumpHz, cutoffHz, seconds, volume }: Rumble): void {
+    const out = this.#audio.output;
+    if (!out) return;
+    const { context, destination } = out;
+    const now = context.currentTime;
+    const end = now + seconds;
+
+    // The noise: white noise through a low-pass filter whose cutoff falls, so it darkens as it fades.
+    const noise = context.createBufferSource();
+    noise.buffer = this.#noiseBuffer(context);
+    noise.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 1.5;
+    filter.frequency.setValueAtTime(cutoffHz, now);
+    filter.frequency.exponentialRampToValueAtTime(cutoffHz * 0.4, end);
+    const noiseGain = context.createGain();
+    noiseGain.gain.setValueAtTime(volume, now);
+    noiseGain.gain.exponentialRampToValueAtTime(SILENCE, end);
+    noise.connect(filter).connect(noiseGain).connect(destination);
+
+    // The thump: a sine wave that drops in pitch, gone in under half the rumble.
+    const thump = context.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(thumpHz * 1.5, now);
+    thump.frequency.exponentialRampToValueAtTime(thumpHz, now + seconds * 0.4);
+    const thumpGain = context.createGain();
+    thumpGain.gain.setValueAtTime(volume, now);
+    thumpGain.gain.exponentialRampToValueAtTime(SILENCE, now + seconds * 0.6);
+    thump.connect(thumpGain).connect(destination);
+
+    noise.start(now, Math.random());
+    noise.stop(end);
+    thump.start(now);
+    thump.stop(end);
+  }
+
+  /** One second of white noise, made once and reused. */
+  #noiseBuffer(context: AudioContext): AudioBuffer {
+    if (this.#noise) return this.#noise;
+    const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    this.#noise = buffer;
+    return buffer;
+  }
+}

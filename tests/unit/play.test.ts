@@ -353,13 +353,14 @@ describe('Round', () => {
     const round = startPlaying(3);
     const rock = rockAt(0, 5, { x: 0, y: 6, vx: 0, vy: 0 });
     onlyRock(round, rock);
-    let hits = 0;
-    round.rockHit.connect(() => hits++);
+    const broken: boolean[] = [];
+    round.rockHit.connect((hit) => broken.push(hit.broken));
     for (let i = 0; i < 3; i++) {
       round.fire();
       run(0.4, (dt) => round.update(dt, still));
     }
-    expect(hits).toBe(3);
+    // Only the third hit breaks it: the sound uses this to rumble louder.
+    expect(broken).toEqual([false, false, true]);
     expect(round.rocks.length).toBe(rock.pieceCount);
     expect(round.rocks.every((piece) => piece.size === 2)).toBe(true);
     expect(round.score).toBe(play.rocks.score[0]);

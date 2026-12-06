@@ -15,6 +15,7 @@ import { RockView } from './play/rockView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
 import { ShipModel, type ShipColours } from './ship/shipModel';
+import { SILENT, type GameSounds } from './sound/shardsSounds';
 
 /** A flight in play-area units, measured instead in half-heights of the play area, as the frame expects. */
 function toGateFlight(flight: ShipFlight, halfHeight: number): GateFlight {
@@ -75,6 +76,7 @@ export class ShardsGame implements GameScene {
   readonly #kit: ScreenKit;
   readonly #controls: HeldActions;
   readonly #look: ShardsLook;
+  readonly #sounds: GameSounds;
   readonly #shipView: ShipView;
   readonly #bulletsView: BulletsView;
   readonly #debris: DebrisView;
@@ -87,10 +89,11 @@ export class ShardsGame implements GameScene {
   #message: TextView | undefined;
   #started = false;
 
-  constructor(kit: ScreenKit, controls: HeldActions, seed: number, options: RoundOptions, look: ShardsLook) {
+  constructor(kit: ScreenKit, controls: HeldActions, seed: number, options: RoundOptions, look: ShardsLook, sounds: GameSounds = SILENT) {
     this.#kit = kit;
     this.#controls = controls;
     this.#look = look;
+    this.#sounds = sounds;
     this.round = new Round(seed, options);
     this.#shipView = new ShipView(this.round.ship, new ShipModel(look.shipColours), look.ship);
     this.#shipView.object.visible = false;
@@ -133,7 +136,10 @@ export class ShardsGame implements GameScene {
         size: debris.size * (rock.size === 0 ? 2 : 1.3), seconds: debris.fadeSeconds * 0.8, colour: colourOf(rock), glow: DEBRIS_GLOW,
       });
     });
+    round.shipFired.connect(() => this.#sounds.shot());
     round.rockHit.connect((hit) => {
+      // A rumble, deeper for a bigger rock, and louder if the hit breaks it.
+      this.#sounds.rockHit(hit.rock.size, hit.broken);
       // Sparks fly back from the face that was struck, with a chip of the rock.
       this.#debris.spray({
         x: hit.x, y: hit.y, vx: -hit.dx * 3, vy: -hit.dy * 3, count: debris.sparks, speed: debris.speed * 1.4,
@@ -169,6 +175,7 @@ export class ShardsGame implements GameScene {
   #explodeShip(x: number, y: number, vx: number, vy: number): void {
     const { debris, shipColours, explosion } = this.#look;
     this.#explosion.burst(x, y);
+    this.#sounds.shipExploded();
     const drift = { vx: vx * 0.3, vy: vy * 0.3 };
     for (const colour of [shipColours.hull, shipColours.engine, shipColours.cockpit]) {
       this.#debris.spray({

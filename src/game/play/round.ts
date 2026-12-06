@@ -46,9 +46,10 @@ export interface RoundOptions {
   readonly noseDistance: number;
 }
 
-/** A bullet striking a rock: where, and which way the bullet was going. */
+/** A bullet striking a rock: where, which way the bullet was going, and whether the rock broke. */
 export interface RockHit {
   readonly rock: Rock;
+  readonly broken: boolean;
   readonly x: number;
   readonly y: number;
   readonly dx: number;
@@ -485,7 +486,7 @@ export class Round {
       const dy = bullet.vy / speed;
       const tilt = this.#random.range(-1, 1);
       const broken = rock.hit(bullet.x, bullet.y, dx, dy, tilt);
-      this.rockHit.emit({ rock, x: bullet.x, y: bullet.y, dx, dy });
+      this.rockHit.emit({ rock, broken, x: bullet.x, y: bullet.y, dx, dy });
       if (broken) this.#breakRock(rock, dx, dy);
     }
   }

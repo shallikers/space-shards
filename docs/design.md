@@ -18,6 +18,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
+| Sound | Simple chip sounds | Kept in spirit: every sound is made live in the browser, as the old sound chips made them. A rock's rumble is deeper the bigger it is |
 
 Where a change depends on numbers, such as hits to split, the numbers are tuning values and are confirmed by play-testing.
 
@@ -155,7 +156,19 @@ The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit
 
 The colours, sizes, speeds, ring positions and rock placements are tuning values.
 
-## 4. Open Questions
+## 4. Sound
+
+Every sound is made in the browser as it plays, from tones and noise, as the sound chips of the classic machines made them. There are no sound files.
+
+- **Shot:** the classic arcade "pew", a short square-wave tone whose pitch falls fast.
+- **Rock hit:** a rumble, made of a low thump with deep noise over it. The bigger the rock, the deeper and longer the rumble. A hit that breaks the rock rumbles louder and longer than one that does not.
+- **Ship explosion:** the longest and deepest rumble.
+- The SOUND ON/OFF setting turns every sound on or off at once.
+- Browsers allow sound only after the player presses a key or clicks, so sound starts with the first press.
+
+Pitches, lengths and volumes are tuning values, confirmed by play-testing.
+
+## 5. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 
