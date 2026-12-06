@@ -115,4 +115,11 @@ describe('Pausing', () => {
     expect(game.canPause).toBe(false);
     game.dispose();
   });
+
+  it('does not pause once the game is over', () => {
+    const { game } = makeGame();
+    game.quit();
+    expect(game.canPause).toBe(false);
+    game.dispose();
+  });
 });

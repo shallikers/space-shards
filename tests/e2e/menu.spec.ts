@@ -56,6 +56,13 @@ test('START on the menu leads through READY PLAYER ONE into the game; Escape pau
   await press(page, 'Escape');
   await press(page, 'Enter');
   expect(await isPaused()).toBe(false);
+  // Pause again, and click CARRY ON, the top item of the pause menu.
+  await press(page, 'Escape');
+  const carryOn = await playAreaPoint(page, 0.5, 0.33);
+  await page.mouse.move(carryOn.x, carryOn.y);
+  await page.mouse.click(carryOn.x, carryOn.y);
+  await page.waitForTimeout(450);
+  expect(await isPaused()).toBe(false);
   // Pause, and turn the volume down a step on the menu: CARRY ON, SOUND, MUSIC, VOLUME, QUIT.
   await press(page, 'Escape');
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');

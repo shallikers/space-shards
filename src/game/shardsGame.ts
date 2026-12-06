@@ -314,13 +314,16 @@ export class ShardsGame implements GameScene {
   }
 
   /** A ship mid-way from the lives counter cannot be paused, as the frame flies that part on its own clock. */
+  /** A ship still flying in cannot be paused, and there is nothing to pause once the game is over. */
   get canPause(): boolean {
-    return this.round.state !== 'launching';
+    const state = this.round.state;
+    return state !== 'launching' && state !== 'gameOver' && state !== 'ended';
   }
 
-  /** Hold everything still, or carry on. The shell shows the pause menu. */
+  /** Hold everything still, or carry on. The shell shows the pause menu, so a message such as the level number hides behind it. */
   setPaused(on: boolean): void {
     this.#paused = on;
+    if (this.#message) this.#message.object.visible = !on;
   }
 
   quit(): void {

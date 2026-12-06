@@ -2,8 +2,9 @@ import { Signal } from './signal';
 
 /**
  * What the player asks for. Game code asks about these, never about keys.
- * 'confirm' is Return: the menus treat it as 'select', but the game keeps it
- * apart, so Return can quit a paused game while Space, the fire key, cannot.
+ * 'confirm' is Return. The menus treat it as 'select'. In the game, Space
+ * and Return both fire, but the game sees which key it was, should a later
+ * game want them apart.
  */
 export type Action = 'up' | 'down' | 'left' | 'right' | 'select' | 'confirm' | 'back';
 

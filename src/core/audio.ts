@@ -14,8 +14,9 @@ const CHANGE_SECONDS = 0.02;
  * while sound is off, anything asking for the context gets none, and plays
  * nothing.
  *
- * Every sound goes through one master volume, so turning sound off silences
- * everything at once. This holds no game rules, so any game in the series can
+ * Every sound goes through one master volume, which sets how loud everything
+ * is. Channels, such as the effects and the music, go through it, each with
+ * its own on and off. This holds no game rules, so any game in the series can
  * use it.
  */
 export class AudioOut implements AudioPort {

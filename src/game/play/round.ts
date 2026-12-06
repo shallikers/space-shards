@@ -498,6 +498,7 @@ export class Round {
     let outside = radius * 1.8;
     let x = 0;
     let y = 0;
+    // If every try fails, the last place tried is used. With at most eleven rocks, and the distance growing, that is very unlikely.
     for (let tries = 0; tries < 80; tries++) {
       // If the edges are crowded, start further out: the rock just takes a little longer to arrive.
       if (tries > 0 && tries % 20 === 0) outside += radius * 2;
@@ -715,7 +716,7 @@ export class Round {
       const aimX = this.#random.range(-0.5, 0.5) * halfWidth;
       const aimY = this.#random.range(-0.5, 0.5) * halfHeight;
       const distance = Math.hypot(aimX - rock.x, aimY - rock.y) || 1;
-      const speed = Math.max(rock.speed, this.#options.rocks.driftSpeed[rock.size] ?? 0);
+      const speed = Math.max(rock.speed, this.#levelRockSettings().driftSpeed[rock.size] ?? 0);
       rock.vx = ((aimX - rock.x) / distance) * speed;
       rock.vy = ((aimY - rock.y) / distance) * speed;
       rock.entering = true;
