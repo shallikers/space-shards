@@ -17,8 +17,12 @@ export interface MaterialSettings {
   readonly hitsChange: number;
   /** The size's score is multiplied by this. */
   readonly scoreShare: number;
-  /** How common it is among new rocks. The shares of all materials are weighed against each other. */
+  /** How common it is among new rocks, once fully grown. The shares of all materials are weighed against each other. */
   readonly share: number;
+  /** The first level it appears on. That level always has at least one, so the player meets it. */
+  readonly fromLevel: number;
+  /** Over how many levels its share grows to full, starting from its first level. */
+  readonly growLevels: number;
   /** The sizes it passes through as it breaks, from large to the size that bursts. */
   readonly sizes: readonly RockSize[];
   /** How many pieces each break gives, if not the size's usual number. */

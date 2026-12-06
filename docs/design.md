@@ -168,7 +168,28 @@ Every sound is made in the browser as it plays, from tones and noise, as the sou
 
 Pitches, lengths and volumes are tuning values, confirmed by play-testing.
 
-## 5. Open Questions
+## 5. Levels
+
+Each level brings something new, slowly, so the player learns one thing at a time.
+
+- Each level starts with large rocks drifting in from beyond the edges.
+- Rock materials arrive as the levels go up. Each new material's share grows over a few levels.
+- A material always appears at least once on the level it arrives, so the player meets it.
+- One extra rock comes every other level, up to a most.
+
+| Level | Rocks | What arrives |
+| --- | --- | --- |
+| 1 | 4 | Grey rock only, as in the classic game |
+| 2 | 4 | |
+| 3 | 5 | Slate: brittle, takes one hit fewer, shatters straight into small pieces, half points |
+| 4 | 5 | Slate grows more common |
+| 5 | 6 | Iron: hard, takes one hit more, splits into two big pieces, so it takes an extra break, double points |
+| 6 to 8 | 6 to 7 | Iron grows more common |
+| 15 on | 11 | The most rocks a level starts with |
+
+At full strength, about two in three rocks are grey, and slate and iron share the rest. The arrival levels, shares and rock counts are tuning values, confirmed by play-testing.
+
+## 6. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 

@@ -326,6 +326,30 @@ describe('Round', () => {
     expect(places(8)).not.toEqual(places(9));
   });
 
+  it('brings in harder materials as the levels go up, and fewer extra rocks per level', () => {
+    const round = new Round(9, roundOptions());
+    const { slate, iron } = play.rocks.materials;
+    expect(round.levelShares(1)).toEqual({ slate: 0, grey: play.rocks.materials.grey.share, iron: 0 });
+    expect(round.levelShares(slate.fromLevel).slate).toBeGreaterThan(0);
+    expect(round.levelShares(slate.fromLevel).slate).toBeLessThan(slate.share);
+    expect(round.levelShares(iron.fromLevel - 1).iron).toBe(0);
+    expect(round.levelShares(iron.fromLevel + iron.growLevels + 3).iron).toBe(iron.share);
+    // Level 1 is all grey.
+    round.start();
+    expect(round.rocks.every((rock) => rock.material === 'grey')).toBe(true);
+    expect(round.rocks).toHaveLength(play.round.firstLevelRocks);
+  });
+
+  it('puts at least one rock of a new material in the level it arrives on', () => {
+    for (const material of ['slate', 'iron'] as const) {
+      const round = new Round(3, roundOptions());
+      // Start the round on the level the material arrives on.
+      round.level = play.rocks.materials[material].fromLevel;
+      round.start();
+      expect(round.rocks.some((rock) => rock.material === material)).toBe(true);
+    }
+  });
+
   it('starts each level with a rock of each material while play-testing', () => {
     const round = new Round(9, roundOptions({ everyMaterial: true }));
     round.start();
@@ -466,7 +490,8 @@ describe('Round', () => {
     expect(round.shipVisible).toBe(true);
     expect(levels).toEqual([2]);
     expect(cleared).toEqual([2]);
-    expect(round.rocks).toHaveLength(play.round.firstLevelRocks + play.round.extraRocksPerLevel);
+    // Level 2 has as many rocks as level 1: an extra rock comes every other level.
+    expect(round.rocks).toHaveLength(play.round.firstLevelRocks);
     // Round the screen: out near the edges at some point on the lap.
     let widest = 0;
     let fired = false;

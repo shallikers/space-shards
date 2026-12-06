@@ -10,7 +10,8 @@ export interface RoundSettings {
   readonly firstLevelRocks: number;
   /** For play-testing: every level starts with at least one rock of each material, if it has enough rocks. */
   readonly everyMaterial: boolean;
-  readonly extraRocksPerLevel: number;
+  /** One extra rock at the start of every this many levels. */
+  readonly levelsPerExtraRock: number;
   readonly mostRocks: number;
   readonly levelPauseSeconds: number;
   readonly launchSeconds: number;
@@ -385,7 +386,8 @@ export class Round {
 
   #startLevel(): void {
     const round = this.#options.round;
-    const count = Math.min(round.firstLevelRocks + (this.level - 1) * round.extraRocksPerLevel, round.mostRocks);
+    const extra = Math.floor((this.level - 1) / Math.max(1, round.levelsPerExtraRock));
+    const count = Math.min(round.firstLevelRocks + extra, round.mostRocks);
     for (const material of this.#levelMaterials(count)) this.#addRock(this.#newLargeRock(material));
     if (this.state === 'celebrating' && this.level === 1) this.#launch();
   }
@@ -395,22 +397,43 @@ export class Round {
    * near the middle, so it comes fully onto the screen. Rocks never start at
    * the top right corner, where the ship comes in.
    */
-  /** The materials for a level's rocks, each picked by how common it is. */
+  /**
+   * How common each material is on this level. A material is absent before
+   * its first level, then its share grows to full over its growing levels.
+   */
+  levelShares(level: number): Record<RockMaterial, number> {
+    const materials = this.#options.rocks.materials;
+    const shares = { slate: 0, grey: 0, iron: 0 };
+    for (const name of Object.keys(materials) as RockMaterial[]) {
+      const { share, fromLevel, growLevels } = materials[name];
+      const grown = Math.min(1, (level - fromLevel + 1) / Math.max(1, growLevels));
+      shares[name] = level < fromLevel ? 0 : share * grown;
+    }
+    return shares;
+  }
+
+  /**
+   * The materials for a level's rocks. A material arriving on this level
+   * comes first, so the player always meets it. The rest are each picked by
+   * how common they are on this level.
+   */
   #levelMaterials(count: number): RockMaterial[] {
     const materials = this.#options.rocks.materials;
     const names = Object.keys(materials) as RockMaterial[];
-    const total = names.reduce((sum, name) => sum + materials[name].share, 0);
+    const shares = this.levelShares(this.level);
+    const total = names.reduce((sum, name) => sum + shares[name], 0);
     const pick = (): RockMaterial => {
       let roll = this.#random.range(0, total);
       for (const name of names) {
-        roll -= materials[name].share;
+        roll -= shares[name];
         if (roll < 0) return name;
       }
-      return names[names.length - 1] ?? 'grey';
+      return 'grey';
     };
-    // For play-testing, one of each material first, then the rest picked as usual.
-    const each = this.#options.round.everyMaterial && count >= names.length ? names : [];
-    return [...each, ...Array.from({ length: count - each.length }, pick)];
+    // For play-testing, one of each material first.
+    const arriving = this.#options.round.everyMaterial ? names : names.filter((name) => materials[name].fromLevel === this.level);
+    const first = arriving.slice(0, count);
+    return [...first, ...Array.from({ length: count - first.length }, pick)];
   }
 
   #newLargeRock(material: RockMaterial): Rock {

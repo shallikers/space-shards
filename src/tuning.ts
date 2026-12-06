@@ -493,18 +493,21 @@ export const tuning = {
        * keeps its rock's material.
        * - hitsChange: hits added at every size (at least one hit always).
        * - scoreShare: the size's score is multiplied by this.
-       * - share: how common it is among new rocks.
+       * - share: how common it is among new rocks, once fully grown.
+       * - fromLevel: the first level it appears on. That level always has at
+       *   least one, so the player meets it.
+       * - growLevels: over how many levels its share grows to full.
        * - sizes: the sizes it passes through as it breaks, ending with the
        *   size that bursts.
        * - pieces: how many pieces each break gives, if not the size's usual.
        */
       materials: {
-        /** Brittle: one hit fewer, and shatters from large straight into many small pieces. Half points. */
-        slate: { hitsChange: -1, scoreShare: 0.5, share: 1 / 6, sizes: [0, 3], pieces: { fewest: 4, most: 6 } },
-        /** Ordinary: large, then medium, then small, as in the classic game. */
-        grey: { hitsChange: 0, scoreShare: 1, share: 2 / 3, sizes: [0, 2, 3] },
-        /** Hard: one hit more, and splits into only two big pieces, so it takes an extra break. Double points. */
-        iron: { hitsChange: 1, scoreShare: 2, share: 1 / 6, sizes: [0, 1, 2, 3], pieces: { fewest: 2, most: 2 } },
+        /** Brittle: one hit fewer, and shatters from large straight into many small pieces. Half points. Arrives on level 3. */
+        slate: { hitsChange: -1, scoreShare: 0.5, share: 1 / 4, fromLevel: 3, growLevels: 3, sizes: [0, 3], pieces: { fewest: 4, most: 6 } },
+        /** Ordinary: large, then medium, then small, as in the classic game. Every level has it. */
+        grey: { hitsChange: 0, scoreShare: 1, share: 2 / 3, fromLevel: 1, growLevels: 1, sizes: [0, 2, 3] },
+        /** Hard: one hit more, and splits into only two big pieces, so it takes an extra break. Double points. Arrives on level 5. */
+        iron: { hitsChange: 1, scoreShare: 2, share: 1 / 4, fromLevel: 5, growLevels: 4, sizes: [0, 1, 2, 3], pieces: { fewest: 2, most: 2 } },
       },
       /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
       settle: 0.6,
@@ -608,9 +611,9 @@ export const tuning = {
       /** Rocks at the start of the first level. */
       firstLevelRocks: 4,
       /** For play-testing: every level starts with at least one rock of each material. */
-      everyMaterial: true,
-      /** Extra rocks at the start of each level after that. */
-      extraRocksPerLevel: 1,
+      everyMaterial: false,
+      /** One extra rock at the start of every this many levels: 4 rocks on levels 1 and 2, 5 on levels 3 and 4, and so on. */
+      levelsPerExtraRock: 2,
       /** The most rocks a level starts with. */
       mostRocks: 11,
       /** The pause after the last rock goes, before the ship flies home, in seconds. */
