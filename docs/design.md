@@ -110,6 +110,8 @@ Rocks are made of different materials. Each has its own colour, so the player ca
 
 Each rock's colour varies a little within its material, and each face is shaded a little lighter or darker. Pieces keep their rock's material.
 
+For play-testing, a tuning switch (`everyMaterial`) puts all three materials into every level. It is on for now, so all three can be tried. The levelling work (#27) turns it off, so materials arrive level by level.
+
 ### 2.8 Tuning
 
 All the numbers that set the feel of the game live in one readable tuning file, separate from the code. A play-test result can then be applied as a one-line change.
@@ -201,6 +203,7 @@ Timings, sizes and colours are tuning values.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.
 - The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
+- A bullet hits a rock only where the rock is drawn, not anywhere inside a circle round it.
 - Space fires one bullet per press, from the ship's nose. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
 
 ### 5.2 The Round
