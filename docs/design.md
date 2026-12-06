@@ -18,6 +18,10 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
+| Brake | None | A slow brake on the down arrow |
+| A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and glows gold while it cannot be hurt |
+| Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
+| Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
 
 Where a change depends on numbers, such as hits to split, the numbers are tuning values and are confirmed by play-testing.
 
@@ -139,7 +143,7 @@ The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit
 
 - **Background.** A starfield shading from deep purple at the top to midnight blue at the bottom. The stars twinkle gently.
 - **Rings.** Eight thin, pale blue rings, like the rings of a planet seen at an angle, sweep round the play area from the upper left to the lower right. They glow brightest along part of each curve, like a streak. The gaps between them are uneven.
-- **Rocks.** Six of our own rocks ride the rings, made from the game's real rock objects. They are small, and dusky violet, so they stay in the background and are not mistaken for rocks in play. Each drifts slowly round its ring, and slides out of sight behind the screen where the ring passes behind it. Rocks on bigger rings drift more slowly.
+- **Rocks.** Twenty of our own rocks ride the rings, spaced evenly on the rings that show most, made from the game's real rock objects. They are small, and dusky violet, so they stay in the background and are not mistaken for rocks in play. Each drifts slowly round its ring, and slides out of sight behind the screen where the ring passes behind it. Rocks on bigger rings drift more slowly.
 - **Ship.** A ship firing a laser joins the frame once the ship itself is designed.
 - **The screen set into the plastic.** A bevelled edge runs round the play area, so the screen looks set into the cabinet. The plastic is lit from the upper left. The bottom and right slopes of the bevel catch the light, and the top and left slopes are in shadow. The plastic is slightly brighter towards the light.
 - **Movement.** The artwork is mostly still, like printed panels, with gentle movement: twinkling stars and drifting rocks.
@@ -155,7 +159,54 @@ The frame looks like the printed plastic of a 1980s cabinet. It takes its spirit
 
 The colours, sizes, speeds, ring positions and rock placements are tuning values.
 
-## 4. Open Questions
+### 3.3 The Top and Bottom Bands
+
+- **Top band:** LEVEL at the left, HIGH (the best score in the table) in the centre, and SCORE at the right. Each number rolls up on number wheels, like a mechanical counter. The high score rolls up with the player's score once they beat it.
+- **Lives:** a row of small spinning ships above the right-hand word, one for each ship waiting.
+- **Bottom band:** SHALLIGAMES and POWERED BY AI at the left, small and dim, and the version number, such as V0.1.0, at the right.
+- ShalliGames is a made-up company name, presented as the game's maker.
+
+## 4. The Shell
+
+The shell is the menu and its screens, round the game. It is built so later games in the series can reuse it and swap only the game. Everything appears inside the 4:3 play area, with the arcade frame always on screen. Rocks drift slowly behind the menu.
+
+- **Lettering.** All text uses the same chunky gold 3D letters as SPACE and SHARDS, with our own digits and symbols.
+- **Menu:** START, HIGH SCORES, OPTIONS, CREDITS and EXIT. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
+- **Controls.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
+- **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends with the third letter or the END item.
+- **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game ends it.
+- **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
+- **Options:** SOUND ON or OFF, and BACK. The setting is saved in the browser.
+- **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
+- **Exit** goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
+
+Timings, sizes and colours are tuning values.
+
+## 5. Play
+
+### 5.1 The Ship and Controls
+
+- The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
+- It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
+- Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape ends the game.
+- The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
+- The ship leans into its turns, rolling about its long axis.
+- Space fires one bullet per press, from the ship's nose. Bullets fly a set distance. Only four can be in flight at once, as in the classic game.
+- The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
+
+### 5.2 The Round
+
+- The player has three ships, and gains one every 10,000 points. The waiting ships spin in the top band.
+- **Flying in.** Each ship leaves the lives counter, turns to face its path, and flies nose first through the play area's top right corner into the middle. The handover from the frame to the play area is seamless.
+- **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt, and glows gold to show it.
+- Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in.
+- **Clearing a level.** The ship flies a celebration lap round the screen, banking into the turn, while the new level's number shows and the frame's letters recede and come back. It then spirals into the middle, pointing up, ready to play, as the next level's rocks drift in. The ship stays in play: it does not go back to the frame.
+- **Losing a ship.** The ship explodes in a white-hot flash with a shock ring, breaks into pieces, and throws bursts of sparks. The frame's letters shake. The rock it hit breaks, and still scores. The next ship flies in once the middle is clear; rocks near the middle are pushed gently away.
+- **Game over.** After the last ship, GAME OVER shows, then the shell takes over: initials for a high score, then the menu.
+
+The speeds, timings, counts and colours are tuning values.
+
+## 6. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 

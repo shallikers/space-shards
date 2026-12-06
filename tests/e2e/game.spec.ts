@@ -1,0 +1,88 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** The parts of the round the tests read and move, through the ?debug testing aid. */
+interface DebugRock { x: number; y: number; vx: number; vy: number; entering: boolean }
+interface DebugRound {
+  state: string;
+  score: number;
+  lives: number;
+  level: number;
+  invulnerableLeft: number;
+  rocks: DebugRock[];
+  ship: { x: number; y: number; angle: number };
+  bullets: { activeCount: number };
+}
+type DebugWindow = Window & { spaceShards?: { shell: { screenName: string; screen: { round?: DebugRound } } } };
+
+/** Open the game and play until the player has the ship. */
+async function startGame(page: Page): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?seed=11&debug');
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'menu');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'playing', null, { timeout: 20000 });
+  return errors;
+}
+
+/** Run a function on the round in the page. */
+async function onRound<T>(page: Page, run: (round: DebugRound) => T): Promise<T> {
+  return page.evaluate(`(${run.toString()})(window.spaceShards.shell.screen.round)`) as Promise<T>;
+}
+
+test('a game starts with the ship flying in, and rocks drifting onto the screen', async ({ page }) => {
+  const errors = await startGame(page);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'screenshots/game-playing.png' });
+  const round = await onRound(page, (r) => ({ rocks: r.rocks.length, x: r.ship.x, y: r.ship.y, lives: r.lives }));
+  expect(round.rocks).toBeGreaterThan(0);
+  // The ship comes to rest in the middle.
+  expect(Math.hypot(round.x, round.y)).toBeLessThan(0.5);
+  expect(errors).toEqual([]);
+});
+
+test('Space fires, and shooting a rock scores', async ({ page }) => {
+  const errors = await startGame(page);
+  // One rock, straight ahead of the ship, standing still.
+  await onRound(page, (r) => {
+    r.rocks.splice(1);
+    const rock = r.rocks[0];
+    if (rock) Object.assign(rock, { x: r.ship.x, y: r.ship.y + 5, vx: 0, vy: 0, entering: false });
+    r.ship.angle = 0;
+  });
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(250);
+  }
+  expect(await onRound(page, (r) => r.score)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('a rock hitting the ship destroys it, and a life is lost', async ({ page }) => {
+  const errors = await startGame(page);
+  const livesBefore = await onRound(page, (r) => r.lives);
+  await onRound(page, (r) => {
+    r.invulnerableLeft = 0;
+    const rock = r.rocks[0];
+    if (rock) Object.assign(rock, { x: r.ship.x, y: r.ship.y, vx: 0, vy: 0, entering: false });
+  });
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'exploding', null, { timeout: 5000 });
+  await page.screenshot({ path: 'screenshots/game-explosion.png' });
+  expect(await onRound(page, (r) => r.lives)).toBe(livesBefore - 1);
+  expect(errors).toEqual([]);
+});
+
+test('clearing the last rock starts the next level with a celebration lap', async ({ page }) => {
+  const errors = await startGame(page);
+  await onRound(page, (r) => {
+    r.rocks.splice(0);
+  });
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'lapping', null, { timeout: 5000 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'screenshots/game-lap.png' });
+  expect(await onRound(page, (r) => r.level)).toBe(2);
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screen.round?.state === 'playing', null, { timeout: 8000 });
+  expect(errors).toEqual([]);
+});
