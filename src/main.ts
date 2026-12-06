@@ -7,7 +7,9 @@ import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
 import { makeFrameRocks } from './game/asteroid/frameRocks';
 import { MenuRocks } from './game/asteroid/menuRocks';
 import { PlaceholderGame } from './game/placeholderGame';
+import { ShipModel } from './game/ship/shipModel';
 import { ArcadeFrame } from './shell/frame/arcadeFrame';
+import { FRAME_HEIGHT } from './shell/frame/frameArt';
 import { browserStore } from './shell/scores/highScores';
 import type { ScreenKit } from './shell/screens/screen';
 import { Shell } from './shell/shell';
@@ -29,6 +31,9 @@ if (!canvas) throw new Error('The page has no #game canvas');
 
 // The frame goes first, so the canvas already has its play-area size when the stage starts.
 const { rocks, rockColour, rockDriftSpeed, ...frameLook } = tuning.frame;
+// The ship in the frame is the size it is in the game: play-area units scaled to frame units.
+const frameUnitsPerPlayUnit = (FRAME_HEIGHT * (1 - 2 * tuning.screen.bandHeight)) / PLAYFIELD_HEIGHT;
+const lifeSize = tuning.ship.length * frameUnitsPerPlayUnit;
 const frame = new ArcadeFrame(document.body, canvas, {
   leftWord: 'SPACE',
   rightWord: 'SHARDS',
@@ -36,7 +41,14 @@ const frame = new ArcadeFrame(document.body, canvas, {
   ...frameLook,
   riders: makeFrameRocks(rocks, tuning.rock, rockColour),
   driftSpeed: rockDriftSpeed,
+  lives: {
+    makeIcon: () => new ShipModel(tuning.ship),
+    size: lifeSize,
+    spacing: lifeSize * tuning.lives.spacing,
+    tip: tuning.lives.tip,
+  },
 });
+frame.setLives(tuning.lives.count);
 const stage = new Stage(canvas);
 const input = new Input(canvas);
 

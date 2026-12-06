@@ -87,6 +87,11 @@ export class ArcadeFrame {
     this.#art.resetScore(score);
   }
 
+  /** Show how many lives the player has, as a row of icons above the right-hand word. */
+  setLives(count: number): void {
+    this.#art.setLives(count);
+  }
+
   /** Roll the high score on to a new number. */
   setHighScore(score: number): void {
     this.#art.setHighScore(score);

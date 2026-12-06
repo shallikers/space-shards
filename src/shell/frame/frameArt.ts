@@ -104,6 +104,17 @@ export interface FrameArtSettings {
     readonly dimFace: number;
     readonly dimEdge: number;
   };
+  /** The lives: a row of icons in the top band, centred above the right-hand word. */
+  readonly lives: {
+    /** Makes one life's icon, about one unit across. */
+    readonly makeIcon: () => FrameLifeIcon;
+    /** Size of each icon, in frame units. */
+    readonly size: number;
+    /** Distance from one icon's centre to the next, in frame units. */
+    readonly spacing: number;
+    /** How far each icon tips back, in radians, so its top catches the light. */
+    readonly tip: number;
+  };
   /** The score, at the top right, its digits on rolling number wheels. */
   readonly score: {
     readonly label: string;
@@ -114,6 +125,12 @@ export interface FrameArtSettings {
     readonly height: number;
     readonly wheels: WheelMotion;
   };
+}
+
+/** One life's icon in the frame, such as a small model of the player's ship. The game makes these. */
+export interface FrameLifeIcon {
+  readonly object: Object3D;
+  dispose(): void;
 }
 
 /** A corner of the frame's bottom band that can hold a line of text. */
@@ -155,6 +172,7 @@ export class FrameArt {
   readonly #cornerText = new Map<FrameCorner, TextView>();
   readonly #score: Counter;
   readonly #highScore: Counter;
+  #lifeIcons: FrameLifeIcon[] = [];
   #disposed = false;
 
   constructor(settings: FrameArtSettings) {
@@ -250,6 +268,30 @@ export class FrameArt {
     this.#score.drums.update();
   }
 
+  /**
+   * Show how many lives the player has, as a row of icons in the top band,
+   * centred above the right-hand word.
+   */
+  setLives(count: number): void {
+    for (const icon of this.#lifeIcons) {
+      this.#scene.remove(icon.object);
+      icon.dispose();
+    }
+    const { lives, plastic } = this.#settings;
+    const column = this.#layout.rightWord;
+    const middle = (this.#layout.playArea.y - plastic.bevelWidth) / 2;
+    const centre = this.#toFrame(column.x + column.width / 2, middle);
+    const total = Math.max(0, Math.floor(count));
+    this.#lifeIcons = Array.from({ length: total }, (_, i) => {
+      const icon = lives.makeIcon();
+      icon.object.position.set(centre.x + (i - (total - 1) / 2) * lives.spacing, centre.y, 0);
+      icon.object.scale.setScalar(lives.size);
+      icon.object.rotation.x = -lives.tip;
+      this.#scene.add(icon.object);
+      return icon;
+    });
+  }
+
   /** Roll the high score on to a new number, for example as the player beats it. */
   setHighScore(score: number): void {
     this.#highScore.wheels.rollTo(score);
@@ -343,6 +385,7 @@ export class FrameArt {
     for (const { rider } of this.#riders) rider.dispose();
     for (const view of this.#letterViews) view.dispose();
     for (const view of this.#cornerText.values()) view.dispose();
+    for (const icon of this.#lifeIcons) icon.dispose();
     for (const counter of [this.#score, this.#highScore]) {
       counter.drums.dispose();
       counter.text.dispose();

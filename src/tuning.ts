@@ -265,6 +265,25 @@ export const tuning = {
     },
   },
 
+  /** The player's ship. A mock-up for now, until the ship is designed. */
+  ship: {
+    /** Length of the ship in the game, in play-area units. A large rock is 4.4 across. */
+    length: 1.3,
+    /** Mock-up colours: pale silver with a cyan cockpit. */
+    hull: 0xd6dbe6,
+    cockpit: 0x3fd0ff,
+  },
+
+  /** The lives, shown as small ships in the frame above SHARDS. */
+  lives: {
+    /** How many lives the mock-up shows. */
+    count: 3,
+    /** Distance between the ships, as a multiple of a ship's length. */
+    spacing: 1.25,
+    /** How far each ship tips back, in radians, so its top catches the light. */
+    tip: 0.35,
+  },
+
   /** The rocks drifting slowly behind the menu. */
   menuRocks: {
     /** The rocks' seeds. One rock for each. */
