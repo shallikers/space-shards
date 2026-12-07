@@ -49,15 +49,12 @@
       .stick::before { width: var(--size); height: var(--size); transform: translate(-50%, -50%);
         background: radial-gradient(circle at 50% 45%, #2a1b55 0 55%, #170d38 68%, #8f78dc 71% 75%, #3c2a78 78%, #120a2c 100%);
         box-shadow: 0 calc(var(--size) * 0.05) calc(var(--size) * 0.08) rgba(0, 0, 0, 0.7); }
-      /* With the stick that works like the arrow keys: the thrust zone, an arc at the top of the base, which glows while the thumb is in it. */
-      .stick-thrust-zone { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--size) * 0.94); height: calc(var(--size) * 0.94);
-        transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
-        background: conic-gradient(from calc(-1 * var(--thrust-degrees)), #8f78dc 0 calc(2 * var(--thrust-degrees)), transparent 0);
-        -webkit-mask: radial-gradient(circle closest-side, transparent 0 74%, #000 77% 93%, transparent 96%);
-        mask: radial-gradient(circle closest-side, transparent 0 74%, #000 77% 93%, transparent 96%); }
-      .stick.turn-style .stick-thrust-zone { display: block; }
-      .stick.thrusting .stick-thrust-zone { background: conic-gradient(from calc(-1 * var(--thrust-degrees)), #ffc21f 0 calc(2 * var(--thrust-degrees)), transparent 0);
-        filter: drop-shadow(0 0 calc(var(--size) * 0.04) #ffc21f); }
+      /* When the stick thrusts: a ring round its base, which glows gold while the stick is pushed far enough to thrust. */
+      .stick-thrust-ring { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--size) * 0.94); height: calc(var(--size) * 0.94);
+        transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; box-sizing: border-box;
+        border: calc(var(--size) * 0.035) solid #8f78dc; opacity: 0.8; }
+      .stick.stick-thrusts .stick-thrust-ring { display: block; }
+      .stick.thrusting .stick-thrust-ring { border-color: #ffc21f; opacity: 1; box-shadow: 0 0 calc(var(--size) * 0.06) #ffc21f, inset 0 0 calc(var(--size) * 0.04) #ffc21f; }
       /* The hole the shaft comes up through. */
       .stick-gate { width: calc(var(--size) * 0.3); height: calc(var(--size) * 0.3); transform: translate(-50%, -50%);
         background: radial-gradient(circle, #000 0 55%, #3c2a78 75%, #24164f 100%); }

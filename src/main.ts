@@ -119,12 +119,12 @@ if (phone) {
   };
   frame.fitted.connect(place);
   place();
-  touch.setStyle(settings.stick);
-  settings.changed.connect(() => touch.setStyle(settings.stick));
+  touch.setStyle(settings.thrust);
+  settings.changed.connect(() => touch.setStyle(settings.thrust));
   touch.fire.connect(() => input.press('fire'));
   touch.thrust.connect((on) => input.hold('up', on));
   controlsHidden.connect(() => touch.releaseAll());
-  input.useStick(touch, () => settings.stick);
+  input.useStick(touch, () => settings.thrust);
   frame.topInfo.addEventListener('pointerdown', () => input.press('pause'));
   // A tap goes full screen and holds the phone sideways, where the browser allows it. Browsers only allow it
   // as a finger lifts, so ask then, and keep asking at each tap until it works.
@@ -208,7 +208,7 @@ const shell = new Shell({
   controls: () =>
     !phone
       ? DESKTOP_CONTROLS
-      : settings.stick === 'aim'
+      : settings.thrust === 'button'
         ? [
             { keys: 'STICK', does: 'AIM' },
             { keys: 'BLUE BUTTON', does: 'THRUST' },
@@ -216,8 +216,8 @@ const shell = new Shell({
             { keys: 'TAP SCORES', does: 'PAUSE' },
           ]
         : [
-            { keys: 'STICK SIDEWAYS', does: 'TURN' },
-            { keys: 'STICK UP', does: 'THRUST' },
+            { keys: 'STICK', does: 'AIM' },
+            { keys: 'STICK TO EDGE', does: 'THRUST' },
             { keys: 'BUTTON', does: 'FIRE' },
             { keys: 'TAP SCORES', does: 'PAUSE' },
           ],
@@ -229,7 +229,13 @@ const shell = new Shell({
   tagline: 'POWERED BY AI',
   startingLives: tuning.lives.count,
   makeGame: () =>
-    makeShardsGame(kit, input, { seed: seedFromAddress(), celebrateSeconds: CELEBRATE_SECONDS, invulnerableLook: invulnerableLook(), sounds }),
+    makeShardsGame(kit, input, {
+      seed: seedFromAddress(),
+      celebrateSeconds: CELEBRATE_SECONDS,
+      invulnerableLook: invulnerableLook(),
+      sounds,
+      ...(phone ? { thrustRamp: phoneLook.thrustRamp } : {}),
+    }),
   backdrop: new MenuRocks(tuning.menuRocks, {
     rocks: tuning.play.rocks,
     shape: ROCK_SHAPE,

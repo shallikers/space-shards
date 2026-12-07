@@ -42,16 +42,16 @@ export interface AimSource {
 }
 
 /**
- * How a phone's stick steers. 'aim': the ship turns to face where it is
- * pushed. 'turn': it works like the arrow keys.
+ * How a phone thrusts. The stick always aims the ship. 'button': a thrust
+ * button. 'stick': pushing the stick to its edge, once the ship faces that way.
  */
-export type StickStyle = 'aim' | 'turn';
+export type ThrustStyle = 'button' | 'stick';
 
-/** What a game reads each frame: the actions held, and on a phone, where the stick is pushed and how it steers. */
+/** What a game reads each frame: the actions held, and on a phone, where the stick is pushed and how the phone thrusts. */
 export interface GameControls extends HeldActions {
   /** Where the stick is pushed, or null if there is no stick or no thumb on it. */
   readonly aim?: Aim | null;
-  readonly stickStyle?: StickStyle;
+  readonly thrustStyle?: ThrustStyle;
 }
 
 /** A point on the play area, from -1 to 1 across and from -1 (bottom) to 1 (top). */
@@ -79,7 +79,7 @@ export class Input implements GameControls {
   readonly #held = new Set<Action>();
   readonly #stop = new AbortController();
   #stick: AimSource | undefined;
-  #style: () => StickStyle = () => 'aim';
+  #style: () => ThrustStyle = () => 'button';
   /** Actions held by touch controls, such as a phone's thrust button. */
   readonly #touchHeld = new Set<Action>();
 
@@ -104,13 +104,13 @@ export class Input implements GameControls {
     return this.#stick?.aim ?? null;
   }
 
-  /** How the phone's stick steers. */
-  get stickStyle(): StickStyle {
+  /** How the phone thrusts. */
+  get thrustStyle(): ThrustStyle {
     return this.#style();
   }
 
-  /** Take aim from a phone's stick, steering in the style asked for now. */
-  useStick(stick: AimSource, style: () => StickStyle): void {
+  /** Take aim from a phone's stick, thrusting in the style asked for now. */
+  useStick(stick: AimSource, style: () => ThrustStyle): void {
     this.#stick = stick;
     this.#style = style;
   }

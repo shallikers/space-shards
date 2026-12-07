@@ -1,7 +1,7 @@
 import { cueSounds } from './sound/soundCues';
 import { Group } from 'three';
 import type { Action, GameControls } from '../core/input';
-import { steerByAim, steerByTurn, type AimSteering } from './play/aimSteering';
+import { steerByAim, thrustPower, type AimSteering, type ThrustRamp } from './play/aimSteering';
 import { SeededRandom } from '../core/random';
 import { Signal } from '../core/signal';
 import type { GameScene, GateFlight } from '../shell/shell';
@@ -90,6 +90,10 @@ export class ShardsGame implements GameScene {
   readonly #kit: ScreenKit;
   readonly #controls: GameControls;
   readonly #steering: AimSteering;
+  /** On a phone, thrust starts gently and builds. Without one, as on a desktop, it is always full. */
+  readonly #ramp: ThrustRamp | undefined;
+  /** How long the ship has been thrusting without a break, for the ramp. */
+  #thrustSeconds = 0;
   readonly #look: ShardsLook;
   readonly #sounds: GameSounds;
   readonly #shipView: ShipView;
@@ -111,10 +115,11 @@ export class ShardsGame implements GameScene {
   /** While paused, nothing moves. The shell shows the pause menu. */
   #paused = false;
 
-  constructor(kit: ScreenKit, controls: GameControls, seed: number, options: RoundOptions & { readonly steering: AimSteering }, look: ShardsLook, sounds: GameSounds = SILENT) {
+  constructor(kit: ScreenKit, controls: GameControls, seed: number, options: RoundOptions & { readonly steering: AimSteering; readonly thrustRamp?: ThrustRamp }, look: ShardsLook, sounds: GameSounds = SILENT) {
     this.#kit = kit;
     this.#controls = controls;
     this.#steering = options.steering;
+    this.#ramp = options.thrustRamp;
     this.#look = look;
     this.#sounds = sounds;
     this.#halfWidth = options.bounds.halfWidth;
@@ -278,15 +283,15 @@ export class ShardsGame implements GameScene {
     const held = this.#controls;
     const round = this.round;
     // On a phone, a thumb on the stick steers; the keys still work alongside it.
-    const aim = !held.aim
-      ? { turn: 0, thrust: false }
-      : held.stickStyle === 'turn'
-        ? steerByTurn(held.aim, this.#steering)
-        : steerByAim(held.aim, round.ship.angle, this.#steering);
+    const aim = held.aim ? steerByAim(held.aim, round.ship.angle, this.#steering, held.thrustStyle === 'stick') : { turn: 0, thrust: false };
     const keyTurn = (held.isHeld('right') ? 1 : 0) - (held.isHeld('left') ? 1 : 0);
+    const thrust = held.isHeld('up') || aim.thrust;
+    this.#thrustSeconds = thrust ? this.#thrustSeconds + seconds : 0;
     round.update(seconds, {
       turn: Math.max(-1, Math.min(1, keyTurn + aim.turn)),
-      thrust: held.isHeld('up') || aim.thrust,
+      thrust,
+      // Measured from the start of this frame's thrust, so the first frame of a dab is gentle too.
+      thrustPower: this.#ramp ? thrustPower(this.#thrustSeconds - seconds, this.#ramp) : 1,
       brake: held.isHeld('down'),
     });
     // The level's number shows only while it is celebrated.

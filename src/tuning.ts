@@ -48,20 +48,27 @@ export const tuning = {
      */
     buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1, bevel: 0.06, corner: 0.22, roughness: 0.55, metalness: 0.08 },
     /**
-     * How the right thumb's stick steers. There are two styles to play-test,
-     * chosen in OPTIONS.
-     * - Aim: the ship turns towards where the stick points, at its usual
-     *   turn speed, and a blue button thrusts. Within easeDegrees of the
-     *   stick's direction it turns more gently, so it lines up without
-     *   wobbling past.
-     * - Turn: like the arrow keys. Pushed past thrustShare of the way, and
-     *   within thrustDegrees either side of straight up, it thrusts.
-     *   Anywhere else it turns. As the thumb enters the thrust zone, the
-     *   phone gives a tick of vibration lasting thrustTick milliseconds,
-     *   where the phone allows it.
-     * Below deadZone, a resting thumb does nothing.
+     * How the right thumb's stick steers. The ship turns towards where the
+     * stick points, at its usual turn speed. Within easeDegrees of the
+     * stick's direction it turns more gently, so it lines up without
+     * wobbling past. Below deadZone, a resting thumb does nothing.
+     * How it thrusts is chosen in OPTIONS, for play-testing:
+     * - With a button: a blue thrust button above the fire button.
+     * - With the stick: pushed past thrustShare of the way to its edge, with
+     *   the ship facing within alignDegrees of the way it is pushed. So a
+     *   hard push to a new direction turns the ship first, then moves it. A
+     *   ring round the stick's base glows while pushed that far, and the
+     *   phone gives a tick of vibration lasting thrustTick milliseconds as
+     *   the thumb gets there, where the phone allows it.
      */
-    stick: { deadZone: 0.2, easeDegrees: 12, thrustShare: 0.6, thrustDegrees: 30, thrustTick: 15 },
+    stick: { deadZone: 0.2, easeDegrees: 12, thrustShare: 0.85, alignDegrees: 25, thrustTick: 15 },
+    /**
+     * A thumb cannot dab thrust as lightly as a finger on a key, so on a
+     * phone each thrust starts at this share of full strength and builds to
+     * full over this many seconds. A quick dab gives a small push; a long
+     * hold flies as the keyboard does.
+     */
+    thrustRamp: { start: 0.3, seconds: 0.5 },
     /**
      * The fire button and the stick, in frame units unless stated.
      * - size: their width across, where there is room. On a squarer phone they shrink to fit beside the words.

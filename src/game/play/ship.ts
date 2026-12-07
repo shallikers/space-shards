@@ -18,6 +18,8 @@ export interface ShipControls {
   /** -1 turns left (anticlockwise), 1 turns right, 0 holds the heading. */
   readonly turn: number;
   readonly thrust: boolean;
+  /** How hard it thrusts, from 0 to 1. Full, unless given: a phone starts each thrust gently. */
+  readonly thrustPower?: number;
   readonly brake: boolean;
 }
 
@@ -83,8 +85,9 @@ export class Ship {
     this.thrusting = controls.thrust;
     if (controls.thrust) {
       const { x, y } = this.direction;
-      this.vx += x * settings.thrust * seconds;
-      this.vy += y * settings.thrust * seconds;
+      const power = Math.max(0, Math.min(1, controls.thrustPower ?? 1));
+      this.vx += x * settings.thrust * power * seconds;
+      this.vy += y * settings.thrust * power * seconds;
     }
 
     const speed = this.speed;

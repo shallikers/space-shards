@@ -23,13 +23,13 @@ function aim(page: Page): Promise<{ x: number; y: number } | null> {
 }
 
 /**
- * Open the phone version, held sideways, with the stick steering in the style
- * given, and start a game by tapping START. Waits until the ship is in play.
+ * Open the phone version, held sideways, thrusting in the style given, and
+ * start a game by tapping START. Waits until the ship is in play.
  */
-async function startPhoneGame(page: Page, stick: 'aim' | 'turn' = 'aim'): Promise<string[]> {
+async function startPhoneGame(page: Page, thrust: 'button' | 'stick' = 'button'): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript((style) => window.localStorage.setItem('space-shards.settings', JSON.stringify({ stick: style })), stick);
+  await page.addInitScript((style) => window.localStorage.setItem('space-shards.settings', JSON.stringify({ thrust: style })), thrust);
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/?seed=7&debug&phone');
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'menu');
@@ -88,8 +88,8 @@ test('on a phone, the fire button fires', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('on a phone, the aiming stick turns the ship towards it but never thrusts; the blue button thrusts', async ({ page }) => {
-  const errors = await startPhoneGame(page, 'aim');
+test('on a phone, with thrust on the button, the stick turns the ship towards it but never thrusts; the blue button thrusts', async ({ page }) => {
+  const errors = await startPhoneGame(page, 'button');
   await expect(page.locator('#touch-thrust')).toBeVisible();
   const stick = await middle(page, '#touch-stick');
   const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
@@ -115,37 +115,30 @@ test('on a phone, the aiming stick turns the ship towards it but never thrusts; 
   expect(errors).toEqual([]);
 });
 
-test('on a phone, the stick worked like the arrow keys turns sideways and thrusts only in its zone at the top', async ({ page }) => {
-  const errors = await startPhoneGame(page, 'turn');
+test('on a phone, with thrust on the stick, a hard push turns the ship first, then thrusts, and the ring glows', async ({ page }) => {
+  const errors = await startPhoneGame(page, 'stick');
   await expect(page.locator('#touch-thrust')).toBeHidden();
   const stick = await middle(page, '#touch-stick');
   const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
-  // Pushed half way right: the ship keeps turning clockwise, and does not move.
-  const start = (await round(page)).ship.angle;
+  // Pushed hard right while pointing up: the ring lights at once, the ship turns on the spot first.
   await finger(page, 'pointerdown', 31, stick.x, stick.y, '#touch-stick');
-  await finger(page, 'pointermove', 31, stick.x + reach / 2, stick.y, '#touch-stick');
-  await page.waitForTimeout(500);
-  let now = await round(page);
-  expect(now.ship.angle).toBeLessThan(start - 1);
-  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeLessThan(0.01);
-  await expect(page.locator('#touch-stick')).not.toHaveClass(/thrusting/);
-  // Pushed up, a little way: still not thrusting. A light thumb never thrusts.
-  await finger(page, 'pointermove', 31, stick.x, stick.y - reach * 0.4, '#touch-stick');
-  await page.waitForTimeout(200);
-  expect(Math.hypot((await round(page)).ship.vx, (await round(page)).ship.vy)).toBeLessThan(0.01);
-  // Pushed all the way up: the zone lights and the ship thrusts.
-  await finger(page, 'pointermove', 31, stick.x, stick.y - reach, '#touch-stick');
+  await finger(page, 'pointermove', 31, stick.x + reach, stick.y, '#touch-stick');
   await expect(page.locator('#touch-stick')).toHaveClass(/thrusting/);
-  await page.waitForTimeout(300);
+  let now = await round(page);
+  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeLessThan(0.01);
+  // Once it faces right, it thrusts that way.
+  await page.waitForTimeout(700);
   now = await round(page);
-  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeGreaterThan(1);
-  await page.screenshot({ path: 'screenshots/phone-turn-thrusting.png' });
-  await finger(page, 'pointerup', 31, stick.x, stick.y - reach, '#touch-stick');
+  expect(now.ship.vx).toBeGreaterThan(1);
+  await page.screenshot({ path: 'screenshots/phone-stick-thrusting.png' });
+  // Eased back from the edge: the ring goes out, and the thrust stops.
+  await finger(page, 'pointermove', 31, stick.x + reach * 0.5, stick.y, '#touch-stick');
   await expect(page.locator('#touch-stick')).not.toHaveClass(/thrusting/);
+  await finger(page, 'pointerup', 31, stick.x + reach * 0.5, stick.y, '#touch-stick');
   expect(errors).toEqual([]);
 });
 
-test('on a phone, OPTIONS switches how the stick steers', async ({ page }) => {
+test('on a phone, OPTIONS switches how the phone thrusts', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/?seed=7&debug&phone');
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'menu');
@@ -156,10 +149,10 @@ test('on a phone, OPTIONS switches how the stick steers', async ({ page }) => {
   await page.mouse.click(play.x + play.width / 2, play.y + play.height / 2);
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'options');
   await page.waitForTimeout(600);
-  // STICK is the fourth of five items: SOUND, MUSIC, VOLUME, STICK, BACK.
+  // THRUST is the fourth of five items: SOUND, MUSIC, VOLUME, THRUST, BACK.
   await page.mouse.click(play.x + play.width / 2, play.y + play.height * (0.5 + 2.8 / 20));
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('space-shards.settings') ?? '{}').stick)).toBe('turn');
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('space-shards.settings') ?? '{}').thrust)).toBe('stick');
   await page.screenshot({ path: 'screenshots/phone-options.png' });
 });
 
@@ -226,7 +219,7 @@ test('on a phone, both thumbs work at once, a second finger on a control is igno
 });
 
 test('on a phone, the left thumb rocks from fire to thrust, and in the gap presses both', async ({ page }) => {
-  const errors = await startPhoneGame(page, 'aim');
+  const errors = await startPhoneGame(page, 'button');
   const fire = await middle(page, '#touch-fire');
   const thrust = await middle(page, '#touch-thrust');
   const pressed = (): Promise<string[]> =>

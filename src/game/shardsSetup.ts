@@ -4,6 +4,7 @@ import { tuning } from '../tuning';
 import type { InvulnerableLook } from './play/shipView';
 import { ShardsGame } from './shardsGame';
 import type { GameSounds } from './sound/shardsSounds';
+import type { ThrustRamp } from './play/aimSteering';
 
 /** What the page decides for a new game, beyond the tuning file. */
 export interface ShardsSetup {
@@ -13,6 +14,8 @@ export interface ShardsSetup {
   /** How the ship shows it cannot be hurt. */
   readonly invulnerableLook: InvulnerableLook;
   readonly sounds?: GameSounds;
+  /** On a phone: thrust starts gently and builds, as a thumb cannot dab as lightly as a finger on a key. */
+  readonly thrustRamp?: ThrustRamp;
 }
 
 /** How each material's rocks are drawn, from the tuning file. Shared by the game and the home screen. */
@@ -54,6 +57,7 @@ export function makeShardsGame(kit: ScreenKit, controls: GameControls, setup: Sh
     bounds: { halfWidth: kit.width / 2, halfHeight: kit.height / 2 },
     noseDistance: tuning.ship.length * 0.5,
     steering: tuning.phone.stick,
+    ...(setup.thrustRamp ? { thrustRamp: setup.thrustRamp } : {}),
   }, {
     ship: {
       length: tuning.ship.length,

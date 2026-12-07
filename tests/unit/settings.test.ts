@@ -52,13 +52,13 @@ describe('Settings', () => {
     expect(new Settings(memoryStore('{"volume":"loud"}')).volume).toBe(7);
   });
 
-  it('remembers how the phone stick steers, aiming at first', () => {
+  it('remembers how the phone thrusts, with the button at first', () => {
     const store = memoryStore();
     const settings = new Settings(store);
-    expect(settings.stick).toBe('aim');
-    settings.setStick('turn');
-    expect(new Settings(store).stick).toBe('turn');
-    expect(new Settings(memoryStore('{"stick":"wobble"}')).stick).toBe('aim');
+    expect(settings.thrust).toBe('button');
+    settings.setThrust('stick');
+    expect(new Settings(store).thrust).toBe('stick');
+    expect(new Settings(memoryStore('{"thrust":"wobble"}')).thrust).toBe('button');
   });
 
   it('reads settings saved before music and volume existed', () => {

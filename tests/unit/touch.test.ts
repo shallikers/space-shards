@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Aim } from '../../src/core/input';
 import { PLAYFIELD_HEIGHT } from '../../src/core/stage';
-import { stickAim, stickZone } from '../../src/core/stick';
-import { steerByAim, steerByTurn } from '../../src/game/play/aimSteering';
+import { pushedFar, stickAim } from '../../src/core/stick';
+import { steerByAim, thrustPower } from '../../src/game/play/aimSteering';
 import { makeShardsGame } from '../../src/game/shardsSetup';
 import { layoutScreen } from '../../src/shell/frame/screenLayout';
 import { phoneAspect } from '../../src/shell/phone';
@@ -30,56 +30,87 @@ describe('the stick', () => {
   });
 });
 
-describe('the stick worked like the arrow keys', () => {
-  it('has a narrow thrust zone at the top, far out, and turns everywhere else', () => {
-    expect(stickZone({ x: 0.05, y: 0.1 }, steering)).toBe('rest');
-    expect(stickZone({ x: 0, y: 0.9 }, steering)).toBe('thrust');
-    // Up, but not far enough: resting, so a light thumb never thrusts, and a thumb on its way to thrust never turns.
-    expect(stickZone({ x: 0, y: steering.thrustShare - 0.05 }, steering)).toBe('rest');
-    expect(stickZone({ x: 0.1, y: 0.45 }, steering)).toBe('rest');
-    // Pulled down: resting, as there is no brake.
-    expect(stickZone({ x: 0.1, y: -0.9 }, steering)).toBe('rest');
-    // Far, but outside the cone either side of up.
-    const outside = ((steering.thrustDegrees + 5) * Math.PI) / 180;
-    expect(stickZone({ x: Math.sin(outside), y: Math.cos(outside) }, steering)).toBe('turn');
-    const inside = ((steering.thrustDegrees - 5) * Math.PI) / 180;
-    expect(stickZone({ x: Math.sin(inside), y: Math.cos(inside) }, steering)).toBe('thrust');
+describe('thrusting with the stick', () => {
+  it('thrusts only pushed to the edge, with the ship facing the way it is pushed', () => {
+    // The ship points up. Pushed up to the edge: thrust.
+    expect(steerByAim({ x: 0, y: 1 }, 0, steering, true).thrust).toBe(true);
+    // Pushed up, but not far enough: no thrust.
+    expect(steerByAim({ x: 0, y: steering.thrustShare - 0.05 }, 0, steering, true).thrust).toBe(false);
+    expect(pushedFar({ x: 0, y: steering.thrustShare }, steering.thrustShare)).toBe(true);
+    // Pushed hard to the right while pointing up: it turns first, without thrusting.
+    const right = steerByAim({ x: 1, y: 0 }, 0, steering, true);
+    expect(right).toEqual({ turn: 1, thrust: false });
+    // Once it faces within the lined-up angle of the push, it thrusts.
+    const nearly = -((steering.alignDegrees - 2) * Math.PI) / 180;
+    expect(steerByAim({ x: 0, y: 1 }, nearly, steering, true).thrust).toBe(true);
+    const notYet = ((steering.alignDegrees + 2) * Math.PI) / 180;
+    expect(steerByAim({ x: 0, y: 1 }, notYet, steering, true).thrust).toBe(false);
   });
 
-  it('turns at full speed, as the arrow keys do, and thrusts in the zone without turning', () => {
-    expect(steerByTurn({ x: 0.5, y: 0.2 }, steering)).toEqual({ turn: 1, thrust: false });
-    expect(steerByTurn({ x: -0.9, y: -0.3 }, steering)).toEqual({ turn: -1, thrust: false });
-    expect(steerByTurn({ x: 0.1, y: 1 }, steering)).toEqual({ turn: 0, thrust: true });
-    // Pulled straight down: nothing, as there is no brake on phones.
-    expect(steerByTurn({ x: 0, y: -1 }, steering)).toEqual({ turn: 0, thrust: false });
-    expect(steerByTurn({ x: 0.05, y: 0.05 }, steering)).toEqual({ turn: 0, thrust: false });
+  it('never thrusts when thrust is on the button', () => {
+    expect(steerByAim({ x: 0, y: 1 }, 0, steering, false).thrust).toBe(false);
+  });
+});
+
+describe('the phone easing into thrust', () => {
+  it('makes a short dab on the phone a smaller push than the same dab on a key, and a long hold the same top speed', () => {
+    const kit = {
+      font: new LetterFont({ ...tuning.frame.letters, height: 1 }),
+      bright: tuning.shell.bright,
+      dim: tuning.shell.dim,
+      width: PLAYFIELD_HEIGHT * tuning.screen.playAreaAspect,
+      height: PLAYFIELD_HEIGHT,
+    };
+    const step = 1 / 60;
+    const speedAfter = (holdSeconds: number, onPhone: boolean): number => {
+      let up = false;
+      const controls = { isHeld: (action: string) => up && action === 'up' };
+      const game = makeShardsGame(kit, controls, { seed: 7, celebrateSeconds: 2, invulnerableLook: 'glow', ...(onPhone ? { thrustRamp: phone.thrustRamp } : {}) });
+      for (let t = 0; t < 10 && game.round.state !== 'playing'; t += step) game.update(step);
+      up = true;
+      for (let t = 0; t < holdSeconds; t += step) {
+        game.round.invulnerableLeft = 100;
+        game.update(step);
+      }
+      const speed = Math.hypot(game.round.ship.vx, game.round.ship.vy);
+      game.dispose();
+      return speed;
+    };
+    expect(speedAfter(0.1, true)).toBeLessThan(speedAfter(0.1, false) * 0.5);
+    expect(speedAfter(3, true)).toBeCloseTo(speedAfter(3, false), 0);
+  });
+
+  const ramp = phone.thrustRamp;
+  it('starts gently and builds to full, so a dab gives a small push', () => {
+    expect(thrustPower(0, ramp)).toBeCloseTo(ramp.start);
+    expect(thrustPower(ramp.seconds / 2, ramp)).toBeCloseTo((ramp.start + 1) / 2);
+    expect(thrustPower(ramp.seconds, ramp)).toBe(1);
+    expect(thrustPower(ramp.seconds * 5, ramp)).toBe(1);
+    expect(thrustPower(1, { start: 0.3, seconds: 0 })).toBe(1);
   });
 });
 
 describe('the aiming stick', () => {
   it('does nothing while the thumb rests near the middle', () => {
-    expect(steerByAim({ x: 0.1, y: 0.05 }, 0, steering)).toEqual({ turn: 0, thrust: false });
+    expect(steerByAim({ x: 0.1, y: 0.05 }, 0, steering, true)).toEqual({ turn: 0, thrust: false });
   });
 
   it('turns the ship the short way round towards the stick', () => {
     // The ship points up. Stick to the right: turn clockwise, which is +1, as the right arrow does.
-    expect(steerByAim({ x: 0.4, y: 0 }, 0, steering).turn).toBe(1);
-    expect(steerByAim({ x: -0.4, y: 0 }, 0, steering).turn).toBe(-1);
+    expect(steerByAim({ x: 0.4, y: 0 }, 0, steering, false).turn).toBe(1);
+    expect(steerByAim({ x: -0.4, y: 0 }, 0, steering, false).turn).toBe(-1);
     // The ship points left (a quarter turn anticlockwise). Stick down-ish and right of straight down: the short way is anticlockwise.
-    expect(steerByAim({ x: 0.1, y: -0.4 }, Math.PI / 2, steering).turn).toBe(-1);
+    expect(steerByAim({ x: 0.1, y: -0.4 }, Math.PI / 2, steering, false).turn).toBe(-1);
   });
 
   it('eases off as the ship lines up, and stops when it points along the stick', () => {
-    const aligned = steerByAim({ x: 0, y: 0.4 }, 0, steering);
+    const aligned = steerByAim({ x: 0, y: 0.4 }, 0, steering, false);
     expect(Math.abs(aligned.turn)).toBeLessThan(1e-9);
-    const close = steerByAim({ x: 0, y: 0.4 }, (steering.easeDegrees / 2) * (Math.PI / 180), steering);
+    const close = steerByAim({ x: 0, y: 0.4 }, (steering.easeDegrees / 2) * (Math.PI / 180), steering, false);
     expect(close.turn).toBeCloseTo(0.5);
   });
 
-  it('never thrusts, however far it is pushed: a button does that', () => {
-    expect(steerByAim({ x: 0, y: 1 }, 0, steering).thrust).toBe(false);
-    expect(steerByAim({ x: 1, y: 0 }, 0, steering).thrust).toBe(false);
-  });
+
 
   it('flies the real ship round to the stick and holds it there, without wobbling past', () => {
     const kit = {

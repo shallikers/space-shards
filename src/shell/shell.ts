@@ -103,7 +103,7 @@ export interface ShellOptions {
   readonly credits: readonly CreditLine[];
   /** The game's controls, for the controls screen, and any tips shown below them. Worked out afresh each time it is shown, as they can depend on the settings. */
   readonly controls: () => readonly ControlLine[];
-  /** Whether OPTIONS offers the phone's stick style. */
+  /** Whether OPTIONS offers how the phone thrusts. */
   readonly stickSetting?: boolean;
   readonly tips: readonly string[];
   readonly version: string;

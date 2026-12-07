@@ -76,22 +76,22 @@ describe('SettingsList', () => {
 });
 
 describe('SettingsList on a phone', () => {
-  it('offers the stick style after the sound settings, and switches it', () => {
+  it('offers how the phone thrusts after the sound settings, and switches it', () => {
     const settings = new Settings(memoryStore());
     const list = new SettingsList<'back'>(kit, tuning.shell.menu, settings, { after: [{ id: 'back', label: 'BACK' }], stick: true });
     for (let i = 0; i < 3; i++) list.onAction('down');
-    expect(list.selected).toBe('stick');
+    expect(list.selected).toBe('thrust');
     expect(list.onAction('select')).toBeNull();
-    expect(settings.stick).toBe('turn');
-    expect(list.selected).toBe('stick');
+    expect(settings.thrust).toBe('stick');
+    expect(list.selected).toBe('thrust');
     list.onAction('select');
-    expect(settings.stick).toBe('aim');
+    expect(settings.thrust).toBe('button');
     list.onAction('down');
     expect(list.onAction('select')).toBe('back');
     list.dispose();
   });
 
-  it('leaves the stick out on a desktop', () => {
+  it('leaves it out on a desktop', () => {
     const settings = new Settings(memoryStore());
     const list = new SettingsList<'back'>(kit, tuning.shell.menu, settings, { after: [{ id: 'back', label: 'BACK' }] });
     for (let i = 0; i < 3; i++) list.onAction('down');
