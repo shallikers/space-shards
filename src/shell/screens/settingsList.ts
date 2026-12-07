@@ -52,6 +52,11 @@ export class SettingsList<Extra extends string> {
     return this.#list.model.selected;
   }
 
+  /** How far above its middle the list's top item reaches. */
+  get top(): number {
+    return this.#list.top;
+  }
+
   /** The list, rebuilt when a setting's words change, keeping the same item chosen. */
   #makeList(chosen: number): SelectableList<Extra | SettingId> {
     const settings = this.#settings;

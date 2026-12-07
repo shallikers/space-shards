@@ -1,7 +1,7 @@
 import { Group } from 'three';
 import { MenuModel } from '../menu/menuModel';
 import { TextView } from '../text/textView';
-import { ButtonPlate, type ButtonLook } from './buttonPlate';
+import { ButtonPlate, buttonReach, type ButtonLook } from './buttonPlate';
 import type { PlayAreaPoint, ScreenKit } from './screen';
 
 /** How a selectable list looks and moves. Set from the tuning file. */
@@ -84,6 +84,13 @@ export class SelectableList<Id extends string> {
       view.object.scale.setScalar(itemHeight * pulse);
     });
     this.#shown = chosen;
+  }
+
+  /** How far above the list's middle its top item reaches: the top of its button, or of its letters. */
+  get top(): number {
+    const first = ((this.#views.length - 1) * this.#look.itemSpacing) / 2;
+    const buttons = this.#look.buttons;
+    return first + (buttons ? buttonReach(this.#look.itemSpacing * buttons.height, buttons) : this.#look.itemHeight / 2);
   }
 
   /** The item under a point, or null. Points are in the list's parent's units. */

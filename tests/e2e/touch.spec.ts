@@ -153,8 +153,9 @@ test('on a phone, OPTIONS switches how the phone thrusts', async ({ page }) => {
   await page.mouse.click(play.x + play.width / 2, play.y + play.height / 2);
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'options');
   await page.waitForTimeout(600);
-  // THRUST is the fourth of five items: SOUND, MUSIC, VOLUME, THRUST, BACK.
-  await page.mouse.click(play.x + play.width / 2, play.y + play.height * (0.5 + 2.8 / 20));
+  // THRUST is the fourth of five items: SOUND, MUSIC, VOLUME, THRUST, BACK. The list sits below the middle, clear of the heading.
+  const listMiddle = await page.evaluate(() => ((window as DebugWindow).spaceShards!.shell.screen as unknown as { gap: { listMiddle: number } }).gap.listMiddle);
+  await page.mouse.click(play.x + play.width / 2, play.y + play.height * (0.5 + (2.8 - listMiddle) / 20));
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('space-shards.settings') ?? '{}').thrust)).toBe('stick');
   await page.screenshot({ path: 'screenshots/phone-options.png' });
