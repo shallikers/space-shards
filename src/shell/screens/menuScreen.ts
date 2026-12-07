@@ -4,14 +4,14 @@ import { Signal } from '../../core/signal';
 import { SelectableList, type ListLook } from './selectableList';
 import type { PlayAreaPoint, Screen, ScreenKit } from './screen';
 
-export type MenuChoice = 'start' | 'scores' | 'options' | 'credits' | 'exit';
+export type MenuChoice = 'start' | 'scores' | 'options' | 'controls' | 'credits';
 
 const ITEMS: readonly { id: MenuChoice; label: string }[] = [
   { id: 'start', label: 'START' },
   { id: 'scores', label: 'HIGH SCORES' },
   { id: 'options', label: 'OPTIONS' },
+  { id: 'controls', label: 'CONTROLS' },
   { id: 'credits', label: 'CREDITS' },
-  { id: 'exit', label: 'EXIT' },
 ];
 
 /** The main menu. It emits `chosen` when the player picks an item. */

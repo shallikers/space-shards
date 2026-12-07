@@ -1,7 +1,9 @@
+import { bumpRocks } from './rockBumps';
 import { Signal } from '../../core/signal';
 import { SeededRandom } from '../../core/random';
 import { Bullets, type BulletSettings } from './bullets';
 import { Rock, type RockMaterial, type RockSettings, type RockShapeSettings } from './rock';
+import { Saucer, type SaucerSettings } from './saucer';
 import { Ship, type ShipControls, type ShipSettings } from './ship';
 import type { PlayBounds } from './wrap';
 
@@ -10,8 +12,13 @@ export interface RoundSettings {
   readonly firstLevelRocks: number;
   /** For play-testing: every level starts with at least one rock of each material, if it has enough rocks. */
   readonly everyMaterial: boolean;
-  readonly extraRocksPerLevel: number;
+  /** One extra rock at the start of every this many levels. */
+  readonly levelsPerExtraRock: number;
   readonly mostRocks: number;
+  /** How fast rocks drift on the first level, as a share of their full speed. */
+  readonly firstLevelPace: number;
+  /** The level on which rocks reach full speed. The pace grows evenly until then. */
+  readonly fullPaceLevel: number;
   readonly levelPauseSeconds: number;
   readonly launchSeconds: number;
   readonly arriveSeconds: number;
@@ -26,6 +33,8 @@ export interface RoundSettings {
   readonly respawnSeconds: number;
   readonly safeDistance: number;
   readonly clearPush: number;
+  /** A rock wholly out of sight for this long, in seconds, is steered back onto the screen. */
+  readonly lostRockSeconds: number;
   readonly extraLifeEvery: number;
   readonly gameOverSeconds: number;
 }
@@ -37,6 +46,7 @@ export interface RoundOptions {
   readonly bullets: BulletSettings;
   readonly rocks: RockSettings;
   readonly shape: RockShapeSettings;
+  readonly saucers: SaucerSettings;
   readonly round: RoundSettings;
   /** How long the ship cannot be hurt after it arrives, in seconds. */
   readonly invulnerableSeconds: number;
@@ -145,6 +155,12 @@ export class Round {
   /** Two rocks bumped into each other and bounced apart. Strength is how fast they were closing, in units per second. */
   readonly rocksBumped = new Signal<{ readonly a: Rock; readonly b: Rock; readonly strength: number }>();
   readonly shipFired = new Signal();
+  /** A flying saucer came. */
+  readonly saucerArrived = new Signal<Saucer>();
+  /** The saucer was shot down, or rammed by the ship. */
+  readonly saucerDestroyed = new Signal<Saucer>();
+  /** The saucer left without being hit. */
+  readonly saucerLeft = new Signal<Saucer>();
   readonly shipDestroyed = new Signal<ShipLoss>();
   /** A ship leaves the lives counter for the play area. The payload is how long that flight takes. */
   readonly shipLaunched = new Signal<ShipFlight>();
@@ -158,6 +174,8 @@ export class Round {
   readonly ship: Ship;
   readonly bullets: Bullets;
   readonly rocks: Rock[] = [];
+  /** The flying saucer on screen, if there is one. */
+  saucer: Saucer | undefined;
   score = 0;
   /** Ships left, including one in flight or in play. */
   lives: number;
@@ -169,6 +187,10 @@ export class Round {
   readonly #options: RoundOptions;
   readonly #random: SeededRandom;
   #timer = 0;
+  /** How long each rock has been wholly out of sight, in seconds. */
+  readonly #lostFor = new Map<Rock, number>();
+  /** Seconds of play before the next saucer comes. */
+  #saucerWait: number;
   #flight = { fromX: 0, fromY: 0, fromAngle: 0 };
 
   constructor(seed: number, options: RoundOptions) {
@@ -177,6 +199,7 @@ export class Round {
     this.ship = new Ship(options.ship, options.bounds);
     this.bullets = new Bullets(options.bullets, options.bounds);
     this.lives = options.startingLives;
+    this.#saucerWait = this.#saucerGap();
   }
 
   /** Whether the ship is on screen: flying in, in play, or flying its celebration lap. */
@@ -238,10 +261,14 @@ export class Round {
     }
     this.bullets.update(seconds);
     for (const rock of this.rocks) rock.update(seconds);
+    this.#findLostRocks(seconds);
+    this.#flySaucer(seconds);
     if (this.state === 'exploding' || this.state === 'launching' || this.state === 'arriving') this.#clearTheMiddle(seconds);
     this.#rocksMeetRocks();
     this.#bulletsMeetRocks();
+    this.#bulletsMeetSaucer();
     if (this.state === 'playing' && this.invulnerableLeft === 0) this.#shipMeetsRocks();
+    if (this.state === 'playing' && this.invulnerableLeft === 0) this.#shipMeetsSaucer();
     this.#advance(seconds);
   }
 
@@ -395,7 +422,8 @@ export class Round {
 
   #startLevel(): void {
     const round = this.#options.round;
-    const count = Math.min(round.firstLevelRocks + (this.level - 1) * round.extraRocksPerLevel, round.mostRocks);
+    const extra = Math.floor((this.level - 1) / Math.max(1, round.levelsPerExtraRock));
+    const count = Math.min(round.firstLevelRocks + extra, round.mostRocks);
     for (const material of this.#levelMaterials(count)) this.#addRock(this.#newLargeRock(material));
     if (this.state === 'celebrating' && this.level === 1) this.#launch();
   }
@@ -405,39 +433,84 @@ export class Round {
    * near the middle, so it comes fully onto the screen. Rocks never start at
    * the top right corner, where the ship comes in.
    */
-  /** The materials for a level's rocks, each picked by how common it is. */
+  /**
+   * How common each material is on this level. A material is absent before
+   * its first level, then its share grows to full over its growing levels.
+   */
+  levelShares(level: number): Record<RockMaterial, number> {
+    const materials = this.#options.rocks.materials;
+    const shares = { slate: 0, grey: 0, iron: 0 };
+    for (const name of Object.keys(materials) as RockMaterial[]) {
+      const { share, fromLevel, growLevels } = materials[name];
+      const grown = Math.min(1, (level - fromLevel + 1) / Math.max(1, growLevels));
+      shares[name] = level < fromLevel ? 0 : share * grown;
+    }
+    return shares;
+  }
+
+  /**
+   * The materials for a level's rocks. A material arriving on this level
+   * comes first, so the player always meets it. The rest are each picked by
+   * how common they are on this level.
+   */
   #levelMaterials(count: number): RockMaterial[] {
     const materials = this.#options.rocks.materials;
     const names = Object.keys(materials) as RockMaterial[];
-    const total = names.reduce((sum, name) => sum + materials[name].share, 0);
+    const shares = this.levelShares(this.level);
+    const total = names.reduce((sum, name) => sum + shares[name], 0);
     const pick = (): RockMaterial => {
       let roll = this.#random.range(0, total);
       for (const name of names) {
-        roll -= materials[name].share;
+        roll -= shares[name];
         if (roll < 0) return name;
       }
-      return names[names.length - 1] ?? 'grey';
+      return 'grey';
     };
-    // For play-testing, one of each material first, then the rest picked as usual.
-    const each = this.#options.round.everyMaterial && count >= names.length ? names : [];
-    return [...each, ...Array.from({ length: count - each.length }, pick)];
+    // For play-testing, one of each material first.
+    const arriving = this.#options.round.everyMaterial ? names : names.filter((name) => materials[name].fromLevel === this.level);
+    const first = arriving.slice(0, count);
+    return [...first, ...Array.from({ length: count - first.length }, pick)];
+  }
+
+  /**
+   * How fast rocks drift on a level, as a share of their full speed: gentle
+   * on the first level, growing evenly to full by the full-pace level.
+   */
+  levelPace(level: number): number {
+    const { firstLevelPace, fullPaceLevel } = this.#options.round;
+    if (level >= fullPaceLevel) return 1;
+    const grown = (level - 1) / Math.max(1, fullPaceLevel - 1);
+    return firstLevelPace + (1 - firstLevelPace) * Math.max(0, grown);
+  }
+
+  /** The rocks' settings for this level: their drift speeds scaled by the level's pace. Their pieces inherit them. */
+  #levelRockSettings(): RockSettings {
+    const rocks = this.#options.rocks;
+    const pace = this.levelPace(this.level);
+    return pace === 1 ? rocks : { ...rocks, driftSpeed: rocks.driftSpeed.map((speed) => speed * pace) };
   }
 
   #newLargeRock(material: RockMaterial): Rock {
-    const { bounds, rocks, shape } = this.#options;
+    const { bounds, shape } = this.#options;
+    const rocks = this.#levelRockSettings();
     const random = this.#random;
     const radius = rocks.radius[0] ?? 2;
-    const outside = radius * 1.8;
+    let outside = radius * 1.8;
     let x = 0;
     let y = 0;
-    for (let tries = 0; tries < 20; tries++) {
+    // If every try fails, the last place tried is used. With at most eleven rocks, and the distance growing, that is very unlikely.
+    for (let tries = 0; tries < 80; tries++) {
+      // If the edges are crowded, start further out: the rock just takes a little longer to arrive.
+      if (tries > 0 && tries % 20 === 0) outside += radius * 2;
       // A side, then a place along it, just beyond the edge.
       const side = random.int(0, 3);
       const along = random.range(-0.8, 0.8);
       x = side === 0 ? -bounds.halfWidth - outside : side === 1 ? bounds.halfWidth + outside : along * bounds.halfWidth;
       y = side === 2 ? -bounds.halfHeight - outside : side === 3 ? bounds.halfHeight + outside : along * bounds.halfHeight;
+      // Away from where the ship comes in, and clear of the rocks already placed, so none start overlapped.
       const gate = this.gate;
-      if (Math.hypot(x - gate.x, y - gate.y) > bounds.halfHeight) break;
+      const clear = this.rocks.every((other) => Math.hypot(other.x - x, other.y - y) > other.reach + radius * 1.5);
+      if (Math.hypot(x - gate.x, y - gate.y) > bounds.halfHeight && clear) break;
     }
     // Aim at a point near the middle.
     const aimX = random.range(-0.5, 0.5) * bounds.halfWidth;
@@ -504,40 +577,9 @@ export class Round {
     }
   }
 
-  /**
-   * Rocks that bump into each other bounce apart, as snooker balls do, with
-   * heavier rocks pushed less. A rock's weight goes with its volume. Rocks
-   * still drifting in from outside pass through, so a new level's rocks can
-   * all find their way onto the screen.
-   */
+  /** Rocks that meet bounce apart; see bumpRocks. Each bump is signalled, for its sound. */
   #rocksMeetRocks(): void {
-    const rocks = this.rocks;
-    const bounce = this.#options.rocks.bounce;
-    for (let i = 0; i < rocks.length; i++) {
-      const a = rocks[i];
-      if (!a || a.entering) continue;
-      for (let j = i + 1; j < rocks.length; j++) {
-        const b = rocks[j];
-        if (!b || b.entering) continue;
-        const offset = a.offsetTo(b.x, b.y);
-        const distance = Math.hypot(offset.x, offset.y);
-        if (distance === 0 || distance > a.reach + b.reach) continue;
-        const nx = offset.x / distance;
-        const ny = offset.y / distance;
-        if (distance >= a.outlineReach(nx, ny) + b.outlineReach(-nx, -ny)) continue;
-        // Only rocks moving together bounce. Rocks already moving apart, such as fresh pieces, are left alone.
-        const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-        if (closing <= 0) continue;
-        const massA = a.radius ** 3;
-        const massB = b.radius ** 3;
-        const push = ((1 + bounce) * closing) / (massA + massB);
-        a.vx -= push * massB * nx;
-        a.vy -= push * massB * ny;
-        b.vx += push * massA * nx;
-        b.vy += push * massA * ny;
-        this.rocksBumped.emit({ a, b, strength: closing });
-      }
-    }
+    for (const bump of bumpRocks(this.rocks, this.#options.rocks.bounce)) this.rocksBumped.emit(bump);
   }
 
   #shipMeetsRocks(): void {
@@ -552,6 +594,12 @@ export class Round {
     const offset = rock.offsetTo(ship.x, ship.y);
     const distance = Math.hypot(offset.x, offset.y) || 1;
     this.#breakRock(rock, -offset.x / distance, -offset.y / distance);
+    this.#loseShip();
+  }
+
+  /** The ship is destroyed: one life fewer, then the next ship, or GAME OVER. */
+  #loseShip(): void {
+    const ship = this.ship;
     this.shipDestroyed.emit({ x: ship.x, y: ship.y, vx: ship.vx, vy: ship.vy });
     this.lives -= 1;
     if (this.lives <= 0) {
@@ -560,6 +608,73 @@ export class Round {
     } else {
       this.#enter('exploding');
     }
+  }
+
+  /** The wait before the next saucer, picked from the tuning range. */
+  #saucerGap(): number {
+    const { fewest, most } = this.#options.saucers.gapSeconds;
+    return this.#random.range(fewest, most);
+  }
+
+  /**
+   * Saucers visit from their first level on, one at a time, while the player
+   * has the ship and rocks remain. The wait counts only during play. A saucer
+   * leaves at once when the level is cleared or the game is over, so it never
+   * flies over the celebration lap or GAME OVER.
+   */
+  #flySaucer(seconds: number): void {
+    const settings = this.#options.saucers;
+    const saucer = this.saucer;
+    if (saucer) {
+      // It steers clear of the ship while the ship is in play.
+      saucer.update(seconds, this.state === 'playing' || this.state === 'arriving' ? this.ship : undefined);
+      if (this.state === 'gameOver' || this.state === 'ended' || this.rocks.length === 0) saucer.active = false;
+      if (!saucer.active) {
+        this.saucer = undefined;
+        this.saucerLeft.emit(saucer);
+      }
+      return;
+    }
+    if (this.state !== 'playing' || this.level < settings.fromLevel || this.rocks.length === 0) return;
+    this.#saucerWait -= seconds;
+    if (this.#saucerWait > 0) return;
+    this.#saucerWait = this.#saucerGap();
+    this.saucer = new Saucer(settings, this.#options.bounds, this.#random);
+    this.saucerArrived.emit(this.saucer);
+  }
+
+  #destroySaucer(saucer: Saucer): void {
+    saucer.active = false;
+    this.saucer = undefined;
+    this.saucerDestroyed.emit(saucer);
+  }
+
+  #bulletsMeetSaucer(): void {
+    const saucer = this.saucer;
+    if (!saucer) return;
+    const bullet = this.bullets.all.find((b) => b.active && saucer.touches(b.x, b.y));
+    if (!bullet) return;
+    bullet.active = false;
+    this.#destroySaucer(saucer);
+    this.#addScore(this.#options.saucers.score);
+  }
+
+  /**
+   * The ship meeting the saucer destroys both, and the saucer still scores.
+   * The saucer steers clear of the ship if it can, so this mostly happens
+   * when the player flies at it.
+   */
+  #shipMeetsSaucer(): void {
+    const saucer = this.saucer;
+    if (!saucer) return;
+    const ship = this.ship;
+    const cos = Math.cos(ship.angle);
+    const sin = Math.sin(ship.angle);
+    const hit = this.#options.ship.hitPoints.some(([x, y]) => saucer.touches(ship.x + x * cos - y * sin, ship.y + x * sin + y * cos));
+    if (!hit) return;
+    this.#destroySaucer(saucer);
+    this.#addScore(this.#options.saucers.score);
+    this.#loseShip();
   }
 
   /** Push rocks near the middle away, so the next ship has a safe space to arrive in. */
@@ -573,6 +688,38 @@ export class Round {
       rock.vx += away.x * clearPush * seconds;
       rock.vy += away.y * clearPush * seconds;
     }
+  }
+
+  /**
+   * A safety net, so a level can always be finished, behind the rule that
+   * rocks drifting in always head for the screen (see Rock.update). A rock
+   * whose position has gone wrong is removed, and a rock that has been wholly
+   * out of sight for a while is steered back towards the middle.
+   */
+  #findLostRocks(seconds: number): void {
+    const { halfWidth, halfHeight } = this.#options.bounds;
+    for (const rock of [...this.rocks]) {
+      if (![rock.x, rock.y, rock.vx, rock.vy].every(Number.isFinite)) {
+        // Removed quietly: there is nowhere sensible to show dust.
+        this.#lostFor.delete(rock);
+        this.#removeRock(rock);
+        continue;
+      }
+      const hidden = Math.abs(rock.x) - rock.radius >= halfWidth || Math.abs(rock.y) - rock.radius >= halfHeight;
+      const lost = hidden ? (this.#lostFor.get(rock) ?? 0) + seconds : 0;
+      this.#lostFor.set(rock, lost);
+      if (lost < this.#options.round.lostRockSeconds) continue;
+      // Towards somewhere near the middle, as a new level's rocks are aimed, at its drift speed or more.
+      const aimX = this.#random.range(-0.5, 0.5) * halfWidth;
+      const aimY = this.#random.range(-0.5, 0.5) * halfHeight;
+      const distance = Math.hypot(aimX - rock.x, aimY - rock.y) || 1;
+      const speed = Math.max(rock.speed, this.#levelRockSettings().driftSpeed[rock.size] ?? 0);
+      rock.vx = ((aimX - rock.x) / distance) * speed;
+      rock.vy = ((aimY - rock.y) / distance) * speed;
+      rock.entering = true;
+      this.#lostFor.set(rock, 0);
+    }
+    for (const rock of this.#lostFor.keys()) if (!this.rocks.includes(rock)) this.#lostFor.delete(rock);
   }
 
   /** Whether no rock is near the middle, where the ship arrives. */
@@ -592,6 +739,9 @@ export class Round {
     this.rockBurst.clear();
     this.rockCrumbled.clear();
     this.rocksBumped.clear();
+    this.saucerArrived.clear();
+    this.saucerDestroyed.clear();
+    this.saucerLeft.clear();
     this.shipFired.clear();
     this.shipDestroyed.clear();
     this.gameOver.clear();
