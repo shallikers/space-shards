@@ -51,6 +51,13 @@ export interface FrameArtSettings {
   readonly leftWord: string;
   readonly rightWord: string;
   readonly screen: ScreenSettings;
+  /**
+   * Where the words stand across their side panels. Left out, they stand in
+   * the middle of each panel. Given, each letter's middle stands this far
+   * from the play area's edge, in frame units, so the words hug the play
+   * area and the outer part of each panel is left clear, as on a phone.
+   */
+  readonly wordInset?: number;
   readonly letters: LetterLook & FrameLetterMotion & {
     /** The pause between one letter starting to fly in and the next, in seconds. */
     readonly flyInStagger: number;
@@ -134,6 +141,8 @@ export interface FrameArtSettings {
     readonly levelLabel: string;
     /** How many digits the level shows. */
     readonly levelDigits: number;
+    /** Shown in place of the level while the game is paused. */
+    readonly pausedLabel: string;
     /** Height of the score's letters, in frame units. */
     readonly height: number;
     /** How much the numbers and labels light themselves, from 0 to 1. */
@@ -266,6 +275,8 @@ export class FrameArt {
   readonly #score: Counter;
   readonly #highScore: Counter;
   readonly #level: Counter;
+  /** The word shown in place of the level while the game is paused. */
+  readonly #paused: TextView;
   /** The icons in the lives counter, in order from left to right. */
   #lifeIcons: LifeSlot[] = [];
   /** Icons flying from the counter to the play area, about to leave the frame. */
@@ -324,6 +335,11 @@ export class FrameArt {
     // The level at the top left, the high score in the centre and the score at the right, each a label and its number wheels.
     const { score } = settings;
     this.#level = this.#makeCounter(score.levelLabel, score.levelDigits, 'left');
+    this.#paused = new TextView(this.#cornerFont, score.pausedLabel, { face: settings.letters.faceColour, edge: settings.letters.edgeColour, glow: score.glow }, 'left');
+    this.#paused.object.position.copy(this.#level.text.object.position);
+    this.#paused.object.scale.setScalar(score.height);
+    this.#paused.object.visible = false;
+    this.#scene.add(this.#paused.object);
     this.#highScore = this.#makeCounter(score.highLabel, score.digits, 'centre');
     this.#score = this.#makeCounter(score.label, score.digits, 'right');
   }
@@ -539,6 +555,13 @@ export class FrameArt {
     this.#level.drums.update();
   }
 
+  /** Show PAUSED in place of the level while the game is paused, and the level again after. */
+  setPaused(on: boolean): void {
+    this.#paused.object.visible = on;
+    this.#level.text.object.visible = !on;
+    this.#level.drums.object.visible = !on;
+  }
+
   /** Fly every letter in from the nearest side edge of the screen, one after another. */
   flyIn(): void {
     const offLeft = -this.#width / 2 - this.#settings.letters.height;
@@ -626,6 +649,7 @@ export class FrameArt {
       counter.drums.dispose();
       counter.text.dispose();
     }
+    this.#paused.dispose();
     this.#cornerFont.dispose();
     this.#timer.dispose();
     this.#renderer.dispose();
@@ -669,7 +693,9 @@ export class FrameArt {
   #makeWord(word: string, column: Rect, seed: number, facing: 1 | -1): FrameLetter[] {
     const { height } = this.#settings.letters;
     const letters = [...word];
-    const centreX = column.x + column.width / 2;
+    const inset = this.#settings.wordInset;
+    // facing is 1 for the left word, whose panel's inner edge is its right-hand side.
+    const centreX = inset === undefined ? column.x + column.width / 2 : facing === 1 ? column.x + column.width - inset : column.x + inset;
     const top = column.y + height / 2;
     const step = letters.length > 1 ? (column.height - height) / (letters.length - 1) : 0;
     return letters.map((char, i) => {
