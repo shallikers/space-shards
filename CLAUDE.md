@@ -40,7 +40,7 @@ Steve judges what the game does. The reviewer and the automated tests judge the 
 Steve decides:
 - which game is made, its scope and what is in each version
 - the look and feel: style, models, colours and sound
-- whether a change is accepted, by merging its pull request
+- whether a change is accepted, by merging its pull request, or by asking Claude to merge it
 - anything published outside this repository, such as a release on itch.io (issues, branches and pull requests in this repository are public, and are allowed)
 - anything that costs money
 
@@ -59,7 +59,9 @@ At autonomy level 2 and above, Claude does these without asking, and reports the
 
 Claude never does these. Only Steve can change this rule, by approving a change to this file:
 - push to the main branch directly
-- merge a pull request
+- merge a pull request on its own judgement
+
+Claude merges a pull request only when Steve asks in the conversation, naming the pull requests. Before each merge, Claude checks that the pull request meets the definition of done, and that any automated checks GitHub runs on it pass. Claude tells Steve each merge as it is made.
 
 Claude asks Steve first before it does any of these:
 - delete files, branches, issues or repository settings that the issue does not ask to remove
@@ -75,11 +77,11 @@ Claude asks Steve first before it does any of these:
 4. **Pull request.** Claude opens a pull request in the format set out below.
 5. **Automated checks.** GitHub builds the game and runs the tests independently of Claude.
 6. **Review.** The reviewer checks the pull request. Claude fixes each finding or explains why not. Then Steve plays the preview and reads the summary.
-7. **Merge and publish.** Steve merges. The live build updates automatically.
+7. **Merge and publish.** Steve merges, or asks Claude to. The live build updates automatically.
 
-Main is protected on GitHub. Direct pushes, force pushes and deletion are refused. Every change reaches main through a pull request that Steve merges.
+Main is protected on GitHub. Direct pushes, force pushes and deletion are refused. Every change reaches main through a pull request that Steve merges or asks Claude to merge.
 
-GitHub cannot require Steve's approval on the pull request, because Claude pushes with Steve's GitHub account and nobody can approve their own pull request. So Steve pressing merge is the approval, and Claude never merges.
+GitHub cannot require Steve's approval on the pull request, because Claude pushes with Steve's GitHub account and nobody can approve their own pull request. So Steve pressing merge, or asking Claude to merge a named pull request, is the approval. Claude never merges without that request.
 
 ## Definition of Done
 
