@@ -110,6 +110,25 @@ describe('SettingsList on a phone', () => {
     screen.dispose();
   });
 
+  it('fits the phone pause menu, with how the phone thrusts, inside the play area', () => {
+    const settings = new Settings(memoryStore());
+    const look = { ...tuning.shell.menu, ...tuning.phone.menu, buttons: tuning.phone.buttons };
+    const list = new SettingsList<'carry on' | 'quit'>(kit, look, settings, {
+      before: [{ id: 'carry on', label: 'CARRY ON' }],
+      after: [{ id: 'quit', label: 'QUIT' }],
+      stick: true,
+    });
+    // Six buttons, centred: the top one's edge and the bottom one's stay inside the play area.
+    expect(list.top).toBeLessThan(kit.height / 2);
+    for (let i = 0; i < 4; i++) list.onAction('down');
+    expect(list.selected).toBe('thrust');
+    expect(list.onAction('select')).toBeNull();
+    expect(settings.thrust).toBe('stick');
+    list.onAction('down');
+    expect(list.onAction('select')).toBe('quit');
+    list.dispose();
+  });
+
   it('leaves the desktop OPTIONS where it was', () => {
     const settings = new Settings(memoryStore());
     const screen = new OptionsScreen(kit, { ...tuning.shell.menu, headingHeight: tuning.shell.headingHeight }, settings);
