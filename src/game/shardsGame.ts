@@ -15,7 +15,7 @@ import type { Rock, RockMaterial } from './play/rock';
 import { RockView } from './play/rockView';
 import { Morse } from './play/morse';
 import type { Saucer } from './play/saucer';
-import { SaucerView, type SaucerLook } from './play/saucerView';
+import { SAUCER_ABOVE_ROCKS, SaucerView, type SaucerLook } from './play/saucerView';
 import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
 import { ShipModel, type ShipColours } from './ship/shipModel';
@@ -106,6 +106,8 @@ export class ShardsGame implements GameScene {
   #points: { view: TextView; until: number }[] = [];
   readonly #halfWidth: number;
   #started = false;
+  /** While paused, nothing moves. The shell shows the pause menu. */
+  #paused = false;
 
   constructor(kit: ScreenKit, controls: HeldActions, seed: number, options: RoundOptions, look: ShardsLook, sounds: GameSounds = SILENT) {
     this.#kit = kit;
@@ -185,7 +187,8 @@ export class ShardsGame implements GameScene {
     });
     round.saucerArrived.connect((saucer) => {
       const view = new SaucerView(saucer, this.#look.saucer);
-      view.object.position.z = ABOVE_ROCKS;
+      // In front of the rocks, never through them.
+      view.object.position.z = SAUCER_ABOVE_ROCKS;
       this.object.add(view.object);
       this.#saucer = { view, saucer, morse: new Morse(this.#look.saucer.morse, this.#look.saucer.morseUnit) };
     });
@@ -267,6 +270,7 @@ export class ShardsGame implements GameScene {
       this.#started = true;
       this.round.start();
     }
+    if (this.#paused) return;
     this.#clock += seconds;
     const held = this.#controls;
     const round = this.round;
@@ -305,15 +309,37 @@ export class ShardsGame implements GameScene {
     shown.view.update(shown.morse.isOn);
   }
 
+  /** Whether the game is paused. */
+  get isPaused(): boolean {
+    return this.#paused;
+  }
+
+  /** A ship mid-way from the lives counter cannot be paused, as the frame flies that part on its own clock. */
+  /** A ship still flying in cannot be paused, and there is nothing to pause once the game is over. */
+  get canPause(): boolean {
+    const state = this.round.state;
+    return state !== 'launching' && state !== 'gameOver' && state !== 'ended';
+  }
+
+  /** Hold everything still, or carry on. The shell shows the pause menu, so a message such as the level number hides behind it. */
+  setPaused(on: boolean): void {
+    this.#paused = on;
+    if (this.#message) this.#message.object.visible = !on;
+  }
+
+  quit(): void {
+    this.round.quit();
+  }
+
+  /** Space and Return fire. Escape is the shell's: it pauses. */
   onAction(action: Action): void {
-    if (action === 'select') this.round.fire();
-    else if (action === 'back') this.round.quit();
+    if ((action === 'select' || action === 'confirm') && !this.#paused) this.round.fire();
   }
 
   onPointerMove(): void {}
 
   onPointerPress(): void {
-    this.round.fire();
+    if (!this.#paused) this.round.fire();
   }
 
   dispose(): void {

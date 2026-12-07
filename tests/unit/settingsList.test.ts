@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { PLAYFIELD_HEIGHT } from '../../src/core/stage';
+import { ControlsScreen } from '../../src/shell/screens/controlsScreen';
+import { SettingsList } from '../../src/shell/screens/settingsList';
+import { LOUDEST, Settings } from '../../src/shell/settings';
+import { LetterFont } from '../../src/shell/text/letterFont';
+import { textWidth } from '../../src/shell/text/textView';
+import { tuning } from '../../src/tuning';
+
+const kit = {
+  font: new LetterFont({ ...tuning.frame.letters, height: 1 }),
+  bright: tuning.shell.bright,
+  dim: tuning.shell.dim,
+  width: PLAYFIELD_HEIGHT * tuning.screen.playAreaAspect,
+  height: PLAYFIELD_HEIGHT,
+};
+
+function memoryStore() {
+  return { text: null as string | null, load() { return this.text; }, save(next: string) { this.text = next; } };
+}
+
+/** The pause menu's list: CARRY ON, the three sound settings, then QUIT. */
+function pauseList(volume = 7): { list: SettingsList<'carry' | 'quit'>; settings: Settings } {
+  const settings = new Settings(memoryStore(), volume);
+  const list = new SettingsList<'carry' | 'quit'>(kit, tuning.shell.menu, settings, {
+    before: [{ id: 'carry', label: 'CARRY ON' }],
+    after: [{ id: 'quit', label: 'QUIT' }],
+  });
+  return { list, settings };
+}
+
+describe('SettingsList', () => {
+  it('starts on the first item, and hands back the items that are not settings', () => {
+    const { list } = pauseList();
+    expect(list.selected).toBe('carry');
+    expect(list.onAction('confirm')).toBe('carry');
+    for (let i = 0; i < 4; i++) list.onAction('down');
+    expect(list.selected).toBe('quit');
+    expect(list.onAction('select')).toBe('quit');
+  });
+
+  it('switches sound and music, and keeps the same item chosen', () => {
+    const { list, settings } = pauseList();
+    list.onAction('down');
+    expect(list.onAction('select')).toBeNull();
+    expect(settings.soundOn).toBe(false);
+    expect(list.selected).toBe('sound');
+    list.onAction('down');
+    list.onAction('select');
+    expect(settings.musicOn).toBe(false);
+    expect(list.selected).toBe('music');
+  });
+
+  it('turns the volume down and up with left and right, only on VOLUME', () => {
+    const { list, settings } = pauseList();
+    list.onAction('left');
+    expect(settings.volume).toBe(7);
+    for (let i = 0; i < 3; i++) list.onAction('down');
+    expect(list.selected).toBe('volume');
+    list.onAction('left');
+    expect(settings.volume).toBe(6);
+    list.onAction('right');
+    list.onAction('right');
+    expect(settings.volume).toBe(8);
+  });
+
+  it('steps the volume up when VOLUME is chosen, round to silent after the loudest', () => {
+    const { list, settings } = pauseList(LOUDEST - 1);
+    for (let i = 0; i < 3; i++) list.onAction('down');
+    list.onAction('select');
+    expect(settings.volume).toBe(LOUDEST);
+    list.onAction('select');
+    expect(settings.volume).toBe(0);
+    list.dispose();
+  });
+});
+
+describe('ControlsScreen', () => {
+  const look = { ...tuning.shell.controls, headingHeight: tuning.shell.headingHeight, menu: tuning.shell.menu };
+  const lines = [{ keys: 'LEFT RIGHT', does: 'TURN' }, { keys: 'SPACE', does: 'FIRE' }];
+
+  it('goes back with Escape', () => {
+    const screen = new ControlsScreen(kit, look, lines, ['A TIP']);
+    let back = 0;
+    screen.back.connect(() => back++);
+    screen.onAction('back');
+    expect(back).toBe(1);
+    screen.dispose();
+  });
+
+  it('fits the longest key, action and tip inside the play area', () => {
+    const half = kit.width / 2;
+    // The keys sit right of the middle's gap, what they do left of it.
+    expect(look.gap / 2 + textWidth('LEFT RIGHT'.length, look.lineHeight)).toBeLessThan(half * 0.95);
+    expect(look.gap / 2 + textWidth('THRUST'.length, look.lineHeight)).toBeLessThan(half * 0.95);
+    expect(textWidth('SHOOT EVERY ROCK TO CLEAR THE LEVEL'.length, look.tipHeight)).toBeLessThan(kit.width * 0.9);
+  });
+});

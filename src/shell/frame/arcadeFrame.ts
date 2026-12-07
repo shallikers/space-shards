@@ -97,6 +97,11 @@ export class ArcadeFrame {
     this.#art.launchLife(flight);
   }
 
+  /** Show PAUSED in place of the level, or the level again. */
+  setPaused(on: boolean): void {
+    this.#art.setPaused(on);
+  }
+
   /** Roll the level on to a new number. */
   setLevel(level: number): void {
     this.#art.setLevel(level);

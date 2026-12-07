@@ -1,4 +1,4 @@
-import type { AudioOut } from './audio';
+import type { AudioPort } from './audio';
 
 /** The numbers for the background music, from the tuning file. Times are in seconds. */
 export interface AmbientMusicSettings {
@@ -51,7 +51,7 @@ const LOOKAHEAD = 1.5;
  * AudioOut, and starts once the player has pressed something.
  */
 export class AmbientMusic {
-  readonly #audio: AudioOut;
+  readonly #audio: AudioPort;
   readonly #settings: AmbientMusicSettings;
   readonly #random: () => number;
   /** The music's own volume and echo, made the first time sound is ready. */
@@ -60,7 +60,7 @@ export class AmbientMusic {
   #nextChordAt = 0;
   #chord = 0;
 
-  constructor(audio: AudioOut, settings: AmbientMusicSettings, random: () => number = Math.random) {
+  constructor(audio: AudioPort, settings: AmbientMusicSettings, random: () => number = Math.random) {
     this.#audio = audio;
     this.#settings = settings;
     this.#random = random;

@@ -186,6 +186,8 @@ export const tuning = {
       levelLabel: 'LEVEL',
       /** How many digits the level shows, with a zero in front. */
       levelDigits: 2,
+      /** Shown in place of the level while the game is paused. */
+      pausedLabel: 'PAUSED',
       /** How many digits the score shows, with zeros in front. */
       digits: 6,
       /** Height of the score's letters. */
@@ -258,6 +260,12 @@ export const tuning = {
       scrollSpeed: 1.8,
     },
 
+    /** The controls screen's lines: their height, the distance between them, the gap between each key and what it does, and the tips' height, smaller so the longest fits. */
+    controls: { lineHeight: 0.9, lineSpacing: 1.55, gap: 1.8, tipHeight: 0.66 },
+
+    /** How long the menu waits untouched before attract mode starts, in seconds. */
+    idleSeconds: 40,
+
     attract: {
       /** How long the high scores show in attract mode, in seconds, before the credits. */
       highScoresSeconds: 7,
@@ -322,14 +330,16 @@ export const tuning = {
 
   /** The rocks drifting slowly behind the menu. */
   menuRocks: {
-    /** The rocks' seeds. One rock for each. */
-    seeds: [11, 23, 57, 81],
-    /** Radius of each rock. */
-    radius: 1.6,
-    /** How fast they drift, in play-area units per second. */
-    driftSpeed: 0.7,
-    /** Colour: dark grey, so the menu reads clearly in front. */
-    colour: 0x3f3f48,
+    /** How many of the game's rocks drift behind the menus. Each is a size its material really passes through in play. */
+    count: 11,
+    /** How often each material appears, out of the total. */
+    materials: { slate: 1, grey: 2, iron: 1 },
+    /** They drift at this share of their speed in play, so the menus stay calm. */
+    speedShare: 0.5,
+    /** The wait between saucers passing behind the menus, in seconds, picked between these. They pass silently. */
+    saucerGap: { fewest: 12, most: 20 },
+    /** The first saucer comes after this share of the usual wait, so it is seen soon. */
+    firstSaucerShare: 0.5,
   },
 
   rock: {
@@ -407,8 +417,10 @@ export const tuning = {
    * seconds, volumes from 0 to 1. See docs/design.md section 6.
    */
   sound: {
-    /** The master volume, for every sound at once. */
-    volume: 0.6,
+    /** The master volume at the loudest setting, for every sound at once. */
+    loudest: 0.85,
+    /** The volume setting a new player starts with, from 0 to 10. */
+    defaultVolume: 7,
     /** The shot: a square wave falling fast from one pitch to another, the classic "pew". */
     shot: { startHz: 1500, endHz: 220, seconds: 0.13, volume: 0.3 },
     /**
@@ -431,7 +443,16 @@ export const tuning = {
     /** The saucer being shot down: a brighter, shorter crash than a rock's. */
     saucerExplosion: { thumpHz: 90, cutoffHz: 1600, seconds: 0.9, volume: 0.8 },
     /** The ship's explosion: the longest, deepest rumble. */
-    shipExplosion: { thumpHz: 36, cutoffHz: 480, seconds: 1.8, volume: 1 },
+    shipExplosion: {
+      /** A sharp, bright crack at the moment of impact. */
+      crack: { thumpHz: 150, cutoffHz: 5000, seconds: 0.3, volume: 0.7 },
+      /** The deepest, longest boom in the game. */
+      boom: { thumpHz: 30, cutoffHz: 520, seconds: 2.6, volume: 1 },
+      /** A buzzing tone sliding down, like the ship's power dying. */
+      fall: { startHz: 520, endHz: 38, seconds: 1.4, volume: 0.2, filterRatio: 2 },
+      /** Small crackles scattered over a moment after the boom, like pieces breaking off. */
+      crackles: { thumpHz: 95, cutoffHz: 2400, seconds: 0.18, volume: 0.35, count: 6, afterSeconds: 0.1, withinSeconds: 1.3 },
+    },
     /** The shape of every rumble: how the thump falls and fades, and how the noise darkens. */
     rumble: { thumpRise: 1.5, thumpFall: 0.4, thumpFade: 0.6, darken: 0.4, filterQ: 1.5 },
 
@@ -560,6 +581,8 @@ export const tuning = {
       },
       /** How quickly speed and spin settle back after a hit: the share of the gap closed about this much per second. */
       settle: 0.6,
+      /** A rock drifting in heads towards the screen at no less than this share of its drift speed, so every rock arrives. */
+      enterSpeed: 0.35,
       /** How fast pieces fly apart when a rock splits, on top of the rock's own movement. */
       splitSpeed: 3,
       /** A rock's size for hitting things, as a share of its radius. Rocks are lumpy, so a little less than the radius. */
@@ -659,9 +682,11 @@ export const tuning = {
        * puts a faceted bubble round it, and 'glow' lights the ship gold. Add
        * ?shield=flash (or shield or glow) to the address to try each.
        */
-      look: 'glow' as 'flash' | 'shield' | 'glow',
+      look: 'shield' as 'flash' | 'shield' | 'glow',
       /** Colour of the shield and the glow. */
       colour: 0xffd24a,
+      /** How the shell and the glow breathe: breaths per second (in radians), and how much the shell swells, its opacity and the glow's strength, each a base plus a breathing part. */
+      breathe: { rate: 3, swell: 0.04, opacity: 0.2, opacityBreath: 0.08, glow: 0.35, glowBreath: 0.35 },
     },
 
     /** Flying saucers: rare, worth a lot, and gone if not shot. See docs/design.md section 8. */
@@ -684,6 +709,14 @@ export const tuning = {
       spinSpeed: 0.8,
       /** How far above or below the middle its path may run, as a share of half the play area's height. */
       pathHeight: 0.55,
+      /**
+       * It steers clear of the ship if it can, by sliding the line it drifts
+       * along up or down. Its circles never change. It looks this many
+       * seconds ahead, dodges when it would pass closer than the clearance
+       * (middle to middle), slides at up to this speed, eases in and out at
+       * this rate, and drifts back to its own line at the return speed.
+       */
+      dodge: { lookSeconds: 3, clearance: 3, speed: 5, easing: 14, returnSpeed: 1 },
       /** Its morse message, in dots and dashes: SHARDS. Its lights blink and it beeps in time. */
       morse: '... .... .- .-. -.. ...',
       /** How long one morse dot lasts, in seconds. */
@@ -697,14 +730,18 @@ export const tuning = {
     },
 
     round: {
-      /** Rocks at the start of the first level. */
-      firstLevelRocks: 4,
+      /** Rocks at the start of the first level: one fewer than the classic game, for a gentler start. */
+      firstLevelRocks: 3,
       /** For play-testing: every level starts with at least one rock of each material. */
       everyMaterial: false,
-      /** One extra rock at the start of every this many levels: 4 rocks on levels 1 and 2, 5 on levels 3 and 4, and so on. */
+      /** One extra rock at the start of every this many levels: 3 rocks on levels 1 and 2, 4 on levels 3 and 4, and so on. */
       levelsPerExtraRock: 2,
       /** The most rocks a level starts with. */
       mostRocks: 11,
+      /** A gentle start: rocks drift at this share of their full speed on level 1... */
+      firstLevelPace: 0.7,
+      /** ...growing evenly to full speed on this level: 70%, 80%, 90%, then full from level 4. */
+      fullPaceLevel: 4,
       /** The pause after the last rock goes, before the ship flies home, in seconds. */
       levelPauseSeconds: 1,
       /** How long a ship takes to fly from the lives counter to the edge of the play area, in seconds. The frame draws this part. */
@@ -725,6 +762,8 @@ export const tuning = {
       safeDistance: 4.5,
       /** While the ship is away after a crash, rocks near the middle are pushed away by this much, in units per second, every second. */
       clearPush: 5,
+      /** A safety net: a rock wholly out of sight for this many seconds is steered back towards the middle, so a level can always be finished. */
+      lostRockSeconds: 4,
       /** An extra life every this many points. */
       extraLifeEvery: 10000,
       /** How long GAME OVER shows before the shell takes over, in seconds. */
