@@ -213,7 +213,7 @@ Timings, sizes and colours are tuning values.
 - The ship leans into its turns, rolling about its long axis.
 - The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
 - A bullet hits a rock only where the rock is drawn, not anywhere inside a circle round it.
-- Space fires a bullet from the ship's nose as it is pressed. Held down, it goes on firing, four shots a second; a tap always fires at once. A held left mouse button, or a held finger on the play area, does the same. Nothing fires while paused or while no ship is in play; fire held through those fires again as soon as the ship is in play. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
+- Space fires a bullet from the ship's nose as it is pressed. Held down, it goes on firing, four shots a second; a tap always fires at once. A held left mouse button, or a held finger on the play area, does the same. Nothing fires while paused or while no ship is in play. Fire held while a ship flies in fires as soon as it is in play. After a pause, fire must be let go first, so the press that chose CARRY ON does not also shoot. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
 
 ### 5.2 The Round
 

@@ -5,21 +5,30 @@
  * stream, not a wall of bullets.
  *
  * If fire is held while no shot can be fired, such as while a ship flies in,
- * the first shot goes the moment one can.
+ * the first shot goes the moment one can. The one exception is a pause: the
+ * press that ends it may still be held, so held fire waits until it is let go.
  */
 export class HeldFire {
   readonly #every: number;
   /** The wait until the next held shot, in seconds. */
   #wait = 0;
+  /** Set when a pause ends: fire already held is ignored until it is let go. */
+  #latched = false;
 
   /** @param every The time between shots while fire is held, in seconds. */
   constructor(every: number) {
     this.#every = every;
   }
 
-  /** Fire was just pressed, and fired: the next held shot waits a full gap. */
+  /** Fire was just pressed, and fired: the next held shot waits a full gap. A fresh press also ends a latch. */
   pressed(): void {
     this.#wait = this.#every;
+    this.#latched = false;
+  }
+
+  /** Ignore fire that is already held until it is let go, so the press that ends a pause does not also shoot. */
+  latch(): void {
+    this.#latched = true;
   }
 
   /**
@@ -28,7 +37,8 @@ export class HeldFire {
    * @param canFire Whether a shot can be fired now: a ship in play, and not paused.
    */
   update(seconds: number, held: boolean, canFire: boolean): boolean {
-    if (!held || !canFire) {
+    if (!held) this.#latched = false;
+    if (!held || !canFire || this.#latched) {
       this.#wait = 0;
       return false;
     }

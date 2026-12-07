@@ -141,3 +141,31 @@ test('holding Space goes on firing, about four a second, and stops on letting go
   expect(await shots(page)).toBe(held + 1);
   expect(errors).toEqual([]);
 });
+
+/** Pause with Escape, then choose CARRY ON, the top item, by holding a key down. Returns once play has carried on. */
+async function carryOnHolding(page: Page, key: string): Promise<void> {
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(450);
+  await page.keyboard.down(key);
+  await page.waitForFunction(() => !(window as unknown as { spaceShards: { shell: { isPaused: boolean } } }).spaceShards.shell.isPaused);
+}
+
+for (const [name, key] of [['Space', ' '], ['Return', 'Enter']] as const) {
+  test(`choosing CARRY ON with ${name}, held down, fires nothing until it is let go and pressed again`, async ({ page }) => {
+    const errors = await startGame(page);
+    await onRound(page, (r) => {
+      r.invulnerableLeft = 100;
+    });
+    await countShots(page);
+    await carryOnHolding(page, key);
+    await page.waitForTimeout(800);
+    expect(await shots(page)).toBe(0);
+    await page.keyboard.up(key);
+    // Held again, it fires once more, and goes on firing.
+    await page.keyboard.down(key);
+    await page.waitForTimeout(600);
+    await page.keyboard.up(key);
+    expect(await shots(page)).toBeGreaterThanOrEqual(2);
+    expect(errors).toEqual([]);
+  });
+}

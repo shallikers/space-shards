@@ -34,6 +34,23 @@ describe('held fire', () => {
     expect(fire.update(2, true, true)).toBe(true);
     expect(fire.update(STEP, true, true)).toBe(false);
   });
+
+  it('once latched, ignores fire held until it is let go', () => {
+    const fire = new HeldFire(every);
+    fire.latch();
+    for (let t = 0; t < 1; t += STEP) expect(fire.update(STEP, true, true)).toBe(false);
+    expect(fire.update(STEP, false, true)).toBe(false);
+    expect(fire.update(STEP, true, true)).toBe(true);
+  });
+
+  it('a fresh press ends a latch, even if the release fell between frames', () => {
+    const fire = new HeldFire(every);
+    fire.latch();
+    fire.pressed();
+    let first = -1;
+    for (let t = STEP; t < 1 && first < 0; t += STEP) if (fire.update(STEP, true, true)) first = t;
+    expect(first).toBeCloseTo(every, 1);
+  });
 });
 
 describe('held fire in the game', () => {
@@ -52,7 +69,7 @@ describe('held fire in the game', () => {
     game.round.shipFired.connect(() => shots++);
     // Held while the ship flies in: nothing fires until it is in play.
     for (let t = 0; t < 10 && game.round.state !== 'playing'; t += STEP) game.update(STEP);
-    expect(shots).toBeLessThanOrEqual(1);
+    expect(shots).toBe(0);
     shots = 0;
     for (let t = 0; t < 2; t += STEP) {
       game.round.invulnerableLeft = 100;
@@ -67,7 +84,10 @@ describe('held fire in the game', () => {
     shots = 0;
     for (let t = 0; t < 1; t += STEP) game.update(STEP);
     expect(shots).toBe(0);
+    // Fire still held as the pause ends, as when Space chose CARRY ON: nothing until it is let go.
     game.setPaused(false);
+    for (let t = 0; t < 1; t += STEP) game.update(STEP);
+    expect(shots).toBe(0);
     // Let go: nothing more.
     holding = false;
     shots = 0;

@@ -357,6 +357,7 @@ export class ShardsGame implements GameScene {
 
   /** Hold everything still, or carry on. The shell shows the pause menu, so a message such as the level number hides behind it. */
   setPaused(on: boolean): void {
+    if (this.#paused && !on) this.#heldFire.latch();
     this.#paused = on;
     if (this.#message) this.#message.object.visible = !on;
   }
