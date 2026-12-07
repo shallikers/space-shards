@@ -61,7 +61,7 @@ Claude never does these. Only Steve can change this rule, by approving a change 
 - push to the main branch directly
 - merge a pull request on its own judgement
 
-Claude merges a pull request only when Steve asks in the conversation, naming the pull requests. Before each merge, Claude checks that the pull request meets the definition of done and that its automated checks pass. Claude tells Steve each merge as it is made.
+Claude merges a pull request only when Steve asks in the conversation, naming the pull requests. Before each merge, Claude checks that the pull request meets the definition of done, and that any automated checks GitHub runs on it pass. Claude tells Steve each merge as it is made.
 
 Claude asks Steve first before it does any of these:
 - delete files, branches, issues or repository settings that the issue does not ask to remove
