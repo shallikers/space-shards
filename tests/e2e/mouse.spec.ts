@@ -69,6 +69,33 @@ test('on a desktop, a left click fires', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('on a desktop, a left click while the right button thrusts still fires', async ({ page }) => {
+  const errors = await startGame(page);
+  const middle = await playMiddle(page);
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down({ button: 'right' });
+  await page.waitForTimeout(100);
+  await page.mouse.down({ button: 'left' });
+  await page.mouse.up({ button: 'left' });
+  expect((await state(page)).shots).toBe(1);
+  await page.mouse.up({ button: 'right' });
+  expect(errors).toEqual([]);
+});
+
+test('on a desktop, Ctrl with the wheel is left to the browser, to zoom, and does not turn the ship', async ({ page }) => {
+  const errors = await startGame(page);
+  const start = (await state(page)).ship.angle;
+  const blocked = await page.evaluate(() => {
+    const event = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, cancelable: true, bubbles: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(blocked).toBe(false);
+  await page.waitForTimeout(200);
+  expect((await state(page)).ship.angle).toBeCloseTo(start, 9);
+  expect(errors).toEqual([]);
+});
+
 test('on a desktop, the wheel turns the ship a small step for each click, down clockwise, and the page never scrolls', async ({ page }) => {
   const errors = await startGame(page);
   const middle = await playMiddle(page);

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYFIELD_HEIGHT } from '../../src/core/stage';
-import { Group } from 'three';
-import { BackButton } from '../../src/shell/screens/backButton';
+import { Box3 } from 'three';
 import { ControlsScreen } from '../../src/shell/screens/controlsScreen';
 import { SettingsList } from '../../src/shell/screens/settingsList';
 import { LOUDEST, Settings } from '../../src/shell/settings';
@@ -118,10 +117,14 @@ describe('ControlsScreen', () => {
   it('shrinks the lines when there are many, so the last tip clears BACK', () => {
     for (const lines of [4, 5, 8]) {
       const screen = new ControlsScreen(kit, look, Array.from({ length: lines }, () => ({ keys: 'UP', does: 'THRUST' })), ['A TIP', 'ANOTHER']);
-      const button = new BackButton(kit, look.menu, new Group());
-      const back = button.top;
-      button.dispose();
-      expect(ControlsScreen.lowest(kit, look, back, lines, 2)).toBeGreaterThan(back);
+      // Measure the letters as placed: everything but BACK sits wholly above it.
+      const back = screen.backTop;
+      const boxes = screen.object.children.map((child) => new Box3().setFromObject(child));
+      const above = boxes.filter((box) => box.min.y > back);
+      const straddling = boxes.filter((box) => box.max.y > back && box.min.y <= back);
+      expect(straddling).toHaveLength(0);
+      // The heading, two words a line, and the two tips.
+      expect(above).toHaveLength(1 + lines * 2 + 2);
       screen.dispose();
     }
   });

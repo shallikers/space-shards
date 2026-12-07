@@ -292,15 +292,17 @@ export class ShardsGame implements GameScene {
     const round = this.round;
     if (round.state === 'playing') this.#wheel.add(clicks);
     else this.#wheel.clear();
-    const wheelTurn = this.#wheel.take(seconds, this.#turnSpeed);
     // On a phone, a thumb on the stick steers; the keys still work alongside it.
     const aim = held.aim ? steerByAim(held.aim, round.ship.angle, this.#steering, held.thrustStyle === 'stick') : { turn: 0, thrust: false };
     const keyTurn = (held.isHeld('right') ? 1 : 0) - (held.isHeld('left') ? 1 : 0);
+    const others = Math.max(-1, Math.min(1, keyTurn + aim.turn));
+    // The wheel turns as far as the keys and stick leave room for; the rest keeps waiting.
+    const wheelTurn = this.#wheel.take(seconds, this.#turnSpeed, others);
     const thrust = held.isHeld('up') || aim.thrust;
     // The ramp counts only while the ship can fly, so a thrust held through a loss or a lap still starts gently.
     this.#thrustSeconds = thrust && round.state === 'playing' ? this.#thrustSeconds + seconds : 0;
     round.update(seconds, {
-      turn: Math.max(-1, Math.min(1, keyTurn + aim.turn + wheelTurn)),
+      turn: others + wheelTurn,
       thrust,
       // Measured from the start of this frame's thrust, so the first frame of a dab is gentle too.
       thrustPower: this.#ramp ? thrustPower(this.#thrustSeconds - seconds, this.#ramp) : 1,

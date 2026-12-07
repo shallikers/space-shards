@@ -107,7 +107,11 @@ export class Input implements GameControls {
       this.#rightButton = false;
     }, options);
     window.addEventListener('pointerdown', () => this.anything.emit(), options);
-    area.addEventListener('pointermove', (event) => this.pointerMoved.emit(this.#point(event)), options);
+    area.addEventListener('pointermove', (event) => {
+      this.pointerMoved.emit(this.#point(event));
+      // A left click while the right button is held arrives only as a move, with the left button newly pressed.
+      if (event.button === 0 && (event.buttons & 1) !== 0) this.pointerPressed.emit(this.#point(event));
+    }, options);
     // Only the main button (a left click, or a touch) presses: the right button thrusts.
     area.addEventListener('pointerdown', (event) => {
       if (event.button === 0) this.pointerPressed.emit(this.#point(event));
@@ -122,7 +126,9 @@ export class Input implements GameControls {
     // The right button is the game's, so the browser's menu never opens over it.
     window.addEventListener('contextmenu', (event) => event.preventDefault(), options);
     window.addEventListener('wheel', (event) => {
-      // Stop the wheel scrolling or zooming the page.
+      // Ctrl with the wheel, or a trackpad pinch, still zooms the page.
+      if (event.ctrlKey) return;
+      // Stop the wheel scrolling the page.
       event.preventDefault();
       this.#wheel += wheelClicks(event);
     }, { ...options, passive: false });

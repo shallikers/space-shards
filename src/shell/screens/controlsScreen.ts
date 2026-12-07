@@ -54,14 +54,9 @@ export class ControlsScreen implements Screen {
     });
   }
 
-  /** Where the lowest tip's letters reach down to. For tests. */
-  static lowest(kit: { readonly height: number }, look: ControlsLook, buttonTop: number, lines: number, tips: number): number {
-    const top = kit.height / 2 - look.headingHeight * 2;
-    const first = top - look.headingHeight * 1.6;
-    const fit = Math.min(1, controlsFit(first, buttonTop, look, lines, tips));
-    const spacing = look.lineSpacing * fit;
-    const lastTip = first - (lines + 0.5) * spacing - Math.max(0, tips - 1) * spacing * 0.8;
-    return lastTip - (look.tipHeight * fit) / 2;
+  /** The top of BACK. For tests. */
+  get backTop(): number {
+    return this.#button.top;
   }
 
   update(seconds: number): void {
