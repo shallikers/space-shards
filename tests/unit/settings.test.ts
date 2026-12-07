@@ -59,8 +59,8 @@ describe('Settings', () => {
     settings.setThrust('stick');
     expect(new Settings(store).thrust).toBe('stick');
     expect(new Settings(memoryStore('{"thrust":"wobble"}')).thrust).toBe('button');
-    // Version 0.1.0 saved it as 'stick': its stick that thrust is kept.
-    expect(new Settings(memoryStore('{"stick":"turn"}')).thrust).toBe('stick');
+    // Version 0.1.0's stick setting is not carried over: everyone starts on the button.
+    expect(new Settings(memoryStore('{"stick":"turn"}')).thrust).toBe('button');
     expect(new Settings(memoryStore('{"stick":"aim"}')).thrust).toBe('button');
   });
 
