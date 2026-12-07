@@ -174,6 +174,39 @@ test('on a phone, a tap on the top band pauses, and another carries on', async (
   expect(errors).toEqual([]);
 });
 
+test('on a phone, the pause menu switches how the phone thrusts, for when play carries on', async ({ page }) => {
+  const errors = await startPhoneGame(page, 'button');
+  await expect(page.locator('#touch-thrust')).not.toHaveClass(/unused/);
+  const band = await middle(page, '#arcade-top-info');
+  await page.mouse.click(band.x, band.y);
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.isPaused === true);
+  await page.waitForTimeout(400);
+  const play = await page.locator('#arcade-play-area').boundingBox();
+  if (!play) throw new Error('No play area');
+  // THRUST is the fifth of six: CARRY ON, SOUND, MUSIC, VOLUME, THRUST, QUIT.
+  await page.mouse.click(play.x + play.width / 2, play.y + play.height * (0.5 + (1.5 * 2.8) / 20));
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('space-shards.settings') ?? '{}').thrust)).toBe('stick');
+  expect(await page.evaluate(() => (window as DebugWindow).spaceShards?.shell.isPaused)).toBe(true);
+  await page.screenshot({ path: 'screenshots/phone-pause-thrust.png' });
+  await page.mouse.click(band.x, band.y);
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.isPaused === false);
+  // Back in play, the blue button has gone, and the stick pushed to its edge thrusts.
+  await expect(page.locator('#touch-thrust')).toHaveClass(/unused/);
+  await page.waitForTimeout(400);
+  const stick = await middle(page, '#touch-stick');
+  const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
+  // Straight up, the way the ship faces, so it thrusts at once.
+  await finger(page, 'pointerdown', 41, stick.x, stick.y, '#touch-stick');
+  await finger(page, 'pointermove', 41, stick.x, stick.y - reach, '#touch-stick');
+  await expect(page.locator('#touch-stick')).toHaveClass(/thrusting/);
+  await page.waitForTimeout(500);
+  const now = await round(page);
+  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeGreaterThan(1);
+  await finger(page, 'pointerup', 41, stick.x, stick.y - reach, '#touch-stick');
+  expect(errors).toEqual([]);
+});
+
 test('on a phone, the controls screen explains the touch controls', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/?seed=7&debug&phone');

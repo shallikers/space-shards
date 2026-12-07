@@ -52,7 +52,7 @@ export const tuning = {
      * stick points, at its usual turn speed. Within easeDegrees of the
      * stick's direction it turns more gently, so it lines up without
      * wobbling past. Below deadZone, a resting thumb does nothing.
-     * How it thrusts is chosen in OPTIONS, for play-testing:
+     * How it thrusts is chosen in OPTIONS or the pause menu, for play-testing:
      * - With a button: a blue thrust button above the fire button.
      * - With the stick: pushed past thrustShare of the way to its edge, with
      *   the ship facing within alignDegrees of the way it is pushed. So a
@@ -562,6 +562,13 @@ export const tuning = {
 
   /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
   play: {
+    /**
+     * The mouse, on a desktop: a left click fires, the right button thrusts
+     * while held, and the wheel turns. Each click of the wheel turns the ship
+     * stepDegrees. Clicks stack up, to at most mostDegrees waiting, and the
+     * ship works through them at its usual turn speed.
+     */
+    mouse: { stepDegrees: 5, mostDegrees: 30 },
     ship: {
       /** How fast the ship turns, in degrees per second. */
       turnSpeed: 300,

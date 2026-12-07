@@ -103,7 +103,7 @@ export interface ShellOptions {
   readonly credits: readonly CreditLine[];
   /** The game's controls, for the controls screen, and any tips shown below them. Worked out afresh each time it is shown, as they can depend on the settings. */
   readonly controls: () => readonly ControlLine[];
-  /** Whether OPTIONS offers how the phone thrusts. */
+  /** Whether OPTIONS and the pause menu offer how the phone thrusts. */
   readonly stickSetting?: boolean;
   readonly tips: readonly string[];
   readonly version: string;
@@ -205,9 +205,9 @@ export class Shell {
 
   /**
    * Escape, or a tap on a phone's top band, pauses the game, and shows the
-   * pause menu: CARRY ON, the sound settings, and QUIT. While paused, every
-   * action goes to the menu, and Escape or another tap on the band carries
-   * on. Returns true if the action was used here.
+   * pause menu: CARRY ON, the sound settings, on a phone how it thrusts, and
+   * QUIT. While paused, every action goes to the menu, and Escape or another
+   * tap on the band carries on. Returns true if the action was used here.
    */
   #pauseAction(action: Action): boolean {
     const toggle = action === 'back' || action === 'pause';
@@ -244,9 +244,11 @@ export class Shell {
     const { kit, look, settings, scene, frame } = this.#options;
     if (on) {
       // CARRY ON comes first, so a stray press carries on rather than quits.
+      // On a phone, how it thrusts can be changed here too, without quitting the game.
       this.#pauseMenu = new SettingsList(kit, look.menu, settings, {
         before: [{ id: 'carry on', label: 'CARRY ON' }],
         after: [{ id: 'quit', label: 'QUIT' }],
+        stick: this.#options.stickSetting ?? false,
       });
       this.#pauseMenu.object.position.z = PAUSE_MENU_IN_FRONT;
       scene.add(this.#pauseMenu.object);

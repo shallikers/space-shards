@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYFIELD_HEIGHT } from '../../src/core/stage';
+import { Box3 } from 'three';
 import { ControlsScreen } from '../../src/shell/screens/controlsScreen';
 import { OptionsScreen } from '../../src/shell/screens/optionsScreen';
 import { SettingsList } from '../../src/shell/screens/settingsList';
@@ -109,6 +110,25 @@ describe('SettingsList on a phone', () => {
     screen.dispose();
   });
 
+  it('fits the phone pause menu, with how the phone thrusts, inside the play area', () => {
+    const settings = new Settings(memoryStore());
+    const look = { ...tuning.shell.menu, ...tuning.phone.menu, buttons: tuning.phone.buttons };
+    const list = new SettingsList<'carry on' | 'quit'>(kit, look, settings, {
+      before: [{ id: 'carry on', label: 'CARRY ON' }],
+      after: [{ id: 'quit', label: 'QUIT' }],
+      stick: true,
+    });
+    // Six buttons, centred: the top one's edge and the bottom one's stay inside the play area.
+    expect(list.top).toBeLessThan(kit.height / 2);
+    for (let i = 0; i < 4; i++) list.onAction('down');
+    expect(list.selected).toBe('thrust');
+    expect(list.onAction('select')).toBeNull();
+    expect(settings.thrust).toBe('stick');
+    list.onAction('down');
+    expect(list.onAction('select')).toBe('quit');
+    list.dispose();
+  });
+
   it('leaves the desktop OPTIONS where it was', () => {
     const settings = new Settings(memoryStore());
     const screen = new OptionsScreen(kit, { ...tuning.shell.menu, headingHeight: tuning.shell.headingHeight }, settings);
@@ -138,10 +158,28 @@ describe('ControlsScreen', () => {
     screen.dispose();
   });
 
+  it('shrinks the lines when there are many, so the last tip clears BACK', () => {
+    for (const lines of [4, 5, 8]) {
+      const screen = new ControlsScreen(kit, look, Array.from({ length: lines }, () => ({ keys: 'UP', does: 'THRUST' })), ['A TIP', 'ANOTHER']);
+      // Measure the letters as placed: everything but BACK sits wholly above it.
+      const back = screen.backTop;
+      const boxes = screen.object.children.map((child) => new Box3().setFromObject(child));
+      const above = boxes.filter((box) => box.min.y > back);
+      const straddling = boxes.filter((box) => box.max.y > back && box.min.y <= back);
+      expect(straddling).toHaveLength(0);
+      // The heading, two words a line, and the two tips.
+      expect(above).toHaveLength(1 + lines * 2 + 2);
+      screen.dispose();
+    }
+  });
+
   it('fits the longest key, action and tip inside the play area', () => {
     const half = kit.width / 2;
     // The keys sit right of the middle's gap, what they do left of it.
-    expect(look.gap / 2 + textWidth('LEFT RIGHT'.length, look.lineHeight)).toBeLessThan(half * 0.95);
+    // The longest keys on a desktop, with the mouse, and on a phone.
+    for (const keys of ['LEFT  RIGHT', 'RIGHT CLICK', 'STICK TO EDGE', 'GOLD BUTTON']) {
+      expect(look.gap / 2 + textWidth(keys.length, look.lineHeight)).toBeLessThan(half * 0.95);
+    }
     expect(look.gap / 2 + textWidth('THRUST'.length, look.lineHeight)).toBeLessThan(half * 0.95);
     expect(textWidth('SHOOT EVERY ROCK TO CLEAR THE LEVEL'.length, look.tipHeight)).toBeLessThan(kit.width * 0.9);
   });

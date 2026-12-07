@@ -105,7 +105,7 @@ const settings = new Settings(browserStore('space-shards.settings'), tuning.soun
 
 // On a phone: fire, and thrust with the aiming stick, for the left thumb, and a stick for the right, in the
 // side panels' outer bottom corners. A tap on the top band pauses, as Escape does. How the stick steers
-// is set in OPTIONS, for play-testing.
+// is set in OPTIONS or the pause menu, for play-testing.
 if (phone) {
   const touch = new TouchControls(document.body, phoneLook.controls, phoneLook.stick);
   const placing = {
@@ -182,13 +182,16 @@ settings.changed.connect((changed) => {
 const sounds = new ShardsSounds(effects, tuning.sound);
 const music = new AmbientMusic(musicChannel, tuning.sound.music);
 
-/** The keys, for the controls screen on a desktop. */
+/** The keys and mouse, for the controls screen on a desktop. */
 const DESKTOP_CONTROLS = [
   { keys: 'LEFT  RIGHT', does: 'TURN' },
   { keys: 'UP', does: 'THRUST' },
   { keys: 'DOWN', does: 'BRAKE' },
   { keys: 'SPACE', does: 'FIRE' },
   { keys: 'ESC', does: 'PAUSE' },
+  { keys: 'WHEEL', does: 'TURN' },
+  { keys: 'RIGHT CLICK', does: 'THRUST' },
+  { keys: 'LEFT CLICK', does: 'FIRE' },
 ];
 
 const shell = new Shell({
