@@ -18,9 +18,10 @@ export class OptionsScreen implements Screen {
   readonly #heading: TextView;
   readonly #list: SettingsList<'back'>;
 
-  constructor(kit: ScreenKit, look: ListLook & { readonly headingHeight: number }, settings: Settings) {
+  /** @param stick Whether to offer the phone's stick style. */
+  constructor(kit: ScreenKit, look: ListLook & { readonly headingHeight: number }, settings: Settings, stick = false) {
     this.#heading = addText(kit, this.object, 'OPTIONS', look.headingHeight, kit.height / 2 - look.headingHeight * 2, kit.bright);
-    this.#list = new SettingsList(kit, look, settings, { after: [{ id: 'back', label: 'BACK' }] });
+    this.#list = new SettingsList(kit, look, settings, { after: [{ id: 'back', label: 'BACK' }], stick });
     this.object.add(this.#list.object);
   }
 

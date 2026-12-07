@@ -1,7 +1,7 @@
-import type { Aim, AimSource } from '../../core/input';
+import type { Aim, AimSource, StickStyle } from '../../core/input';
 import { Signal } from '../../core/signal';
-import { stickAim } from '../../core/stick';
-import type { ControlSpot } from './controlSpots';
+import { stickAim, stickZone, type StickZone, type StickZones } from '../../core/stick';
+import type { ControlSpot, ControlSpots } from './controlSpots';
 
 /** How the controls respond to a thumb. Set from the tuning file. */
 export interface TouchFeel {
@@ -10,53 +10,115 @@ export interface TouchFeel {
   /** A margin round each control, as a share of its width, that still catches a thumb, as thumbs are not precise. */
   readonly slack: number;
 }
+
+/** The stick's zones, and how long the tick of vibration lasts as the thumb enters the thrust zone, in milliseconds. */
+export type StickFeel = StickZones & { readonly thrustTick: number };
+
 /** The stick is seen from a little in front, so its ball stands this share of the stick's width above the hole it comes out of. */
 const LIFT = 0.3;
 
+/** The fire button's mark: a gunsight. */
+const FIRE_MARK =
+  '<svg viewBox="-10 -10 20 20" class="button-mark" aria-hidden="true"><circle r="6" fill="none" stroke="currentColor" stroke-width="2"/>' +
+  '<circle r="1.8" fill="currentColor"/><path d="M0-9.5V-7M0 9.5V7M-9.5 0H-7M9.5 0H7" stroke="currentColor" stroke-width="2"/></svg>';
+/** The thrust button's mark: two chevrons pointing forward. */
+const THRUST_MARK =
+  '<svg viewBox="-10 -10 20 20" class="button-mark" aria-hidden="true"><path d="M-6 0L0-6L6 0M-6 6L0 0L6 6" fill="none" ' +
+  'stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+
 /**
- * A phone's on-screen controls: a fire button for the left thumb, drawn as a
- * console button, and a stick for the right thumb, drawn as an arcade
- * joystick seen from above.
+ * A console button that follows one finger: it reports when it is pressed
+ * and let go, and sinks while held. A second finger on it is ignored.
+ */
+class TouchButton {
+  readonly pressed = new Signal<boolean>();
+  readonly element: HTMLElement;
+  #finger: number | null = null;
+
+  constructor(id: string, label: string, mark: string, capClass: string, signal: AbortSignal) {
+    this.element = part(id, 'fire-button');
+    this.element.setAttribute('aria-label', label);
+    const cap = part('', `fire-cap ${capClass}`);
+    cap.innerHTML = mark;
+    this.element.append(cap);
+    const options = { signal };
+    this.element.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (this.#finger !== null) return;
+      this.#finger = event.pointerId;
+      capture(this.element, event.pointerId);
+      this.element.classList.add('pressed');
+      this.pressed.emit(true);
+    }, options);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      this.element.addEventListener(type, (event) => {
+        if (event.pointerId !== this.#finger) return;
+        this.#finger = null;
+        this.element.classList.remove('pressed');
+        this.pressed.emit(false);
+      }, options);
+    }
+  }
+}
+
+/**
+ * A phone's on-screen controls: console buttons for the left thumb and an
+ * arcade stick, seen from a little in front, for the right.
+ *
+ * The stick steers in one of two styles. Aiming, the left thumb has a fire
+ * button and a blue thrust button. Turning, as the arrow keys do, the left
+ * thumb has one larger fire button, and the stick shows its thrust zone at
+ * the top, which glows while the thumb is in it. The phone gives a tick of
+ * vibration as the thumb enters it, where the phone allows that.
  *
  * They are page elements laid over the frame's side panels, drawn with CSS,
  * so they stay sharp at any size. Each follows its own finger, so both
  * thumbs can work at once. A push is measured from where the thumb first
- * lands, so the thumb need not find the stick's exact middle. The fire button emits a signal each time it is
- * pressed; the game reads the stick's aim each frame.
+ * lands, so the thumb need not find the stick's exact middle.
  */
 export class TouchControls implements AimSource {
   /** The fire button was pressed. */
   readonly fire = new Signal();
+  /** The thrust button was pressed or let go. */
+  readonly thrust = new Signal<boolean>();
 
-  readonly #fireButton: HTMLElement;
+  readonly #fireButton: TouchButton;
+  readonly #thrustButton: TouchButton;
   readonly #stickBase: HTMLElement;
   readonly #shaft: HTMLElement;
   readonly #ball: HTMLElement;
   readonly #stop = new AbortController();
+  readonly #feel: TouchFeel;
+  readonly #stickFeel: StickFeel;
+  #style: StickStyle = 'aim';
+  #spots: ControlSpots | undefined;
   #aim: Aim | null = null;
+  #zone: StickZone = 'rest';
   #stickFinger: number | null = null;
-  #fireFinger: number | null = null;
   #stickSpot: ControlSpot = { x: 0, y: 0, size: 0 };
   /** Where the thumb first landed on the stick. Pushes are measured from there, so a thumb can land anywhere on it. */
   #grabbedAt = { x: 0, y: 0 };
-  readonly #feel: TouchFeel;
 
-  constructor(host: HTMLElement, feel: TouchFeel) {
+  constructor(host: HTMLElement, feel: TouchFeel, stickFeel: StickFeel) {
     this.#feel = feel;
-    this.#fireButton = part('touch-fire', 'fire-button');
-    this.#fireButton.setAttribute('aria-label', 'Fire');
-    this.#fireButton.append(part('', 'fire-cap'));
+    this.#stickFeel = stickFeel;
+    const signal = this.#stop.signal;
+    this.#fireButton = new TouchButton('touch-fire', 'Fire', FIRE_MARK, '', signal);
+    this.#thrustButton = new TouchButton('touch-thrust', 'Thrust', THRUST_MARK, 'thrust-cap', signal);
+    this.#fireButton.pressed.connect((on) => {
+      if (on) this.fire.emit();
+    });
+    this.#thrustButton.pressed.connect((on) => this.thrust.emit(on));
+
     this.#stickBase = part('touch-stick', 'stick');
     this.#stickBase.setAttribute('aria-label', 'Steer');
     this.#shaft = part('', 'stick-shaft');
     this.#ball = part('', 'stick-ball');
-    this.#stickBase.append(part('', 'stick-gate'), this.#shaft, this.#ball);
-    host.append(this.#fireButton, this.#stickBase);
+    this.#stickBase.append(part('', 'stick-thrust-zone'), part('', 'stick-gate'), this.#shaft, this.#ball);
+    host.append(this.#fireButton.element, this.#thrustButton.element, this.#stickBase);
 
-    const options = { signal: this.#stop.signal };
-    this.#fireButton.addEventListener('pointerdown', (event) => this.#pressFire(event), options);
+    const options = { signal };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-      this.#fireButton.addEventListener(type, (event) => this.#releaseFire(event), options);
       this.#stickBase.addEventListener(type, (event) => this.#releaseStick(event), options);
     }
     this.#stickBase.addEventListener('pointerdown', (event) => this.#grabStick(event), options);
@@ -68,35 +130,41 @@ export class TouchControls implements AimSource {
     return this.#aim;
   }
 
+  /** Steer in this style: show the thrust button for aiming, or the thrust zone for turning. */
+  setStyle(style: StickStyle): void {
+    this.#style = style;
+    this.#stickBase.classList.toggle('turn-style', style === 'turn');
+    this.#thrustButton.element.classList.toggle('unused', style === 'turn');
+    this.#layOut();
+  }
+
   /** Move the controls to where the frame now has room for them. */
-  place(fire: ControlSpot, stick: ControlSpot): void {
-    put(this.#fireButton, fire, this.#feel.slack);
-    put(this.#stickBase, stick, this.#feel.slack);
-    this.#stickSpot = stick;
-    this.#drawStick(0, 0);
+  place(spots: ControlSpots): void {
+    this.#spots = spots;
+    this.#layOut();
   }
 
   /** Remove the controls from the page. */
   dispose(): void {
     this.#stop.abort();
     this.fire.clear();
-    this.#fireButton.remove();
+    this.thrust.clear();
+    this.#fireButton.element.remove();
+    this.#thrustButton.element.remove();
     this.#stickBase.remove();
   }
 
-  #pressFire(event: PointerEvent): void {
-    event.preventDefault();
-    if (this.#fireFinger !== null) return;
-    this.#fireFinger = event.pointerId;
-    capture(this.#fireButton, event.pointerId);
-    this.#fireButton.classList.add('pressed');
-    this.fire.emit();
-  }
-
-  #releaseFire(event: PointerEvent): void {
-    if (event.pointerId !== this.#fireFinger) return;
-    this.#fireFinger = null;
-    this.#fireButton.classList.remove('pressed');
+  #layOut(): void {
+    const spots = this.#spots;
+    if (!spots) return;
+    const slack = this.#feel.slack;
+    const aiming = this.#style === 'aim';
+    put(this.#fireButton.element, aiming ? spots.pair.fire : spots.fire, slack);
+    put(this.#thrustButton.element, spots.pair.thrust, slack);
+    put(this.#stickBase, spots.stick, slack);
+    this.#stickSpot = spots.stick;
+    this.#stickBase.style.setProperty('--thrust-degrees', `${this.#stickFeel.thrustDegrees}deg`);
+    this.#drawStick(0, 0);
   }
 
   #grabStick(event: PointerEvent): void {
@@ -111,41 +179,48 @@ export class TouchControls implements AimSource {
 
   #moveStick(event: PointerEvent): void {
     if (event.pointerId !== this.#stickFinger) return;
-    const spot = this.#stickSpot;
-    const reach = spot.size * this.#feel.reach;
+    const reach = this.#stickSpot.size * this.#feel.reach;
     const aim = stickAim(event.clientX - this.#grabbedAt.x, event.clientY - this.#grabbedAt.y, reach);
     this.#aim = aim;
+    this.#setZone(stickZone(aim, this.#stickFeel));
     this.#drawStick(aim.x * reach, -aim.y * reach);
-  }
-
-  /** Draw the stick leaning so its ball is this far, in pixels, from where it rests: the shaft runs from the hole to the ball. */
-  #drawStick(dx: number, dy: number): void {
-    const lift = this.#stickSpot.size * LIFT;
-    const x = dx;
-    const y = dy - lift;
-    const length = Math.hypot(x, y);
-    // The shaft hangs from the hole and turns to reach the ball.
-    const turn = Math.atan2(-x, y);
-    this.#shaft.style.height = `${length}px`;
-    this.#shaft.style.transform = `translateX(-50%) rotate(${turn}rad)`;
-    this.#ball.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
   }
 
   #releaseStick(event: PointerEvent): void {
     if (event.pointerId !== this.#stickFinger) return;
     this.#stickFinger = null;
     this.#aim = null;
+    this.#setZone('rest');
     this.#stickBase.classList.remove('held');
     this.#drawStick(0, 0);
+  }
+
+  /** Light the thrust zone while the thumb is in it, and tick as the thumb enters it, when turning. */
+  #setZone(zone: StickZone): void {
+    const entered = zone === 'thrust' && this.#zone !== 'thrust';
+    this.#zone = zone;
+    if (this.#style !== 'turn') return;
+    this.#stickBase.classList.toggle('thrusting', zone === 'thrust');
+    if (entered) navigator.vibrate?.(this.#stickFeel.thrustTick);
+  }
+
+  /** Draw the stick leaning so its ball is this far, in pixels, from where it rests: the shaft runs from the hole to the ball. */
+  #drawStick(dx: number, dy: number): void {
+    const x = dx;
+    const y = dy - this.#stickSpot.size * LIFT;
+    // The shaft hangs from the hole and turns to reach the ball.
+    this.#shaft.style.height = `${Math.hypot(x, y)}px`;
+    this.#shaft.style.transform = `translateX(-50%) rotate(${Math.atan2(-x, y)}rad)`;
+    this.#ball.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
   }
 }
 
 /** A control's element, its look set by the page's style sheet. */
-function part(id: string, role: string): HTMLElement {
+function part(id: string, classes: string): HTMLElement {
   const element = document.createElement('div');
   if (id) element.id = id;
-  element.className = role;
-  element.dataset['role'] = role;
+  element.className = classes;
+  element.dataset['role'] = classes.split(' ')[0] ?? classes;
   return element;
 }
 

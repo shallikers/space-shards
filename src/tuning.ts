@@ -48,13 +48,20 @@ export const tuning = {
      */
     buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1, bevel: 0.06, corner: 0.22, roughness: 0.55, metalness: 0.08 },
     /**
-     * How the right thumb's stick steers. The ship turns towards where the
-     * stick points, at its usual turn speed. Pushed past thrustShare of the
-     * way, it thrusts too. Below deadZone, a resting thumb does nothing.
-     * Within easeDegrees of the stick's direction, it turns more gently, so
-     * it lines up without wobbling past.
+     * How the right thumb's stick steers. There are two styles to play-test,
+     * chosen in OPTIONS.
+     * - Aim: the ship turns towards where the stick points, at its usual
+     *   turn speed, and a blue button thrusts. Within easeDegrees of the
+     *   stick's direction it turns more gently, so it lines up without
+     *   wobbling past.
+     * - Turn: like the arrow keys. Pushed past thrustShare of the way, and
+     *   within thrustDegrees either side of straight up, it thrusts.
+     *   Anywhere else it turns. As the thumb enters the thrust zone, the
+     *   phone gives a tick of vibration lasting thrustTick milliseconds,
+     *   where the phone allows it.
+     * Below deadZone, a resting thumb does nothing.
      */
-    stick: { deadZone: 0.2, thrustShare: 0.55, easeDegrees: 12 },
+    stick: { deadZone: 0.2, easeDegrees: 12, thrustShare: 0.6, thrustDegrees: 30, thrustTick: 15 },
     /**
      * The fire button and the stick, in frame units unless stated.
      * - size: their width across, where there is room. On a squarer phone they shrink to fit beside the words.
@@ -65,7 +72,16 @@ export const tuning = {
      * - slack: a margin round each control, as a share of its width, that still catches a thumb.
      * - letterHalf: half a side letter's width, as a share of its height, so the controls keep clear of the letters.
      */
-    controls: { size: 2.3, fill: 0.92, fromBottom: 1.75, bottomGap: 0.2, reach: 0.3, slack: 0.25, letterHalf: 0.45 },
+    controls: {
+      size: 2.3, fill: 0.92, fromBottom: 1.75, bottomGap: 0.2, reach: 0.3, slack: 0.25, letterHalf: 0.45,
+      /**
+       * With the aiming stick, fire and thrust share the left thumb: two
+       * smaller buttons, set diagonally, thrust above. Their size is a share
+       * of the single fire button's, and each is moved from where the single
+       * button sits by these shares of its size, across and up.
+       */
+      pair: { share: 0.62, fire: { across: 0.2, up: -0.18 }, thrust: { across: -0.2, up: 0.5 } },
+    },
   },
 
   /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */

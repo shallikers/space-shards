@@ -31,10 +31,29 @@
         box-shadow: 0 calc(var(--size) * 0.045) 0 #5a1f06, 0 calc(var(--size) * 0.07) calc(var(--size) * 0.05) rgba(0, 0, 0, 0.6);
         transition: transform 60ms, box-shadow 60ms, filter 60ms; }
       .fire-button.pressed .fire-cap { transform: translate(-50%, -46%); box-shadow: 0 calc(var(--size) * 0.01) 0 #5a1f06; filter: brightness(1.2); }
+      /* Each button's mark: a gunsight on fire, chevrons on thrust, pressed into the dome. */
+      .fire-cap { display: flex; align-items: center; justify-content: center; color: #7a2e0c; }
+      .button-mark { width: 58%; height: 58%; filter: drop-shadow(0 1px 0 rgba(255, 240, 180, 0.6)); }
+      /* The thrust button: the same button with a blue dome, shown only with the aiming stick. */
+      .fire-cap.thrust-cap { color: #eafaff;
+        background: radial-gradient(circle at 38% 30%, #e9fbff 0 8%, #7fe3ff 22%, #2aa8e0 45%, #135b9a 80%, #0b2f5a 100%);
+        box-shadow: 0 calc(var(--size) * 0.045) 0 #0b2f5a, 0 calc(var(--size) * 0.07) calc(var(--size) * 0.05) rgba(0, 0, 0, 0.6); }
+      .thrust-cap .button-mark { filter: drop-shadow(0 1px 0 #0b2f5a); }
+      .fire-button.pressed .fire-cap.thrust-cap { box-shadow: 0 calc(var(--size) * 0.01) 0 #0b2f5a; }
+      body.phone.playing .fire-button.unused { display: none; }
       /* The stick's round base, with its lilac ring. */
       .stick::before { width: var(--size); height: var(--size); transform: translate(-50%, -50%);
         background: radial-gradient(circle at 50% 45%, #2a1b55 0 55%, #170d38 68%, #8f78dc 71% 75%, #3c2a78 78%, #120a2c 100%);
         box-shadow: 0 calc(var(--size) * 0.05) calc(var(--size) * 0.08) rgba(0, 0, 0, 0.7); }
+      /* With the stick that works like the arrow keys: the thrust zone, an arc at the top of the base, which glows while the thumb is in it. */
+      .stick-thrust-zone { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--size) * 0.94); height: calc(var(--size) * 0.94);
+        transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+        background: conic-gradient(from calc(-1 * var(--thrust-degrees)), #8f78dc 0 calc(2 * var(--thrust-degrees)), transparent 0);
+        -webkit-mask: radial-gradient(circle closest-side, transparent 0 74%, #000 77% 93%, transparent 96%);
+        mask: radial-gradient(circle closest-side, transparent 0 74%, #000 77% 93%, transparent 96%); }
+      .stick.turn-style .stick-thrust-zone { display: block; }
+      .stick.thrusting .stick-thrust-zone { background: conic-gradient(from calc(-1 * var(--thrust-degrees)), #ffc21f 0 calc(2 * var(--thrust-degrees)), transparent 0);
+        filter: drop-shadow(0 0 calc(var(--size) * 0.04) #ffc21f); }
       /* The hole the shaft comes up through. */
       .stick-gate { width: calc(var(--size) * 0.3); height: calc(var(--size) * 0.3); transform: translate(-50%, -50%);
         background: radial-gradient(circle, #000 0 55%, #3c2a78 75%, #24164f 100%); }

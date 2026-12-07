@@ -75,6 +75,31 @@ describe('SettingsList', () => {
   });
 });
 
+describe('SettingsList on a phone', () => {
+  it('offers the stick style after the sound settings, and switches it', () => {
+    const settings = new Settings(memoryStore());
+    const list = new SettingsList<'back'>(kit, tuning.shell.menu, settings, { after: [{ id: 'back', label: 'BACK' }], stick: true });
+    for (let i = 0; i < 3; i++) list.onAction('down');
+    expect(list.selected).toBe('stick');
+    expect(list.onAction('select')).toBeNull();
+    expect(settings.stick).toBe('turn');
+    expect(list.selected).toBe('stick');
+    list.onAction('select');
+    expect(settings.stick).toBe('aim');
+    list.onAction('down');
+    expect(list.onAction('select')).toBe('back');
+    list.dispose();
+  });
+
+  it('leaves the stick out on a desktop', () => {
+    const settings = new Settings(memoryStore());
+    const list = new SettingsList<'back'>(kit, tuning.shell.menu, settings, { after: [{ id: 'back', label: 'BACK' }] });
+    for (let i = 0; i < 3; i++) list.onAction('down');
+    expect(list.selected).toBe('back');
+    list.dispose();
+  });
+});
+
 describe('ControlsScreen', () => {
   const look = { ...tuning.shell.controls, headingHeight: tuning.shell.headingHeight, menu: tuning.shell.menu };
   const lines = [{ keys: 'LEFT RIGHT', does: 'TURN' }, { keys: 'SPACE', does: 'FIRE' }];

@@ -41,10 +41,17 @@ export interface AimSource {
   readonly aim: Aim | null;
 }
 
-/** What a game reads each frame: the actions held, and on a phone, where the stick is pushed. */
+/**
+ * How a phone's stick steers. 'aim': the ship turns to face where it is
+ * pushed. 'turn': it works like the arrow keys.
+ */
+export type StickStyle = 'aim' | 'turn';
+
+/** What a game reads each frame: the actions held, and on a phone, where the stick is pushed and how it steers. */
 export interface GameControls extends HeldActions {
   /** Where the stick is pushed, or null if there is no stick or no thumb on it. */
   readonly aim?: Aim | null;
+  readonly stickStyle?: StickStyle;
 }
 
 /** A point on the play area, from -1 to 1 across and from -1 (bottom) to 1 (top). */
@@ -72,6 +79,9 @@ export class Input implements GameControls {
   readonly #held = new Set<Action>();
   readonly #stop = new AbortController();
   #stick: AimSource | undefined;
+  #style: () => StickStyle = () => 'aim';
+  /** Actions held by touch controls, such as a phone's thrust button. */
+  readonly #touchHeld = new Set<Action>();
 
   /** @param area The element that shows the play area. Points are measured across it. */
   constructor(area: HTMLElement) {
@@ -94,9 +104,21 @@ export class Input implements GameControls {
     return this.#stick?.aim ?? null;
   }
 
-  /** Take aim from a phone's stick. */
-  useStick(stick: AimSource): void {
+  /** How the phone's stick steers. */
+  get stickStyle(): StickStyle {
+    return this.#style();
+  }
+
+  /** Take aim from a phone's stick, steering in the style asked for now. */
+  useStick(stick: AimSource, style: () => StickStyle): void {
     this.#stick = stick;
+    this.#style = style;
+  }
+
+  /** Hold or let go of an action from a touch control, such as a phone's thrust button. */
+  hold(action: Action, on: boolean): void {
+    if (on) this.#touchHeld.add(action);
+    else this.#touchHeld.delete(action);
   }
 
   /** Report an action asked for by something other than a key, such as a phone's fire button. */
@@ -107,7 +129,7 @@ export class Input implements GameControls {
 
   /** Whether an action's key is being held down now. */
   isHeld(action: Action): boolean {
-    return this.#held.has(action);
+    return this.#held.has(action) || this.#touchHeld.has(action);
   }
 
   /** Stop listening. */

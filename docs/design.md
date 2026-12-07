@@ -290,9 +290,11 @@ The game plays on phones, held sideways. It keeps its look.
 - **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere on an item's button counts, even beside its words.
 - **Held upright,** the game asks the player to turn the phone sideways.
 - **Controls.** They show only while a game is being played, in the outer bottom corners of the side panels. On a squarer phone they shrink to stay clear of the words.
-    - **Fire,** under the left thumb: a gold console button in a dark bezel with a lilac rim. It sinks when pressed. Each press fires one shot, as Space does.
-    - **The stick,** under the right thumb: an arcade joystick, a gold ball on a steel shaft rising from a round base. It leans with the thumb and springs back when let go. A push is measured from where the thumb lands.
-    - **Steering.** The ship turns towards where the stick points, at its usual turn speed, and eases as it lines up so it does not wobble past. Pushed more than about half way, it also thrusts. A resting thumb does nothing.
+    - **The stick,** under the right thumb: an arcade joystick, a gold ball on a steel shaft rising from a round base. It leans with the thumb and springs back when let go. A push is measured from where the thumb lands. A resting thumb does nothing.
+    - **Two stick styles, for play-testing,** chosen in OPTIONS as STICK AIMS or STICK TURNS. Once Steve has chosen, the other goes.
+    - **Stick aims** (the first choice). The ship turns towards where the stick points, at its usual turn speed, easing as it lines up. The stick never thrusts. The left thumb has two console buttons, set diagonally: a blue thrust button with chevrons above, and a gold fire button with a gunsight below. A thumb across both presses both.
+    - **Stick turns.** It works like the arrow keys. Pushed sideways, the ship turns at full speed. Pushed far up, into a narrow zone 30 degrees either side of straight up, it thrusts. The zone shows as a lilac arc on the base, which glows gold while thrusting. Where the phone allows it, a tick of vibration marks entering the zone. Android phones do. iPhones do not. The left thumb has one larger fire button.
+    - **Fire.** Each press fires one shot, as Space does. Thrust lasts as long as it is held.
     - **No brake** on phones.
     - **Pause.** A tap on the top band, where the scores are, pauses. Another tap carries on. Leaving the game for another app also pauses it.
 - **Full screen.** A tap asks the browser for full screen, held sideways, until it works. Browsers that refuse, such as Safari on iPhone, keep the page as it is.

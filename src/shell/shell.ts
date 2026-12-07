@@ -101,8 +101,10 @@ export interface ShellOptions {
   readonly toPlayArea: (point: { x: number; y: number }) => PlayAreaPoint;
   readonly store: ScoreStore;
   readonly credits: readonly CreditLine[];
-  /** The game's controls, for the controls screen, and any tips shown below them. */
-  readonly controls: readonly ControlLine[];
+  /** The game's controls, for the controls screen, and any tips shown below them. Worked out afresh each time it is shown, as they can depend on the settings. */
+  readonly controls: () => readonly ControlLine[];
+  /** Whether OPTIONS offers the phone's stick style. */
+  readonly stickSetting?: boolean;
   readonly tips: readonly string[];
   readonly version: string;
   /** The company shown at the bottom left of the frame. */
@@ -321,7 +323,7 @@ export class Shell {
 
   #showOptions(): void {
     const { kit, look, settings } = this.#options;
-    const screen = new OptionsScreen(kit, { ...look.menu, headingHeight: look.headingHeight }, settings);
+    const screen = new OptionsScreen(kit, { ...look.menu, headingHeight: look.headingHeight }, settings, this.#options.stickSetting);
     screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
     this.#show(screen, 'options');
   }
@@ -335,7 +337,7 @@ export class Shell {
 
   #showControls(): void {
     const { kit, look, controls, tips } = this.#options;
-    const screen = new ControlsScreen(kit, { ...look.controls, headingHeight: look.headingHeight, menu: look.menu }, controls, tips);
+    const screen = new ControlsScreen(kit, { ...look.controls, headingHeight: look.headingHeight, menu: look.menu }, controls(), tips);
     screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
     this.#show(screen, 'controls');
   }

@@ -5,7 +5,7 @@ import { SelectableList, type ListLook } from './selectableList';
 import type { PlayAreaPoint, ScreenKit } from './screen';
 
 /** The sound settings' own items. */
-type SettingId = 'sound' | 'music' | 'volume';
+type SettingId = 'sound' | 'music' | 'volume' | 'stick';
 
 /**
  * The sound settings as a list, used by the options screen and the pause
@@ -14,7 +14,8 @@ type SettingId = 'sound' | 'music' | 'volume';
  *
  * Choosing SOUND or MUSIC switches it. The left and right arrows turn the
  * volume down and up; choosing VOLUME, or clicking it, turns it up a step,
- * round to 0 after the loudest. Choosing any other item hands it back.
+ * round to 0 after the loudest. On a phone, STICK AIMS or STICK TURNS
+ * switches how the stick steers. Choosing any other item hands it back.
  */
 export class SettingsList<Extra extends string> {
   readonly object = new Group();
@@ -23,14 +24,21 @@ export class SettingsList<Extra extends string> {
   readonly #settings: Settings;
   readonly #before: readonly { id: Extra; label: string }[];
   readonly #after: readonly { id: Extra; label: string }[];
+  readonly #withStick: boolean;
   #list: SelectableList<Extra | SettingId>;
 
   constructor(
     kit: ScreenKit,
     look: ListLook,
     settings: Settings,
-    items: { readonly before?: readonly { id: Extra; label: string }[]; readonly after?: readonly { id: Extra; label: string }[] },
+    items: {
+      readonly before?: readonly { id: Extra; label: string }[];
+      readonly after?: readonly { id: Extra; label: string }[];
+      /** Whether to offer the phone's stick style. */
+      readonly stick?: boolean;
+    },
   ) {
+    this.#withStick = items.stick ?? false;
     this.#kit = kit;
     this.#look = look;
     this.#settings = settings;
@@ -52,6 +60,7 @@ export class SettingsList<Extra extends string> {
       { id: 'sound', label: settings.soundOn ? 'SOUND ON' : 'SOUND OFF' },
       { id: 'music', label: settings.musicOn ? 'MUSIC ON' : 'MUSIC OFF' },
       { id: 'volume', label: `VOLUME ${settings.volume}` },
+      ...(this.#withStick ? [{ id: 'stick' as const, label: settings.stick === 'aim' ? 'STICK AIMS' : 'STICK TURNS' }] : []),
       ...this.#after,
     ]);
     list.model.select(chosen);
@@ -74,6 +83,7 @@ export class SettingsList<Extra extends string> {
     if (chosen === 'sound') settings.setSound(!settings.soundOn);
     else if (chosen === 'music') settings.setMusic(!settings.musicOn);
     else if (chosen === 'volume') settings.setVolume(settings.volume >= LOUDEST ? 0 : settings.volume + 1);
+    else if (chosen === 'stick') settings.setStick(settings.stick === 'aim' ? 'turn' : 'aim');
     else return chosen;
     this.#refresh();
     return null;

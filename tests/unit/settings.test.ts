@@ -52,6 +52,15 @@ describe('Settings', () => {
     expect(new Settings(memoryStore('{"volume":"loud"}')).volume).toBe(7);
   });
 
+  it('remembers how the phone stick steers, aiming at first', () => {
+    const store = memoryStore();
+    const settings = new Settings(store);
+    expect(settings.stick).toBe('aim');
+    settings.setStick('turn');
+    expect(new Settings(store).stick).toBe('turn');
+    expect(new Settings(memoryStore('{"stick":"wobble"}')).stick).toBe('aim');
+  });
+
   it('reads settings saved before music and volume existed', () => {
     const settings = new Settings(memoryStore('{"soundOn":false}'));
     expect([settings.soundOn, settings.musicOn, settings.volume]).toEqual([false, true, 7]);

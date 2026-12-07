@@ -22,10 +22,14 @@ function aim(page: Page): Promise<{ x: number; y: number } | null> {
   return page.evaluate(() => (window as DebugWindow).spaceShards!.input.aim);
 }
 
-/** Open the phone version, held sideways, and start a game by tapping START. Waits until the ship is in play. */
-async function startPhoneGame(page: Page): Promise<string[]> {
+/**
+ * Open the phone version, held sideways, with the stick steering in the style
+ * given, and start a game by tapping START. Waits until the ship is in play.
+ */
+async function startPhoneGame(page: Page, stick: 'aim' | 'turn' = 'aim'): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript((style) => window.localStorage.setItem('space-shards.settings', JSON.stringify({ stick: style })), stick);
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/?seed=7&debug&phone');
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'menu');
@@ -60,6 +64,7 @@ test('on a phone, the controls show only in play, in the side panels clear of th
   await expect(page.locator('#touch-stick')).toBeHidden();
   const errors = await startPhoneGame(page);
   await expect(page.locator('#touch-fire')).toBeVisible();
+  await expect(page.locator('#touch-thrust')).toBeVisible();
   await expect(page.locator('#touch-stick')).toBeVisible();
   const play = await page.locator('#arcade-play-area').boundingBox();
   const fire = await middle(page, '#touch-fire');
@@ -83,27 +88,79 @@ test('on a phone, the fire button fires', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('on a phone, the stick turns the ship towards it, and pushed far, thrusts', async ({ page }) => {
-  const errors = await startPhoneGame(page);
+test('on a phone, the aiming stick turns the ship towards it but never thrusts; the blue button thrusts', async ({ page }) => {
+  const errors = await startPhoneGame(page, 'aim');
+  await expect(page.locator('#touch-thrust')).toBeVisible();
   const stick = await middle(page, '#touch-stick');
-  const reach = ((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5 * 0.3;
-  // A little way right: the ship turns to point right, without thrusting.
+  const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
+  // Pushed all the way right: the ship turns to point right, and does not move.
   await page.mouse.move(stick.x, stick.y);
   await page.mouse.down();
-  await page.mouse.move(stick.x + reach * 0.4, stick.y, { steps: 3 });
+  await page.mouse.move(stick.x + reach * 2, stick.y, { steps: 3 });
   await page.waitForTimeout(600);
   let now = await round(page);
   // Pointing right is a quarter turn clockwise from up.
   expect(Math.abs(Math.atan2(Math.sin(now.ship.angle + Math.PI / 2), Math.cos(now.ship.angle + Math.PI / 2)))).toBeLessThan(0.1);
   expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeLessThan(0.01);
-  await page.screenshot({ path: 'screenshots/phone-stick.png' });
-  // Pushed all the way right: it thrusts that way.
-  await page.mouse.move(stick.x + reach * 2, stick.y, { steps: 3 });
+  await page.screenshot({ path: 'screenshots/phone-aim.png' });
+  await page.mouse.up();
+  // The thrust button, held, thrusts the way the ship points.
+  const thrust = await middle(page, '#touch-thrust');
+  await finger(page, 'pointerdown', 21, thrust.x, thrust.y, '#touch-thrust');
   await page.waitForTimeout(300);
+  await page.screenshot({ path: 'screenshots/phone-thrust-pressed.png' });
   now = await round(page);
   expect(now.ship.vx).toBeGreaterThan(1);
-  await page.mouse.up();
+  await finger(page, 'pointerup', 21, thrust.x, thrust.y, '#touch-thrust');
   expect(errors).toEqual([]);
+});
+
+test('on a phone, the stick worked like the arrow keys turns sideways and thrusts only in its zone at the top', async ({ page }) => {
+  const errors = await startPhoneGame(page, 'turn');
+  await expect(page.locator('#touch-thrust')).toBeHidden();
+  const stick = await middle(page, '#touch-stick');
+  const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
+  // Pushed half way right: the ship keeps turning clockwise, and does not move.
+  const start = (await round(page)).ship.angle;
+  await finger(page, 'pointerdown', 31, stick.x, stick.y, '#touch-stick');
+  await finger(page, 'pointermove', 31, stick.x + reach / 2, stick.y, '#touch-stick');
+  await page.waitForTimeout(500);
+  let now = await round(page);
+  expect(now.ship.angle).toBeLessThan(start - 1);
+  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeLessThan(0.01);
+  await expect(page.locator('#touch-stick')).not.toHaveClass(/thrusting/);
+  // Pushed up, a little way: still not thrusting. A light thumb never thrusts.
+  await finger(page, 'pointermove', 31, stick.x, stick.y - reach * 0.4, '#touch-stick');
+  await page.waitForTimeout(200);
+  expect(Math.hypot((await round(page)).ship.vx, (await round(page)).ship.vy)).toBeLessThan(0.01);
+  // Pushed all the way up: the zone lights and the ship thrusts.
+  await finger(page, 'pointermove', 31, stick.x, stick.y - reach, '#touch-stick');
+  await expect(page.locator('#touch-stick')).toHaveClass(/thrusting/);
+  await page.waitForTimeout(300);
+  now = await round(page);
+  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeGreaterThan(1);
+  await page.screenshot({ path: 'screenshots/phone-turn-thrusting.png' });
+  await finger(page, 'pointerup', 31, stick.x, stick.y - reach, '#touch-stick');
+  await expect(page.locator('#touch-stick')).not.toHaveClass(/thrusting/);
+  expect(errors).toEqual([]);
+});
+
+test('on a phone, OPTIONS switches how the stick steers', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/?seed=7&debug&phone');
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'menu');
+  await page.waitForTimeout(800);
+  const play = await page.locator('#arcade-play-area').boundingBox();
+  if (!play) throw new Error('No play area');
+  // OPTIONS is the third of five menu buttons, in the middle.
+  await page.mouse.click(play.x + play.width / 2, play.y + play.height / 2);
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.screenName === 'options');
+  await page.waitForTimeout(600);
+  // STICK is the fourth of five items: SOUND, MUSIC, VOLUME, STICK, BACK.
+  await page.mouse.click(play.x + play.width / 2, play.y + play.height * (0.5 + 2.8 / 20));
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('space-shards.settings') ?? '{}').stick)).toBe('turn');
+  await page.screenshot({ path: 'screenshots/phone-options.png' });
 });
 
 test('on a phone, a tap on the top band pauses, and another carries on', async ({ page }) => {

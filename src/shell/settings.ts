@@ -1,4 +1,7 @@
+import type { StickStyle } from '../core/input';
 import { Signal } from '../core/signal';
+
+export type { StickStyle };
 import type { ScoreStore } from './scores/highScores';
 
 /** The loudest volume step. Volume runs from 0, silent, to this. */
@@ -9,6 +12,7 @@ interface Saved {
   readonly soundOn: boolean;
   readonly musicOn: boolean;
   readonly volume: number;
+  readonly stick: StickStyle;
 }
 
 /**
@@ -28,7 +32,7 @@ export class Settings {
    */
   constructor(store: ScoreStore, defaultVolume = 7) {
     this.#store = store;
-    const defaults: Saved = { soundOn: true, musicOn: true, volume: defaultVolume };
+    const defaults: Saved = { soundOn: true, musicOn: true, volume: defaultVolume, stick: 'aim' };
     let found: Partial<Record<keyof Saved, unknown>> = {};
     try {
       const parsed: unknown = JSON.parse(store.load() ?? '{}');
@@ -42,6 +46,7 @@ export class Settings {
       soundOn: flag(found.soundOn, defaults.soundOn),
       musicOn: flag(found.musicOn, defaults.musicOn),
       volume: Math.max(0, Math.min(LOUDEST, volume)),
+      stick: found.stick === 'aim' || found.stick === 'turn' ? found.stick : defaults.stick,
     };
   }
 
@@ -66,6 +71,15 @@ export class Settings {
 
   setMusic(on: boolean): void {
     this.#change({ musicOn: on });
+  }
+
+  /** How a phone's stick steers. */
+  get stick(): StickStyle {
+    return this.#saved.stick;
+  }
+
+  setStick(style: StickStyle): void {
+    this.#change({ stick: style });
   }
 
   /** Set the volume, kept within 0 to LOUDEST. */

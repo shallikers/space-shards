@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Aim } from '../../src/core/input';
 import { PLAYFIELD_HEIGHT } from '../../src/core/stage';
-import { stickAim } from '../../src/core/stick';
-import { steerByAim } from '../../src/game/play/aimSteering';
+import { stickAim, stickZone } from '../../src/core/stick';
+import { steerByAim, steerByTurn } from '../../src/game/play/aimSteering';
 import { makeShardsGame } from '../../src/game/shardsSetup';
 import { layoutScreen } from '../../src/shell/frame/screenLayout';
 import { phoneAspect } from '../../src/shell/phone';
@@ -30,7 +30,30 @@ describe('the stick', () => {
   });
 });
 
-describe('steering by the stick', () => {
+describe('the stick worked like the arrow keys', () => {
+  it('has a narrow thrust zone at the top, far out, and turns everywhere else', () => {
+    expect(stickZone({ x: 0.05, y: 0.1 }, steering)).toBe('rest');
+    expect(stickZone({ x: 0, y: 0.9 }, steering)).toBe('thrust');
+    // Up, but not far enough: turning, so a light thumb never thrusts.
+    expect(stickZone({ x: 0, y: steering.thrustShare - 0.05 }, steering)).toBe('turn');
+    // Far, but outside the cone either side of up.
+    const outside = ((steering.thrustDegrees + 5) * Math.PI) / 180;
+    expect(stickZone({ x: Math.sin(outside), y: Math.cos(outside) }, steering)).toBe('turn');
+    const inside = ((steering.thrustDegrees - 5) * Math.PI) / 180;
+    expect(stickZone({ x: Math.sin(inside), y: Math.cos(inside) }, steering)).toBe('thrust');
+  });
+
+  it('turns at full speed, as the arrow keys do, and thrusts in the zone without turning', () => {
+    expect(steerByTurn({ x: 0.5, y: 0.2 }, steering)).toEqual({ turn: 1, thrust: false });
+    expect(steerByTurn({ x: -0.9, y: -0.3 }, steering)).toEqual({ turn: -1, thrust: false });
+    expect(steerByTurn({ x: 0.1, y: 1 }, steering)).toEqual({ turn: 0, thrust: true });
+    // Pulled straight down: nothing, as there is no brake on phones.
+    expect(steerByTurn({ x: 0, y: -1 }, steering)).toEqual({ turn: 0, thrust: false });
+    expect(steerByTurn({ x: 0.05, y: 0.05 }, steering)).toEqual({ turn: 0, thrust: false });
+  });
+});
+
+describe('the aiming stick', () => {
   it('does nothing while the thumb rests near the middle', () => {
     expect(steerByAim({ x: 0.1, y: 0.05 }, 0, steering)).toEqual({ turn: 0, thrust: false });
   });
@@ -50,9 +73,9 @@ describe('steering by the stick', () => {
     expect(close.turn).toBeCloseTo(0.5);
   });
 
-  it('thrusts only when pushed far enough', () => {
-    expect(steerByAim({ x: 0, y: steering.thrustShare - 0.01 }, 0, steering).thrust).toBe(false);
-    expect(steerByAim({ x: 0, y: steering.thrustShare }, 0, steering).thrust).toBe(true);
+  it('never thrusts, however far it is pushed: a button does that', () => {
+    expect(steerByAim({ x: 0, y: 1 }, 0, steering).thrust).toBe(false);
+    expect(steerByAim({ x: 1, y: 0 }, 0, steering).thrust).toBe(false);
   });
 
   it('flies the real ship round to the stick and holds it there, without wobbling past', () => {
@@ -69,8 +92,8 @@ describe('steering by the stick', () => {
     const step = 1 / 60;
     for (let t = 0; t < 10 && game.round.state !== 'playing'; t += step) game.update(step);
     expect(game.round.state).toBe('playing');
-    // Point the stick down and to the left, gently: a turn of 135 degrees anticlockwise.
-    aim = { x: -0.3, y: -0.3 };
+    // Point the stick down and to the left, all the way: a turn of 135 degrees anticlockwise.
+    aim = { x: -0.7, y: -0.7 };
     const wanted = (135 * Math.PI) / 180;
     const off = (): number => Math.abs(Math.atan2(Math.sin(game.round.ship.angle - wanted), Math.cos(game.round.ship.angle - wanted)));
     let worst = 0;
@@ -81,7 +104,7 @@ describe('steering by the stick', () => {
     }
     // 135 degrees at 300 a second takes under half a second; after that it holds steady.
     expect(worst).toBeLessThan(0.02);
-    // Gently pushed, it never thrusts.
+    // Pushed all the way, it still does not thrust.
     expect(Math.hypot(game.round.ship.vx, game.round.ship.vy)).toBeLessThan(1e-6);
     game.dispose();
   });
@@ -116,6 +139,23 @@ describe('where the touch controls go', () => {
       expect(layout.screen.x + layout.screen.width - stick.x + stick.size / 2).toBeLessThanOrEqual(lettersStart + 1e-9);
       expect(fire.size).toBeLessThanOrEqual(placing.size * unit + 1e-9);
       expect(fire.size).toBeGreaterThan(36);
+    }
+  });
+
+  it('fits fire and thrust as a pair under the left thumb, on screen, clear of the letters and each other', () => {
+    for (const [width, height] of [[844, 390], [740, 360], [640, 360], [932, 430]] as const) {
+      const { pair, layout } = spotsFor(width, height);
+      const unit = layout.screen.height / 9;
+      const lettersStart = layout.screen.x + layout.leftWord.width - (placing.wordInset + placing.letterHalf) * unit;
+      for (const spot of [pair.fire, pair.thrust]) {
+        expect(spot.x - spot.size / 2).toBeGreaterThanOrEqual(layout.screen.x);
+        expect(spot.x + spot.size / 2).toBeLessThanOrEqual(lettersStart + 1e-9);
+        expect(spot.y + spot.size / 2).toBeLessThanOrEqual(layout.screen.y + layout.screen.height);
+        expect(spot.size).toBeGreaterThan(30);
+      }
+      // Thrust above fire, and the two buttons do not overlap.
+      expect(pair.thrust.y).toBeLessThan(pair.fire.y);
+      expect(Math.hypot(pair.fire.x - pair.thrust.x, pair.fire.y - pair.thrust.y)).toBeGreaterThanOrEqual(pair.fire.size);
     }
   });
 });

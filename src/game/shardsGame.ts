@@ -1,7 +1,7 @@
 import { cueSounds } from './sound/soundCues';
 import { Group } from 'three';
 import type { Action, GameControls } from '../core/input';
-import { steerByAim, type AimSteering } from './play/aimSteering';
+import { steerByAim, steerByTurn, type AimSteering } from './play/aimSteering';
 import { SeededRandom } from '../core/random';
 import { Signal } from '../core/signal';
 import type { GameScene, GateFlight } from '../shell/shell';
@@ -278,7 +278,11 @@ export class ShardsGame implements GameScene {
     const held = this.#controls;
     const round = this.round;
     // On a phone, a thumb on the stick steers; the keys still work alongside it.
-    const aim = held.aim ? steerByAim(held.aim, round.ship.angle, this.#steering) : { turn: 0, thrust: false };
+    const aim = !held.aim
+      ? { turn: 0, thrust: false }
+      : held.stickStyle === 'turn'
+        ? steerByTurn(held.aim, this.#steering)
+        : steerByAim(held.aim, round.ship.angle, this.#steering);
     const keyTurn = (held.isHeld('right') ? 1 : 0) - (held.isHeld('left') ? 1 : 0);
     round.update(seconds, {
       turn: Math.max(-1, Math.min(1, keyTurn + aim.turn)),

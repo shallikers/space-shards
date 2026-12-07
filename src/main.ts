@@ -98,11 +98,13 @@ const frame = new ArcadeFrame(document.body, canvas, {
 });
 const stage = new Stage(canvas);
 const input = new Input(canvas);
+const settings = new Settings(browserStore('space-shards.settings'), tuning.sound.defaultVolume);
 
-// On a phone: a fire button for the left thumb and a stick for the right, in the side panels' outer
-// bottom corners. A tap on the top band pauses, as Escape does.
+// On a phone: fire, and thrust with the aiming stick, for the left thumb, and a stick for the right, in the
+// side panels' outer bottom corners. A tap on the top band pauses, as Escape does. How the stick steers
+// is set in OPTIONS, for play-testing.
 if (phone) {
-  const touch = new TouchControls(document.body, phoneLook.controls);
+  const touch = new TouchControls(document.body, phoneLook.controls, phoneLook.stick);
   const placing = {
     ...phoneLook.controls,
     wordInset: phoneLook.wordInset,
@@ -110,13 +112,15 @@ if (phone) {
     unitsTall: FRAME_HEIGHT,
   };
   const place = (): void => {
-    const spots = controlSpots(frame.layout, placing);
-    touch.place(spots.fire, spots.stick);
+    touch.place(controlSpots(frame.layout, placing));
   };
   frame.fitted.connect(place);
   place();
+  touch.setStyle(settings.stick);
+  settings.changed.connect(() => touch.setStyle(settings.stick));
   touch.fire.connect(() => input.press('fire'));
-  input.useStick(touch);
+  touch.thrust.connect((on) => input.hold('up', on));
+  input.useStick(touch, () => settings.stick);
   frame.topInfo.addEventListener('pointerdown', () => input.press('pause'));
   // A tap goes full screen and holds the phone sideways, where the browser allows it. Browsers only allow it
   // as a finger lifts, so ask then, and keep asking at each tap until it works.
@@ -161,7 +165,6 @@ const kit: ScreenKit = {
 
 // Sound starts on the player's first key press or click. The sound effects and the music each
 // have their own on and off, and both go through the volume setting.
-const settings = new Settings(browserStore('space-shards.settings'), tuning.sound.defaultVolume);
 const loudness = (volume: number): number => (tuning.sound.loudest * volume) / LOUDEST;
 const audio = new AudioOut(true, loudness(settings.volume));
 audio.listen(window);
@@ -174,6 +177,15 @@ settings.changed.connect((changed) => {
 });
 const sounds = new ShardsSounds(effects, tuning.sound);
 const music = new AmbientMusic(musicChannel, tuning.sound.music);
+
+/** The keys, for the controls screen on a desktop. */
+const DESKTOP_CONTROLS = [
+  { keys: 'LEFT  RIGHT', does: 'TURN' },
+  { keys: 'UP', does: 'THRUST' },
+  { keys: 'DOWN', does: 'BRAKE' },
+  { keys: 'SPACE', does: 'FIRE' },
+  { keys: 'ESC', does: 'PAUSE' },
+];
 
 const shell = new Shell({
   kit,
@@ -189,20 +201,23 @@ const shell = new Shell({
   toPlayArea: (point) => stage.toWorld(point),
   store: browserStore('space-shards.high-scores'),
   credits: CREDITS,
-  controls: phone
-    ? [
-        { keys: 'STICK', does: 'TURN' },
-        { keys: 'PUSH FAR', does: 'THRUST' },
-        { keys: 'BUTTON', does: 'FIRE' },
-        { keys: 'TAP SCORES', does: 'PAUSE' },
-      ]
-    : [
-        { keys: 'LEFT  RIGHT', does: 'TURN' },
-        { keys: 'UP', does: 'THRUST' },
-        { keys: 'DOWN', does: 'BRAKE' },
-        { keys: 'SPACE', does: 'FIRE' },
-        { keys: 'ESC', does: 'PAUSE' },
-      ],
+  controls: () =>
+    !phone
+      ? DESKTOP_CONTROLS
+      : settings.stick === 'aim'
+        ? [
+            { keys: 'STICK', does: 'AIM' },
+            { keys: 'BLUE BUTTON', does: 'THRUST' },
+            { keys: 'GOLD BUTTON', does: 'FIRE' },
+            { keys: 'TAP SCORES', does: 'PAUSE' },
+          ]
+        : [
+            { keys: 'STICK SIDEWAYS', does: 'TURN' },
+            { keys: 'STICK UP', does: 'THRUST' },
+            { keys: 'BUTTON', does: 'FIRE' },
+            { keys: 'TAP SCORES', does: 'PAUSE' },
+          ],
+  stickSetting: phone,
   tips: ['SHOOT EVERY ROCK TO CLEAR THE LEVEL', `SAUCERS ARE WORTH ${tuning.play.saucers.score}`],
   version: `V${version}`,
   settings,
