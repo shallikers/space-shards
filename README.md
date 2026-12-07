@@ -12,9 +12,10 @@ The game is published to itch.io from GitHub, by hand. Nothing publishes on its 
 
 The pages:
 - **draft**: <https://shallikers.itch.io/space-shards-phone-test>, for trying a build on a phone before it goes public. Any branch can be published here, as often as needed.
+- **public**: to come. It will take builds from main only, once per version, and only main will be able to reach it.
 
 ### Set up once
 
 - Create an API key on itch.io: **Settings**, **API keys**, **Generate new API key**.
 - Save it on GitHub as an Actions secret named `BUTLER_API_KEY`: the repository's **Settings**, **Secrets and variables**, **Actions**, **New repository secret**. The key is a password for the itch.io account. It never goes in the repository.
-- After the first upload to a page, open the page's **Edit game** on itch.io and tick **This file will be played in the browser** on the uploaded file. Later uploads keep the setting.
+- After the first upload to a page, open the page's **Edit game** on itch.io. Tick **This file will be played in the browser** on the new upload, called `html5`. Delete the older, hand-uploaded files, so only the `html5` upload is left. Later uploads replace it and keep the setting.
