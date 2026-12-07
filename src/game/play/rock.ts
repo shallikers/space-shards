@@ -17,8 +17,12 @@ export interface MaterialSettings {
   readonly hitsChange: number;
   /** The size's score is multiplied by this. */
   readonly scoreShare: number;
-  /** How common it is among new rocks. The shares of all materials are weighed against each other. */
+  /** How common it is among new rocks, once fully grown. The shares of all materials are weighed against each other. */
   readonly share: number;
+  /** The first level it appears on. That level always has at least one, so the player meets it. */
+  readonly fromLevel: number;
+  /** Over how many levels its share grows to full, starting from its first level. */
+  readonly growLevels: number;
   /** The sizes it passes through as it breaks, from large to the size that bursts. */
   readonly sizes: readonly RockSize[];
   /** How many pieces each break gives, if not the size's usual number. */
@@ -37,6 +41,8 @@ export interface RockSettings {
   readonly materials: Readonly<Record<RockMaterial, MaterialSettings>>;
   readonly spinKick: readonly number[];
   readonly settle: number;
+  /** A rock drifting in moves towards the screen at no less than this share of its drift speed, on each side it is not yet inside. */
+  readonly enterSpeed: number;
   readonly splitSpeed: number;
   readonly hitShare: number;
   /** A hit counts at the rock's drawn outline, shrunk to this share. */
@@ -45,6 +51,8 @@ export interface RockSettings {
   readonly breakSurface: BreakSettings;
   /** How many faces round the one struck glow too: 0 for that face alone, up to 1 for every face turned that way. */
   readonly hitGlowSpread: number;
+  /** How bouncy rocks are when they bump into each other: 1 keeps all their speed, 0 none. */
+  readonly bounce: number;
   /** How far the struck face's glow tips towards the viewer, so it shows: from 0, square to the shot, upwards. */
   readonly hitGlowTilt: number;
   /** The most pieces a rock is cracked into before the smallest crumble away, so breaking never takes too long. */
@@ -220,6 +228,27 @@ export class Rock {
     return faces.some(([i, j, k]) => overTriangle(px, py, flat, i, j, k));
   }
 
+  /**
+   * How far the rock's outline reaches from its centre in a direction of
+   * length 1, as it faces now: as far as its farthest corner that way, shrunk
+   * a little so a graze at a jagged corner is forgiven. Rocks use it to bump
+   * into each other.
+   */
+  outlineReach(ux: number, uy: number): number {
+    let farthest = 0;
+    const turn = this.asteroid.orientation;
+    for (const corner of this.asteroid.shape.vertices) {
+      local.set(...corner).applyQuaternion(turn);
+      farthest = Math.max(farthest, local.x * ux + local.y * uy);
+    }
+    return farthest * this.#settings.outlineShare;
+  }
+
+  /** How far the farthest corner is from the centre, any way: nothing farther can touch the rock. */
+  get reach(): number {
+    return this.#reach();
+  }
+
   /** How far the farthest corner is from the centre, any way: nothing farther can touch the rock. */
   #reach(): number {
     if (this.#reachVersion !== this.asteroid.shapeVersion) {
@@ -255,10 +284,12 @@ export class Rock {
     const { halfWidth, halfHeight } = this.#bounds;
     if (this.entering) {
       if (Math.abs(this.x) + this.radius <= halfWidth && Math.abs(this.y) + this.radius <= halfHeight) this.entering = false;
-      // A rock outside the play area that is heading further away, such as a piece of a rock broken
-      // as it came in, turns back, so it always comes onto the screen.
-      if (Math.abs(this.x) > halfWidth && this.x * this.vx > 0) this.vx = -this.vx;
-      if (Math.abs(this.y) > halfHeight && this.y * this.vy > 0) this.vy = -this.vy;
+      // On each side it is not yet inside, a rock drifting in heads towards the screen at a least speed.
+      // Without this, a rock could drift along outside an edge, or half over it, for ever: for example a
+      // piece of a rock broken as it came in, sent sideways. That was the cause of levels that would not end.
+      const least = drift * settings.enterSpeed;
+      if (Math.abs(this.x) + this.radius > halfWidth && -Math.sign(this.x) * this.vx < least) this.vx = -Math.sign(this.x) * least;
+      if (Math.abs(this.y) + this.radius > halfHeight && -Math.sign(this.y) * this.vy < least) this.vy = -Math.sign(this.y) * least;
       return;
     }
     this.x = wrap(this.x, halfWidth);

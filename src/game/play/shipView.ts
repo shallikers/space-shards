@@ -12,10 +12,22 @@ export interface ShipViewSettings {
   readonly bank: number;
   /** How quickly it rolls into and out of a lean. */
   readonly bankRate: number;
-  readonly invulnerable: { readonly look: InvulnerableLook; readonly colour: number };
+  readonly invulnerable: {
+    readonly look: InvulnerableLook;
+    readonly colour: number;
+    /** How the shell and the glow breathe: see the tuning file. */
+    readonly breathe: {
+      readonly rate: number;
+      readonly swell: number;
+      readonly opacity: number;
+      readonly opacityBreath: number;
+      readonly glow: number;
+      readonly glowBreath: number;
+    };
+  };
 }
 
-/** In the last second of invulnerability, the effect flickers to warn that it is ending. */
+/** In the last second of invulnerability, the shell and the glow fade out, and the classic flash blinks faster, to warn that it is ending. */
 const WARNING_SECONDS = 1;
 
 /**
@@ -70,21 +82,23 @@ export class ShipView {
   }
 
   #showInvulnerable(left: number): void {
-    const { look, colour } = this.#settings.invulnerable;
+    const { look, colour, breathe } = this.#settings.invulnerable;
     const on = left > 0;
-    // Steady at first, then flickering faster in the last second.
+    // The classic flash blinks, faster in the last second.
     const rate = left < WARNING_SECONDS ? 16 : 7;
     const blink = Math.sin(this.#time * rate * Math.PI) > 0;
-    const pulse = 0.5 + 0.5 * Math.sin(this.#time * 6);
     this.#model.object.visible = !(on && look === 'flash' && !blink);
-    this.#shield.visible = on && look === 'shield' && (left >= WARNING_SECONDS || blink);
+    // The shell and the glow breathe gently, and fade smoothly away over the last second, with no flicker.
+    const pulse = 0.5 + 0.5 * Math.sin(this.#time * breathe.rate);
+    const fade = Math.min(1, left / WARNING_SECONDS);
+    this.#shield.visible = on && look === 'shield';
     if (this.#shield.visible) {
-      this.#shield.scale.setScalar(1 + 0.05 * pulse);
+      this.#shield.scale.setScalar(1 + breathe.swell * pulse);
       this.#shield.rotation.z = this.#time * 0.6;
-      this.#shield.material.opacity = 0.16 + 0.12 * pulse;
+      this.#shield.material.opacity = (breathe.opacity + breathe.opacityBreath * pulse) * fade;
     }
-    const glowing = on && look === 'glow' && (left >= WARNING_SECONDS || blink);
-    this.#model.setHighlight(glowing ? 0.35 + 0.35 * pulse : 0, colour);
+    const glowing = on && look === 'glow';
+    this.#model.setHighlight(glowing ? (breathe.glow + breathe.glowBreath * pulse) * fade : 0, colour);
   }
 
   dispose(): void {
