@@ -1,0 +1,82 @@
+# Publish the game to itch.io. Steve starts it by hand: Actions, "Publish to itch.io", Run workflow.
+# Nothing publishes on its own. See README.md, "Publishing to itch.io".
+name: Publish to itch.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: Which itch.io page to publish to
+        type: choice
+        options:
+          - draft
+        default: draft
+
+# Only one publish at a time.
+concurrency:
+  group: publish-itch
+  cancel-in-progress: false
+
+# Read only: the run changes nothing in the repository.
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      PAGE_CHOICE: ${{ inputs.page }}
+      # itch.io pages, as user/project. Neither is secret.
+      DRAFT_PAGE: shallikers/space-shards-phone-test
+    steps:
+      - name: Check out the chosen branch
+        uses: actions/checkout@v4
+        with:
+          # The repository's token is not kept on disk while packages install.
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing version $version from $GITHUB_REF_NAME ($(git rev-parse --short HEAD)) to the $PAGE_CHOICE page."
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Run the unit tests
+        run: npm test
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Install butler, itch.io's upload tool
+        run: |
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler -V
+
+      - name: Upload to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then
+            echo "::error::The BUTLER_API_KEY secret is not set. See README.md, Publishing to itch.io."
+            exit 1
+          fi
+          case "$PAGE_CHOICE" in
+            draft) page="$DRAFT_PAGE" ;;
+            *) echo "::error::Unknown page: $PAGE_CHOICE"; exit 1 ;;
+          esac
+          # The label itch.io shows: the version, and the commit, to tell draft builds apart.
+          label="$VERSION ($(git rev-parse --short HEAD))"
+          ./butler/butler push dist "$page:html5" --userversion "$label"
