@@ -12,7 +12,7 @@ The game is published to itch.io from GitHub, by hand. Nothing publishes on its 
 
 The pages:
 - **draft**: <https://shallikers.itch.io/space-shards-phone-test>, for trying a build on a phone before it goes public. Any branch can be published here, as often as needed.
-- **public**: to come. It will take builds from main only, once per version, and only main will be able to reach it.
+- **public**: <https://shallikers.itch.io/space-shards>, the page players see. It takes builds from main only. A run on another branch, or of the version the page has now, stops before uploading. So raise the version in `package.json` for each public release; it only ever goes up. These checks live in the workflow: they guard against mistakes, not against someone who can push to the repository.
 
 ### Set up once
 

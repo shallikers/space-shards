@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - draft
+          - public
         default: draft
 
 # Only one publish at a time.
@@ -28,7 +29,14 @@ jobs:
       PAGE_CHOICE: ${{ inputs.page }}
       # itch.io pages, as user/project. Neither is secret.
       DRAFT_PAGE: shallikers/space-shards-phone-test
+      PUBLIC_PAGE: shallikers/space-shards
     steps:
+      - name: Check the public page takes builds from main only
+        if: inputs.page == 'public' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::The public page takes builds from main only. Choose main, or the draft page."
+          exit 1
+
       - name: Check out the chosen branch
         uses: actions/checkout@v4
         with:
@@ -75,8 +83,24 @@ jobs:
           fi
           case "$PAGE_CHOICE" in
             draft) page="$DRAFT_PAGE" ;;
+            public) page="$PUBLIC_PAGE" ;;
             *) echo "::error::Unknown page: $PAGE_CHOICE"; exit 1 ;;
           esac
+          if [ "$PAGE_CHOICE" = public ]; then
+            # Each version goes to the public page once: the version number only ever goes up.
+            # This reads the version the page has now, across all its channels. If it cannot be read, nothing is published.
+            if ! status=$(./butler/butler status "$page" 2>&1); then
+              echo "$status"
+              echo "::error::Could not read the public page's current version. Nothing was published."
+              exit 1
+            fi
+            echo "$status"
+            if printf '%s\n' "$status" | grep -qF " $VERSION ("; then
+              echo "::error::The public page already has version $VERSION. Raise the version in package.json first."
+              exit 1
+            fi
+          fi
           # The label itch.io shows: the version, and the commit, to tell draft builds apart.
+          # The public page's version check above relies on this format: "<version> (<commit>)".
           label="$VERSION ($(git rev-parse --short HEAD))"
           ./butler/butler push dist "$page:html5" --userversion "$label"
