@@ -107,3 +107,37 @@ test('a large rock breaks apart into smaller pieces of its own shape', async ({ 
   expect(sizes.every((size) => size > 0)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+/** Count the shots the ship fires from now on, in window.shots. */
+async function countShots(page: Page): Promise<void> {
+  await page.evaluate(`(() => {
+    window.shots = 0;
+    window.spaceShards.shell.screen.round.shipFired.connect(() => window.shots++);
+  })()`);
+}
+
+function shots(page: Page): Promise<number> {
+  return page.evaluate('window.shots') as Promise<number>;
+}
+
+test('holding Space goes on firing, about four a second, and stops on letting go', async ({ page }) => {
+  const errors = await startGame(page);
+  await onRound(page, (r) => {
+    r.invulnerableLeft = 100;
+  });
+  await countShots(page);
+  await page.keyboard.down(' ');
+  await page.waitForTimeout(1000);
+  await page.keyboard.up(' ');
+  const held = await shots(page);
+  // A press, then a shot every quarter of a second.
+  expect(held).toBeGreaterThanOrEqual(4);
+  expect(held).toBeLessThanOrEqual(6);
+  expect(await onRound(page, (r) => r.bullets.activeCount)).toBeLessThanOrEqual(4);
+  await page.waitForTimeout(600);
+  expect(await shots(page)).toBe(held);
+  // A tap still fires just one.
+  await page.keyboard.press(' ');
+  expect(await shots(page)).toBe(held + 1);
+  expect(errors).toEqual([]);
+});

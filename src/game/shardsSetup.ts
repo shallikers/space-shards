@@ -58,6 +58,7 @@ export function makeShardsGame(kit: ScreenKit, controls: GameControls, setup: Sh
     noseDistance: tuning.ship.length * 0.5,
     steering: tuning.phone.stick,
     wheel: tuning.play.mouse,
+    fireEvery: tuning.play.bullets.heldEvery,
     ...(setup.thrustRamp ? { thrustRamp: setup.thrustRamp } : {}),
   }, {
     ship: {

@@ -605,6 +605,8 @@ export const tuning = {
       lifetime: 0.85,
       /** The most bullets in flight at once, as in the classic game. */
       most: 4,
+      /** With fire held down, the time between shots, in seconds: 4 a second. A press always fires at once. */
+      heldEvery: 0.25,
       /** The bullet's length, for drawing. */
       length: 0.5,
       /** Colour: the game's gold. */

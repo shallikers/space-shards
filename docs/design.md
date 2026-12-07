@@ -20,6 +20,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
 | Brake | None | A slow brake on the down arrow |
+| Firing | One shot per press | A press fires at once. Held, fire goes on shooting four times a second. Still only four bullets in flight |
 | A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and shows a faceted shell round it while it cannot be hurt |
 | Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
 | Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
@@ -212,7 +213,7 @@ Timings, sizes and colours are tuning values.
 - The ship leans into its turns, rolling about its long axis.
 - The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
 - A bullet hits a rock only where the rock is drawn, not anywhere inside a circle round it.
-- Space fires one bullet per press, from the ship's nose. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
+- Space fires a bullet from the ship's nose as it is pressed. Held down, it goes on firing, four shots a second; a tap always fires at once. A held left mouse button, or a held finger on the play area, does the same. Nothing fires while paused or while no ship is in play; fire held through those fires again as soon as the ship is in play. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
 
 ### 5.2 The Round
 
@@ -297,7 +298,7 @@ The game plays on phones, held sideways. It keeps its look.
     - **Thrust button** (the first choice). The left thumb has two console buttons, set diagonally: a blue thrust button with chevrons above, and a gold fire button with a gunsight below. A thumb on a button presses it. A thumb in the gap between them, or lying across both, presses both. Rocking the thumb from one to the other moves the press with it.
     - **Thrust stick.** Pushing the stick to its edge thrusts, but only once the ship faces the way it is pushed. A hard push to a new direction turns the ship on the spot first, then moves it. A ring round the stick's base glows gold while it is pushed far enough. Where the phone allows it, a tick of vibration marks getting there. Android phones do. iPhones do not. The left thumb has one larger fire button.
     - **Gentler thrust.** A thumb cannot dab as lightly as a finger on a key. So on a phone, each thrust starts at 30% strength and builds to full over half a second. A quick dab gives a small push. A long hold flies as the keyboard does.
-    - **Fire.** Each press fires one shot, as Space does. Thrust lasts as long as it is held.
+    - **Fire.** A press fires at once, and holding the button goes on firing, as Space does. Thrust lasts as long as it is held.
     - **No brake** on phones.
     - **Pause.** A tap on the top band, where the scores are, pauses. Another tap carries on. Leaving the game for another app also pauses it.
 - **Full screen.** A tap asks the browser for full screen, held sideways, until it works. Browsers that refuse, such as Safari on iPhone, keep the page as it is.

@@ -69,6 +69,26 @@ test('on a desktop, a left click fires', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('on a desktop, holding the left button goes on firing, and stops on letting go', async ({ page }) => {
+  const errors = await startGame(page);
+  const middle = await playMiddle(page);
+  await page.evaluate(`(() => {
+    window.shots = 0;
+    window.spaceShards.shell.screen.round.invulnerableLeft = 100;
+    window.spaceShards.shell.screen.round.shipFired.connect(() => window.shots++);
+  })()`);
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.waitForTimeout(1000);
+  await page.mouse.up();
+  const held = (await page.evaluate('window.shots')) as number;
+  expect(held).toBeGreaterThanOrEqual(4);
+  expect(held).toBeLessThanOrEqual(6);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate('window.shots')).toBe(held);
+  expect(errors).toEqual([]);
+});
+
 test('on a desktop, a left click while the right button thrusts still fires', async ({ page }) => {
   const errors = await startGame(page);
   const middle = await playMiddle(page);
