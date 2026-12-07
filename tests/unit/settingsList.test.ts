@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYFIELD_HEIGHT } from '../../src/core/stage';
 import { ControlsScreen } from '../../src/shell/screens/controlsScreen';
+import { OptionsScreen } from '../../src/shell/screens/optionsScreen';
 import { SettingsList } from '../../src/shell/screens/settingsList';
 import { LOUDEST, Settings } from '../../src/shell/settings';
 import { LetterFont } from '../../src/shell/text/letterFont';
@@ -89,6 +90,30 @@ describe('SettingsList on a phone', () => {
     list.onAction('down');
     expect(list.onAction('select')).toBe('back');
     list.dispose();
+  });
+
+  it('keeps OPTIONS clear of its heading, with the phone\'s larger buttons, and still answers a press', () => {
+    const settings = new Settings(memoryStore());
+    const look = { ...tuning.shell.menu, ...tuning.phone.menu, buttons: tuning.phone.buttons, headingHeight: tuning.shell.headingHeight };
+    const screen = new OptionsScreen(kit, look, settings, true);
+    const { headingBottom, listTop } = screen.gap;
+    expect(listTop).toBeLessThan(headingBottom);
+    // The list's lowest button stays inside the play area.
+    expect(listTop - 4 * look.itemSpacing - look.itemSpacing * look.buttons.height).toBeGreaterThan(-kit.height / 2);
+    // A press on BACK, where it is drawn, still goes back.
+    let back = 0;
+    screen.back.connect(() => back++);
+    const middle = listTop - (look.itemSpacing * look.buttons.height) / 2 - 4 * look.itemSpacing;
+    screen.onPointerPress({ x: 0, y: middle });
+    expect(back).toBe(1);
+    screen.dispose();
+  });
+
+  it('leaves the desktop OPTIONS where it was', () => {
+    const settings = new Settings(memoryStore());
+    const screen = new OptionsScreen(kit, { ...tuning.shell.menu, headingHeight: tuning.shell.headingHeight }, settings);
+    expect(screen.gap.listTop).toBeCloseTo(1.5 * tuning.shell.menu.itemSpacing + tuning.shell.menu.itemHeight / 2);
+    screen.dispose();
   });
 
   it('leaves it out on a desktop', () => {
