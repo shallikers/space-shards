@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYFIELD_HEIGHT } from '../../src/core/stage';
+import { Group } from 'three';
+import { BackButton } from '../../src/shell/screens/backButton';
 import { ControlsScreen } from '../../src/shell/screens/controlsScreen';
 import { SettingsList } from '../../src/shell/screens/settingsList';
 import { LOUDEST, Settings } from '../../src/shell/settings';
@@ -113,10 +115,24 @@ describe('ControlsScreen', () => {
     screen.dispose();
   });
 
+  it('shrinks the lines when there are many, so the last tip clears BACK', () => {
+    for (const lines of [4, 5, 8]) {
+      const screen = new ControlsScreen(kit, look, Array.from({ length: lines }, () => ({ keys: 'UP', does: 'THRUST' })), ['A TIP', 'ANOTHER']);
+      const button = new BackButton(kit, look.menu, new Group());
+      const back = button.top;
+      button.dispose();
+      expect(ControlsScreen.lowest(kit, look, back, lines, 2)).toBeGreaterThan(back);
+      screen.dispose();
+    }
+  });
+
   it('fits the longest key, action and tip inside the play area', () => {
     const half = kit.width / 2;
     // The keys sit right of the middle's gap, what they do left of it.
-    expect(look.gap / 2 + textWidth('LEFT RIGHT'.length, look.lineHeight)).toBeLessThan(half * 0.95);
+    // The longest keys on a desktop, with the mouse, and on a phone.
+    for (const keys of ['LEFT  RIGHT', 'RIGHT CLICK', 'STICK TO EDGE', 'GOLD BUTTON']) {
+      expect(look.gap / 2 + textWidth(keys.length, look.lineHeight)).toBeLessThan(half * 0.95);
+    }
     expect(look.gap / 2 + textWidth('THRUST'.length, look.lineHeight)).toBeLessThan(half * 0.95);
     expect(textWidth('SHOOT EVERY ROCK TO CLEAR THE LEVEL'.length, look.tipHeight)).toBeLessThan(kit.width * 0.9);
   });

@@ -562,6 +562,13 @@ export const tuning = {
 
   /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
   play: {
+    /**
+     * The mouse, on a desktop: a left click fires, the right button thrusts
+     * while held, and the wheel turns. Each click of the wheel turns the ship
+     * stepDegrees. Clicks stack up, to at most mostDegrees waiting, and the
+     * ship works through them at its usual turn speed.
+     */
+    mouse: { stepDegrees: 3, mostDegrees: 15 },
     ship: {
       /** How fast the ship turns, in degrees per second. */
       turnSpeed: 300,

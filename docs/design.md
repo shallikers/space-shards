@@ -193,7 +193,7 @@ The shell is the menu and its screens, round the game. It is built so later game
 - **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game pauses it.
 - **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
 - **Options:** SOUND ON or OFF, MUSIC ON or OFF, VOLUME from 0 to 10, and BACK. Left and right change the volume; choosing it steps it up, round to 0 after 10. The settings are saved in the browser.
-- **Controls screen:** the keys and what each does, in two columns, then two tips: shoot every rock to clear the level, and what a saucer is worth.
+- **Controls screen:** the keys and the mouse, and what each does, in two columns, then two tips: shoot every rock to clear the level, and what a saucer is worth. With more lines, the lines shrink and close up so the tips still clear BACK. On a phone it shows the touch controls instead.
 - **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
 - **Attract mode.** A menu left untouched for 40 seconds goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
 
@@ -206,6 +206,7 @@ Timings, sizes and colours are tuning values.
 - The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
 - It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
 - Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape pauses.
+- **The mouse** works alongside the keys. A left click on the play area fires. Holding the right button thrusts, and the browser's right-click menu never opens over the game. The wheel turns the ship: each click turns it 3 degrees, wheel down clockwise. Clicks stack up, to at most 15 degrees waiting, and the ship works through them at its usual turn speed. A few clicks give a fine nudge, and spinning the wheel keeps it turning. Wheel clicks made while paused are dropped.
 - **Pause.** Escape pauses the game. Nothing moves, PAUSED shows in the frame's lettering in place of the level, and a pause menu shows in full-size lettering: CARRY ON, SOUND, MUSIC, VOLUME and QUIT. CARRY ON comes first, so a stray Return or Space carries on rather than quitting. Escape also carries on. The pause belongs to the shell, so later games get it too. A ship still flying in cannot be paused.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.

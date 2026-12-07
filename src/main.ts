@@ -182,13 +182,16 @@ settings.changed.connect((changed) => {
 const sounds = new ShardsSounds(effects, tuning.sound);
 const music = new AmbientMusic(musicChannel, tuning.sound.music);
 
-/** The keys, for the controls screen on a desktop. */
+/** The keys and mouse, for the controls screen on a desktop. */
 const DESKTOP_CONTROLS = [
   { keys: 'LEFT  RIGHT', does: 'TURN' },
   { keys: 'UP', does: 'THRUST' },
   { keys: 'DOWN', does: 'BRAKE' },
   { keys: 'SPACE', does: 'FIRE' },
   { keys: 'ESC', does: 'PAUSE' },
+  { keys: 'WHEEL', does: 'TURN' },
+  { keys: 'RIGHT CLICK', does: 'THRUST' },
+  { keys: 'LEFT CLICK', does: 'FIRE' },
 ];
 
 const shell = new Shell({
