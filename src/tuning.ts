@@ -395,6 +395,27 @@ export const tuning = {
   },
 
   /** The rocks drifting slowly behind the menu. */
+  /**
+   * The stars behind the play area, in the game and behind the menus. They
+   * are kept dim and small, so the rocks, ship and bullets stay the
+   * brightest things on screen. Sizes are in play-area units: the play area
+   * is 20 tall. Speeds are in play-area units a second.
+   */
+  stars: {
+    /** From the furthest layer to the nearest: the far ones are more, smaller, dimmer and slower. */
+    layers: [
+      { count: 240, size: { smallest: 0.07, largest: 0.11 }, brightness: { dimmest: 0.3, brightest: 0.5 }, speed: 0.06 },
+      { count: 100, size: { smallest: 0.11, largest: 0.16 }, brightness: { dimmest: 0.45, brightest: 0.7 }, speed: 0.14 },
+      { count: 30, size: { smallest: 0.16, largest: 0.22 }, brightness: { dimmest: 0.6, brightest: 0.85 }, speed: 0.3 },
+    ],
+    /** The way the sky drifts: slowly leftwards and a little down. */
+    direction: { x: -1, y: -0.25 },
+    /** Twinkles a second, slowest and fastest, and how far a star dims as it twinkles. */
+    twinkle: { slowest: 0.15, fastest: 0.6, depth: 0.6 },
+    /** Pure white, and a few cool and warm whites. */
+    tints: [0xffffff, 0xcfe0ff, 0xdde8ff, 0xfff1d6, 0xffe2c4],
+  },
+
   menuRocks: {
     /** How many of the game's rocks drift behind the menus. Each is a size its material really passes through in play. */
     count: 11,

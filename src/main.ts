@@ -1,4 +1,4 @@
-import { Timer } from 'three';
+import { Timer, Vector2 } from 'three';
 import { version } from '../package.json';
 import { CREDITS } from './credits';
 import { AmbientMusic } from './core/ambientMusic';
@@ -6,6 +6,8 @@ import { AudioOut } from './core/audio';
 import { Input } from './core/input';
 import { randomSeed } from './core/random';
 import { PLAYFIELD_HEIGHT, Stage } from './core/stage';
+import { Starfield } from './shell/stars/starfield';
+import { StarfieldView } from './shell/stars/starfieldView';
 import { makeFrameRocks } from './game/asteroid/frameRocks';
 import { MenuRocks } from './game/asteroid/menuRocks';
 import type { InvulnerableLook } from './game/play/shipView';
@@ -98,6 +100,10 @@ const frame = new ArcadeFrame(document.body, canvas, {
   },
 });
 const stage = new Stage(canvas);
+// Twinkling stars drift behind everything in the play area, in the game and behind the menus.
+const stars = new Starfield(tuning.stars, seedFromAddress());
+const starsView = new StarfieldView(stars);
+stage.scene.add(starsView.object);
 const input = new Input(canvas);
 /** The phone's touch controls have just been hidden. */
 const controlsHidden = new Signal();
@@ -258,13 +264,18 @@ if (phone) {
 
 // A testing aid: with ?debug in the address, tests and play-testers can reach the frame and the shell.
 if (new URLSearchParams(window.location.search).has('debug')) {
-  (window as Window & { spaceShards?: { frame: ArcadeFrame; shell: Shell; input: Input } }).spaceShards = { frame, shell, input };
+  (window as Window & { spaceShards?: { frame: ArcadeFrame; shell: Shell; input: Input; stars: StarfieldView } }).spaceShards = { frame, shell, input, stars: starsView };
 }
 
 const timer = new Timer();
+const drawingBuffer = new Vector2();
 stage.renderer.setAnimationLoop((time) => {
   timer.update(time);
-  shell.update(Math.min(timer.getDelta(), MAX_FRAME_SECONDS));
+  const seconds = Math.min(timer.getDelta(), MAX_FRAME_SECONDS);
+  shell.update(seconds);
+  const sky = { halfWidth: stage.camera.right, halfHeight: stage.camera.top };
+  stars.update(seconds, sky);
+  starsView.update(sky, stage.renderer.getDrawingBufferSize(drawingBuffer).y / PLAYFIELD_HEIGHT);
   // The touch controls show only while a game is being played. As they hide, they let go of everything.
   const playing = shell.screenName === 'game' && !shell.isPaused;
   if (!playing && document.body.classList.contains('playing')) controlsHidden.emit();
