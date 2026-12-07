@@ -88,6 +88,46 @@ test('on a phone, the fire button fires', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('on a phone, holding the fire button goes on firing, and stops on letting go', async ({ page }) => {
+  const errors = await startPhoneGame(page);
+  await page.evaluate(`(() => {
+    window.shots = 0;
+    window.spaceShards.shell.screen.round.invulnerableLeft = 100;
+    window.spaceShards.shell.screen.round.shipFired.connect(() => window.shots++);
+  })()`);
+  const fire = await middle(page, '#touch-fire');
+  await finger(page, 'pointerdown', 51, fire.x, fire.y, '#touch-fire');
+  await page.waitForTimeout(1000);
+  // Never more than four in flight, as with tapped fire.
+  expect((await round(page)).bullets.activeCount).toBeLessThanOrEqual(4);
+  await finger(page, 'pointerup', 51, fire.x, fire.y, '#touch-fire');
+  const held = (await page.evaluate('window.shots')) as number;
+  expect(held).toBeGreaterThanOrEqual(4);
+  expect(held).toBeLessThanOrEqual(6);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate('window.shots')).toBe(held);
+  expect(errors).toEqual([]);
+});
+
+test('on a phone, a finger held on the play area goes on firing, and stops on letting go', async ({ page }) => {
+  const errors = await startPhoneGame(page);
+  await page.evaluate(`(() => {
+    window.shots = 0;
+    window.spaceShards.shell.screen.round.invulnerableLeft = 100;
+    window.spaceShards.shell.screen.round.shipFired.connect(() => window.shots++);
+  })()`);
+  const play = await middle(page, '#game');
+  await finger(page, 'pointerdown', 61, play.x, play.y, '#game');
+  await page.waitForTimeout(1000);
+  await finger(page, 'pointerup', 61, play.x, play.y, '#game');
+  const held = (await page.evaluate('window.shots')) as number;
+  expect(held).toBeGreaterThanOrEqual(4);
+  expect(held).toBeLessThanOrEqual(6);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate('window.shots')).toBe(held);
+  expect(errors).toEqual([]);
+});
+
 test('on a phone, with thrust on the button, the stick turns the ship towards it but never thrusts; the blue button thrusts', async ({ page }) => {
   const errors = await startPhoneGame(page, 'button');
   await expect(page.locator('#touch-thrust')).toBeVisible();

@@ -128,6 +128,7 @@ if (phone) {
   touch.setStyle(settings.thrust);
   settings.changed.connect(() => touch.setStyle(settings.thrust));
   touch.fire.connect(() => input.press('fire'));
+  touch.fireHeld.connect((on) => input.hold('fire', on));
   touch.thrust.connect((on) => input.hold('up', on));
   controlsHidden.connect(() => touch.releaseAll());
   input.useStick(touch, () => settings.thrust);

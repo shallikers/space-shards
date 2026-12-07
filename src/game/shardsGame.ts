@@ -22,6 +22,7 @@ import { Round, type RoundOptions, type ShipFlight } from './play/round';
 import { ShipView, type ShipViewSettings } from './play/shipView';
 import { ShipModel, type ShipColours } from './ship/shipModel';
 import { SILENT, type GameSounds } from './sound/shardsSounds';
+import { HeldFire } from './play/heldFire';
 
 /** A flight in play-area units, measured instead in half-heights of the play area, as the frame expects. */
 function toGateFlight(flight: ShipFlight, halfHeight: number): GateFlight {
@@ -97,6 +98,8 @@ export class ShardsGame implements GameScene {
   #thrustSeconds = 0;
   /** The mouse wheel's turn, waiting to be done. */
   readonly #wheel: WheelTurn;
+  /** Fire held down goes on firing. */
+  readonly #heldFire: HeldFire;
   readonly #turnSpeed: number;
   readonly #look: ShardsLook;
   readonly #sounds: GameSounds;
@@ -119,12 +122,13 @@ export class ShardsGame implements GameScene {
   /** While paused, nothing moves. The shell shows the pause menu. */
   #paused = false;
 
-  constructor(kit: ScreenKit, controls: GameControls, seed: number, options: RoundOptions & { readonly steering: AimSteering; readonly thrustRamp?: ThrustRamp; readonly wheel: WheelSettings }, look: ShardsLook, sounds: GameSounds = SILENT) {
+  constructor(kit: ScreenKit, controls: GameControls, seed: number, options: RoundOptions & { readonly steering: AimSteering; readonly thrustRamp?: ThrustRamp; readonly wheel: WheelSettings; readonly fireEvery: number }, look: ShardsLook, sounds: GameSounds = SILENT) {
     this.#kit = kit;
     this.#controls = controls;
     this.#steering = options.steering;
     this.#ramp = options.thrustRamp;
     this.#wheel = new WheelTurn(options.wheel);
+    this.#heldFire = new HeldFire(options.fireEvery);
     this.#turnSpeed = options.ship.turnSpeed;
     this.#look = look;
     this.#sounds = sounds;
@@ -299,6 +303,7 @@ export class ShardsGame implements GameScene {
     // The wheel turns as far as the keys and stick leave room for; the rest keeps waiting.
     const wheelTurn = this.#wheel.take(seconds, this.#turnSpeed, others);
     const thrust = held.isHeld('up') || aim.thrust;
+    if (this.#heldFire.update(seconds, held.isHeld('fire'), round.state === 'playing')) round.fire();
     // The ramp counts only while the ship can fly, so a thrust held through a loss or a lap still starts gently.
     this.#thrustSeconds = thrust && round.state === 'playing' ? this.#thrustSeconds + seconds : 0;
     round.update(seconds, {
@@ -352,6 +357,7 @@ export class ShardsGame implements GameScene {
 
   /** Hold everything still, or carry on. The shell shows the pause menu, so a message such as the level number hides behind it. */
   setPaused(on: boolean): void {
+    if (this.#paused && !on) this.#heldFire.latch();
     this.#paused = on;
     if (this.#message) this.#message.object.visible = !on;
   }
@@ -360,15 +366,21 @@ export class ShardsGame implements GameScene {
     this.round.quit();
   }
 
-  /** Space, Return and a phone's fire button fire. Escape, and a tap on a phone's top band, are the shell's: they pause. */
+  /** Space, Return and a phone's fire button fire, and go on firing while held. Escape, and a tap on a phone's top band, are the shell's: they pause. */
   onAction(action: Action): void {
-    if ((action === 'select' || action === 'confirm' || action === 'fire') && !this.#paused) this.round.fire();
+    if ((action === 'select' || action === 'confirm' || action === 'fire') && !this.#paused) this.#fire();
   }
 
   onPointerMove(): void {}
 
   onPointerPress(): void {
-    if (!this.#paused) this.round.fire();
+    if (!this.#paused) this.#fire();
+  }
+
+  /** Fire at once, for a press. Held, the next shot waits a full gap. */
+  #fire(): void {
+    this.round.fire();
+    this.#heldFire.pressed();
   }
 
   dispose(): void {

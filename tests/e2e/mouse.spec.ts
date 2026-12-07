@@ -69,6 +69,28 @@ test('on a desktop, a left click fires', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('on a desktop, holding the left button goes on firing, and stops on letting go', async ({ page }) => {
+  const errors = await startGame(page);
+  const middle = await playMiddle(page);
+  await page.evaluate(`(() => {
+    window.shots = 0;
+    window.spaceShards.shell.screen.round.invulnerableLeft = 100;
+    window.spaceShards.shell.screen.round.shipFired.connect(() => window.shots++);
+  })()`);
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.waitForTimeout(1000);
+  // Never more than four in flight, as with a tapped fire.
+  expect((await state(page)).shots).toBeLessThanOrEqual(4);
+  await page.mouse.up();
+  const held = (await page.evaluate('window.shots')) as number;
+  expect(held).toBeGreaterThanOrEqual(4);
+  expect(held).toBeLessThanOrEqual(6);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate('window.shots')).toBe(held);
+  expect(errors).toEqual([]);
+});
+
 test('on a desktop, a left click while the right button thrusts still fires', async ({ page }) => {
   const errors = await startGame(page);
   const middle = await playMiddle(page);
@@ -116,5 +138,47 @@ test('on a desktop, the wheel turns the ship a small step for each click, down c
   const back = (((await state(page)).ship.angle - before) * 180) / Math.PI;
   expect(back).toBeCloseTo(30, 0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+/** Count the shots the ship fires from now on, in window.shots. Keeps the ship safe meanwhile. */
+async function countShots(page: Page): Promise<void> {
+  await page.evaluate(`(() => {
+    window.shots = 0;
+    window.spaceShards.shell.screen.round.invulnerableLeft = 100;
+    window.spaceShards.shell.screen.round.shipFired.connect(() => window.shots++);
+  })()`);
+}
+
+test('on a desktop, the left button held while the window loses focus stops firing', async ({ page }) => {
+  const errors = await startGame(page);
+  const middle = await playMiddle(page);
+  await countShots(page);
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  // Another window takes the focus, so the button's release may never arrive.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const before = (await page.evaluate('window.shots')) as number;
+  await page.waitForTimeout(700);
+  expect(await page.evaluate('window.shots')).toBe(before);
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
+test('on a desktop, clicking CARRY ON on the pause menu, with the button held, fires nothing', async ({ page }) => {
+  const errors = await startGame(page);
+  await countShots(page);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(450);
+  const area = await page.locator('#game').boundingBox();
+  if (!area) throw new Error('No play area');
+  const carryOn = { x: area.x + area.width * 0.5, y: area.y + area.height * 0.33 };
+  await page.mouse.move(carryOn.x, carryOn.y);
+  await page.mouse.down();
+  await page.waitForFunction(() => !(window as unknown as { spaceShards: { shell: { isPaused: boolean } } }).spaceShards.shell.isPaused);
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  expect(await page.evaluate('window.shots')).toBe(0);
   expect(errors).toEqual([]);
 });

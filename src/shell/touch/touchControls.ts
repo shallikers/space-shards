@@ -99,6 +99,8 @@ class TouchButton {
 export class TouchControls implements AimSource {
   /** The fire button was pressed. */
   readonly fire = new Signal();
+  /** The fire button was pressed or let go: held, it goes on firing. */
+  readonly fireHeld = new Signal<boolean>();
   /** The thrust button was pressed or let go. */
   readonly thrust = new Signal<boolean>();
 
@@ -130,6 +132,7 @@ export class TouchControls implements AimSource {
     this.#fireButton = new TouchButton('touch-fire', 'Fire', FIRE_MARK, '', signal);
     this.#thrustButton = new TouchButton('touch-thrust', 'Thrust', THRUST_MARK, 'thrust-cap', signal);
     this.#fireButton.pressed.connect((on) => {
+      this.fireHeld.emit(on);
       if (on) this.fire.emit();
     });
     this.#thrustButton.pressed.connect((on) => this.thrust.emit(on));
@@ -212,6 +215,7 @@ export class TouchControls implements AimSource {
   dispose(): void {
     this.#stop.abort();
     this.fire.clear();
+    this.fireHeld.clear();
     this.thrust.clear();
     this.#fireButton.element.remove();
     this.#thrustButton.element.remove();

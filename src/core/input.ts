@@ -89,6 +89,10 @@ export class Input implements GameControls {
   readonly #touchHeld = new Set<Action>();
   /** Whether the right mouse button is held: it thrusts. */
   #rightButton = false;
+  /** Whether the left mouse button is held, having been pressed on the play area: it fires. */
+  #leftButton = false;
+  /** The fingers held on the play area, by pointer id: each fires. */
+  readonly #fingers = new Set<number>();
   /** The wheel's clicks since the game last asked. */
   #wheel = 0;
 
@@ -105,6 +109,8 @@ export class Input implements GameControls {
     window.addEventListener('blur', () => {
       this.#held.clear();
       this.#rightButton = false;
+      this.#leftButton = false;
+      this.#fingers.clear();
     }, options);
     window.addEventListener('pointerdown', () => this.anything.emit(), options);
     area.addEventListener('pointermove', (event) => {
@@ -114,7 +120,18 @@ export class Input implements GameControls {
     }, options);
     // Only the main button (a left click, or a touch) presses: the right button thrusts.
     area.addEventListener('pointerdown', (event) => {
-      if (event.button === 0) this.pointerPressed.emit(this.#point(event));
+      if (event.button !== 0) return;
+      if (event.pointerType !== 'mouse') this.#fingers.add(event.pointerId);
+      this.pointerPressed.emit(this.#point(event));
+    }, options);
+    const lift = (event: PointerEvent): void => {
+      this.#fingers.delete(event.pointerId);
+    };
+    window.addEventListener('pointerup', lift, options);
+    window.addEventListener('pointercancel', lift, options);
+    // The left button held on the play area fires. Mouse events report each button, even with the right held.
+    area.addEventListener('mousedown', (event) => {
+      if (event.button === 0) this.#leftButton = true;
     }, options);
     // Mouse events, not pointer events, as a pointer reports a second button pressed only as a move.
     window.addEventListener('mousedown', (event) => {
@@ -122,6 +139,7 @@ export class Input implements GameControls {
     }, options);
     window.addEventListener('mouseup', (event) => {
       if (event.button === 2) this.#rightButton = false;
+      if (event.button === 0) this.#leftButton = false;
     }, options);
     // The right button is the game's, so the browser's menu never opens over it.
     window.addEventListener('contextmenu', (event) => event.preventDefault(), options);
@@ -162,8 +180,16 @@ export class Input implements GameControls {
     this.anything.emit();
   }
 
-  /** Whether an action's key is being held down now, or the touch control or mouse button that also asks for it. */
+  /**
+   * Whether an action's key is being held down now, or the touch control or
+   * mouse button that also asks for it. 'fire' is held by Space or Return,
+   * the left mouse button or a finger held on the play area, or a phone's
+   * fire button.
+   */
   isHeld(action: Action): boolean {
+    if (action === 'fire') {
+      return this.#held.has('select') || this.#held.has('confirm') || this.#touchHeld.has('fire') || this.#leftButton || this.#fingers.size > 0;
+    }
     return this.#held.has(action) || this.#touchHeld.has(action) || (action === 'up' && this.#rightButton);
   }
 
