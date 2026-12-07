@@ -286,7 +286,8 @@ export class ShardsGame implements GameScene {
     const aim = held.aim ? steerByAim(held.aim, round.ship.angle, this.#steering, held.thrustStyle === 'stick') : { turn: 0, thrust: false };
     const keyTurn = (held.isHeld('right') ? 1 : 0) - (held.isHeld('left') ? 1 : 0);
     const thrust = held.isHeld('up') || aim.thrust;
-    this.#thrustSeconds = thrust ? this.#thrustSeconds + seconds : 0;
+    // The ramp counts only while the ship can fly, so a thrust held through a loss or a lap still starts gently.
+    this.#thrustSeconds = thrust && round.state === 'playing' ? this.#thrustSeconds + seconds : 0;
     round.update(seconds, {
       turn: Math.max(-1, Math.min(1, keyTurn + aim.turn)),
       thrust,

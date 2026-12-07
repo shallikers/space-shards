@@ -104,7 +104,7 @@ export class TouchControls implements AimSource {
 
   readonly #fireButton: TouchButton;
   readonly #thrustButton: TouchButton;
-  /** The pad over the pair of buttons, with the aiming stick. */
+  /** The pad over the pair of buttons, when a button thrusts. */
   readonly #pad: HTMLElement;
   #padFinger: number | null = null;
   readonly #stickBase: HTMLElement;

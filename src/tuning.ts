@@ -82,7 +82,7 @@ export const tuning = {
     controls: {
       size: 2.3, fill: 0.92, fromBottom: 1.75, bottomGap: 0.2, reach: 0.3, slack: 0.25, letterHalf: 0.45,
       /**
-       * With the aiming stick, fire and thrust share the left thumb: two
+       * When a button thrusts, fire and thrust share the left thumb: two
        * smaller buttons, set diagonally, thrust above. Their size is a share
        * of the single fire button's, and each is moved from where the single
        * button sits by these shares of its size, across and up.

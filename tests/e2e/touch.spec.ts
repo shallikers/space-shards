@@ -124,7 +124,11 @@ test('on a phone, with thrust on the stick, a hard push turns the ship first, th
   await finger(page, 'pointerdown', 31, stick.x, stick.y, '#touch-stick');
   await finger(page, 'pointermove', 31, stick.x + reach, stick.y, '#touch-stick');
   await expect(page.locator('#touch-stick')).toHaveClass(/thrusting/);
+  // A moment later it has turned clockwise, but not yet far enough to face the push: still on the spot.
+  const start = (await round(page)).ship.angle;
+  await page.waitForTimeout(100);
   let now = await round(page);
+  expect(now.ship.angle).toBeLessThan(start - 0.1);
   expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeLessThan(0.01);
   // Once it faces right, it thrusts that way.
   await page.waitForTimeout(700);

@@ -23,7 +23,7 @@ export interface ControlPlacing {
   readonly letterHalf: number;
   /** How many frame units tall the screen is. */
   readonly unitsTall: number;
-  /** Fire and thrust as a pair of smaller buttons, for the aiming stick: their size as a share of the single button's, and how far each moves from it, in shares of its size. */
+  /** Fire and thrust as a pair of smaller buttons, when a button thrusts: their size as a share of the single button's, and how far each moves from it, in shares of its size. */
   readonly pair: {
     readonly share: number;
     readonly fire: { readonly across: number; readonly up: number };
@@ -33,9 +33,9 @@ export interface ControlPlacing {
 
 /** Where every touch control goes: the single fire button, the pair of fire and thrust buttons, and the stick. */
 export interface ControlSpots {
-  /** The fire button on its own, with the stick that works like the arrow keys. */
+  /** The fire button on its own, when the stick thrusts. */
   readonly fire: ControlSpot;
-  /** Fire and thrust together under the left thumb, with the aiming stick. */
+  /** Fire and thrust together under the left thumb, when a button thrusts. */
   readonly pair: { readonly fire: ControlSpot; readonly thrust: ControlSpot };
   readonly stick: ControlSpot;
 }
@@ -60,7 +60,7 @@ export function pairPressed(
  * Where the fire button and the stick go: the fire button in the left side
  * panel and the stick in the right, each in the panel's outer bottom corner,
  * clear of the side words' letters. On a squarer phone there is less room
- * beside the letters, so the controls shrink to fit. With the aiming stick,
+ * beside the letters, so the controls shrink to fit. When a button thrusts,
  * fire and thrust share the left thumb as a pair of smaller buttons, set
  * diagonally in the same corner.
  *

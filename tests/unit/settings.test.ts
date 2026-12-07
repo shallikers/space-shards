@@ -59,6 +59,9 @@ describe('Settings', () => {
     settings.setThrust('stick');
     expect(new Settings(store).thrust).toBe('stick');
     expect(new Settings(memoryStore('{"thrust":"wobble"}')).thrust).toBe('button');
+    // Version 0.1.0 saved it as 'stick': its stick that thrust is kept.
+    expect(new Settings(memoryStore('{"stick":"turn"}')).thrust).toBe('stick');
+    expect(new Settings(memoryStore('{"stick":"aim"}')).thrust).toBe('button');
   });
 
   it('reads settings saved before music and volume existed', () => {

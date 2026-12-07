@@ -80,6 +80,35 @@ describe('the phone easing into thrust', () => {
     expect(speedAfter(3, true)).toBeCloseTo(speedAfter(3, false), 0);
   });
 
+  it('starts gently again after a thrust held through the lap that celebrates a cleared level', () => {
+    const kit = {
+      font: new LetterFont({ ...tuning.frame.letters, height: 1 }),
+      bright: tuning.shell.bright,
+      dim: tuning.shell.dim,
+      width: PLAYFIELD_HEIGHT * tuning.screen.playAreaAspect,
+      height: PLAYFIELD_HEIGHT,
+    };
+    const step = 1 / 60;
+    const controls = { isHeld: (action: string) => action === 'up' };
+    const game = makeShardsGame(kit, controls, { seed: 7, celebrateSeconds: 2, invulnerableLook: 'glow', thrustRamp: phone.thrustRamp });
+    for (let t = 0; t < 10 && game.round.state !== 'playing'; t += step) game.update(step);
+    // Clear the level while thrust is held, and keep holding through the lap until the ship is back in play.
+    game.round.rocks.splice(0);
+    let lapped = false;
+    for (let t = 0; t < 20 && !(lapped && game.round.state === 'playing'); t += step) {
+      game.update(step);
+      lapped ||= game.round.state === 'lapping';
+    }
+    expect(lapped).toBe(true);
+    expect(game.round.state).toBe('playing');
+    game.round.invulnerableLeft = 100;
+    game.update(step);
+    // One frame in, it is moving at the gentle start's pace, not full thrust's.
+    const speed = Math.hypot(game.round.ship.vx, game.round.ship.vy);
+    expect(speed).toBeLessThan(tuning.play.ship.thrust * step * (phone.thrustRamp.start + 0.05));
+    game.dispose();
+  });
+
   const ramp = phone.thrustRamp;
   it('starts gently and builds to full, so a dab gives a small push', () => {
     expect(thrustPower(0, ramp)).toBeCloseTo(ramp.start);
@@ -109,7 +138,6 @@ describe('the aiming stick', () => {
     const close = steerByAim({ x: 0, y: 0.4 }, (steering.easeDegrees / 2) * (Math.PI / 180), steering, false);
     expect(close.turn).toBeCloseTo(0.5);
   });
-
 
 
   it('flies the real ship round to the stick and holds it there, without wobbling past', () => {
