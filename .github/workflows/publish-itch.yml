@@ -32,7 +32,7 @@ jobs:
       PUBLIC_PAGE: shallikers/space-shards
     steps:
       - name: Check the public page takes builds from main only
-        if: inputs.page == 'public' && github.ref_name != 'main'
+        if: inputs.page == 'public' && github.ref != 'refs/heads/main'
         run: |
           echo "::error::The public page takes builds from main only. Choose main, or the draft page."
           exit 1
@@ -87,8 +87,13 @@ jobs:
             *) echo "::error::Unknown page: $PAGE_CHOICE"; exit 1 ;;
           esac
           if [ "$PAGE_CHOICE" = public ]; then
-            # Each version goes to the public page once: the version number must go up for each public release.
-            status=$(./butler/butler status "$page:html5" 2>&1 || true)
+            # Each version goes to the public page once: the version number only ever goes up.
+            # This reads the version the page has now, across all its channels. If it cannot be read, nothing is published.
+            if ! status=$(./butler/butler status "$page" 2>&1); then
+              echo "$status"
+              echo "::error::Could not read the public page's current version. Nothing was published."
+              exit 1
+            fi
             echo "$status"
             if printf '%s\n' "$status" | grep -qF " $VERSION ("; then
               echo "::error::The public page already has version $VERSION. Raise the version in package.json first."
@@ -96,5 +101,6 @@ jobs:
             fi
           fi
           # The label itch.io shows: the version, and the commit, to tell draft builds apart.
+          # The public page's version check above relies on this format: "<version> (<commit>)".
           label="$VERSION ($(git rev-parse --short HEAD))"
           ./butler/butler push dist "$page:html5" --userversion "$label"
