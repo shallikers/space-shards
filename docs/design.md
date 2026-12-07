@@ -193,7 +193,7 @@ The shell is the menu and its screens, round the game. It is built so later game
 - **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game pauses it.
 - **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
 - **Options:** SOUND ON or OFF, MUSIC ON or OFF, VOLUME from 0 to 10, and BACK. Left and right change the volume; choosing it steps it up, round to 0 after 10. The settings are saved in the browser.
-- **Controls screen:** the keys and what each does, in two columns, then two tips: shoot every rock to clear the level, and what a saucer is worth.
+- **Controls screen:** the keys and the mouse, and what each does, in two columns, then two tips: shoot every rock to clear the level, and what a saucer is worth. With more lines, the lines shrink and close up so the tips still clear BACK. On a phone it shows the touch controls instead.
 - **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
 - **Attract mode.** A menu left untouched for 40 seconds goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
 
@@ -206,6 +206,7 @@ Timings, sizes and colours are tuning values.
 - The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
 - It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
 - Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape pauses.
+- **The mouse** works alongside the keys. A left click on the play area fires. Holding the right button thrusts, and the browser's right-click menu never opens over the game. The wheel turns the ship: each click turns it 5 degrees, wheel down clockwise. Clicks stack up, to at most 30 degrees waiting, and the ship works through them at its usual turn speed. A few clicks give a fine nudge, and spinning the wheel keeps it turning. Wheel clicks made while paused, or while no ship is in play, are dropped.
 - **Pause.** Escape pauses the game. Nothing moves, PAUSED shows in the frame's lettering in place of the level, and a pause menu shows in full-size lettering: CARRY ON, SOUND, MUSIC, VOLUME and QUIT. CARRY ON comes first, so a stray Return or Space carries on rather than quitting. Escape also carries on. The pause belongs to the shell, so later games get it too. A ship still flying in cannot be paused.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.
@@ -281,7 +282,28 @@ The timings, size, circles, dodging and score are tuning values, confirmed by pl
 
 There is no hyperspace. The classic game had a button that jumped the ship to a random place, often into a rock. Space Shards leaves it out, because the player should have agency at all times, and a random jump takes it away.
 
-## 10. Open Questions
+## 10. The Phone Version
+
+The game plays on phones, held sideways. It keeps its look.
+
+- **The screen.** The play area stays 4:3. The frame takes the phone's shape, about 2:1, so the side panels widen. The top and bottom bands are just tall enough for their text.
+- **The words.** SPACE and SHARDS stay full size, but stand close to the play area's edges. The outer part of each side panel is left clear for the thumbs.
+- **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere on an item's button counts, even beside its words.
+- **Held upright,** the game asks the player to turn the phone sideways.
+- **Controls.** They show only while a game is being played, in the outer bottom corners of the side panels. On a squarer phone they shrink to stay clear of the words.
+    - **The stick,** under the right thumb: an arcade joystick, a gold ball on a steel shaft rising from a round base. It leans with the thumb and springs back when let go. A push is measured from where the thumb lands. A resting thumb does nothing.
+    - **The stick aims.** The ship turns towards where the stick points, at its usual turn speed, easing as it lines up.
+    - **Two ways to thrust, for play-testing,** chosen in OPTIONS or the pause menu as THRUST BUTTON or THRUST STICK. Every phone starts on THRUST BUTTON. In the pause menu it sits before QUIT, so it can be changed mid-game and takes effect when play carries on. The six pause buttons fit at full size. Once Steve has chosen, the other goes.
+    - **Thrust button** (the first choice). The left thumb has two console buttons, set diagonally: a blue thrust button with chevrons above, and a gold fire button with a gunsight below. A thumb on a button presses it. A thumb in the gap between them, or lying across both, presses both. Rocking the thumb from one to the other moves the press with it.
+    - **Thrust stick.** Pushing the stick to its edge thrusts, but only once the ship faces the way it is pushed. A hard push to a new direction turns the ship on the spot first, then moves it. A ring round the stick's base glows gold while it is pushed far enough. Where the phone allows it, a tick of vibration marks getting there. Android phones do. iPhones do not. The left thumb has one larger fire button.
+    - **Gentler thrust.** A thumb cannot dab as lightly as a finger on a key. So on a phone, each thrust starts at 30% strength and builds to full over half a second. A quick dab gives a small push. A long hold flies as the keyboard does.
+    - **Fire.** Each press fires one shot, as Space does. Thrust lasts as long as it is held.
+    - **No brake** on phones.
+    - **Pause.** A tap on the top band, where the scores are, pauses. Another tap carries on. Leaving the game for another app also pauses it.
+- **Full screen.** A tap asks the browser for full screen, held sideways, until it works. Browsers that refuse, such as Safari on iPhone, keep the page as it is.
+- On a desktop, nothing changes.
+
+## 11. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 

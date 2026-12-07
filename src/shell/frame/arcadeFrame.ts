@@ -1,5 +1,6 @@
 import { FrameArt, type FrameArtSettings, type FrameCorner, type GateFlight } from './frameArt';
-import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
+import { Signal } from '../../core/signal';
+import { layoutScreen, type Rect, type ScreenLayout, type ScreenSettings } from './screenLayout';
 
 /** What the frame shows. A later game in the series passes its own words, colours and riders. */
 export type ArcadeFrameOptions = FrameArtSettings;
@@ -18,6 +19,9 @@ export class ArcadeFrame {
   readonly element: HTMLElement;
   /** The band above the play area, for the lives and level. Empty for now. */
   readonly topInfo: HTMLElement;
+  /** The frame has worked out where everything goes, for a new window size. */
+  readonly fitted = new Signal<ScreenLayout>();
+  #layout: ScreenLayout | undefined;
   readonly #host: HTMLElement;
   readonly #art: FrameArt;
   readonly #playArea: HTMLElement;
@@ -50,6 +54,11 @@ export class ArcadeFrame {
     this.#observer.observe(host);
     this.#fit();
     this.#art.start();
+  }
+
+  /** Where everything is now, in CSS pixels. */
+  get layout(): ScreenLayout {
+    return this.#layout ?? layoutScreen(this.#host.clientWidth, this.#host.clientHeight, this.#screen);
   }
 
   /** Fly the letters in from the edges of the screen, as when the player is told to get ready. */
@@ -142,6 +151,8 @@ export class ArcadeFrame {
     place(this.#leftWord, layout.leftWord);
     place(this.#rightWord, layout.rightWord);
     this.#art.resize(screen.width, screen.height);
+    this.#layout = layout;
+    this.fitted.emit(layout);
   }
 }
 

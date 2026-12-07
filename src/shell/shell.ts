@@ -101,8 +101,10 @@ export interface ShellOptions {
   readonly toPlayArea: (point: { x: number; y: number }) => PlayAreaPoint;
   readonly store: ScoreStore;
   readonly credits: readonly CreditLine[];
-  /** The game's controls, for the controls screen, and any tips shown below them. */
-  readonly controls: readonly ControlLine[];
+  /** The game's controls, for the controls screen, and any tips shown below them. Worked out afresh each time it is shown, as they can depend on the settings. */
+  readonly controls: () => readonly ControlLine[];
+  /** Whether OPTIONS and the pause menu offer how the phone thrusts. */
+  readonly stickSetting?: boolean;
   readonly tips: readonly string[];
   readonly version: string;
   /** The company shown at the bottom left of the frame. */
@@ -202,21 +204,31 @@ export class Shell {
   }
 
   /**
-   * Escape pauses the game, and shows the pause menu: CARRY ON, the sound
-   * settings, and QUIT. While paused, every action goes to the menu, and
-   * Escape carries on. Returns true if the action was used here.
+   * Escape, or a tap on a phone's top band, pauses the game, and shows the
+   * pause menu: CARRY ON, the sound settings, on a phone how it thrusts, and
+   * QUIT. While paused, every action goes to the menu, and Escape or another
+   * tap on the band carries on. Returns true if the action was used here.
    */
   #pauseAction(action: Action): boolean {
+    const toggle = action === 'back' || action === 'pause';
     if (this.#pauseMenu) {
-      if (action === 'back') this.#setPaused(false);
+      if (toggle) this.#setPaused(false);
       else this.#pauseChoice(this.#pauseMenu.onAction(action));
       return true;
     }
-    if (action === 'back' && this.#game?.canPause) {
+    if (toggle && this.#game?.canPause) {
       this.#setPaused(true);
       return true;
     }
-    return action === 'back';
+    return toggle;
+  }
+
+  /**
+   * Pause the game, if one is being played and can be paused, as when the
+   * phone's player switches to another app. Does nothing otherwise.
+   */
+  pause(): void {
+    if (this.#game && this.#screenName === 'game' && this.#game.canPause) this.#setPaused(true);
   }
 
   #pauseChoice(choice: 'carry on' | 'quit' | null): void {
@@ -232,9 +244,11 @@ export class Shell {
     const { kit, look, settings, scene, frame } = this.#options;
     if (on) {
       // CARRY ON comes first, so a stray press carries on rather than quits.
+      // On a phone, how it thrusts can be changed here too, without quitting the game.
       this.#pauseMenu = new SettingsList(kit, look.menu, settings, {
         before: [{ id: 'carry on', label: 'CARRY ON' }],
         after: [{ id: 'quit', label: 'QUIT' }],
+        stick: this.#options.stickSetting ?? false,
       });
       this.#pauseMenu.object.position.z = PAUSE_MENU_IN_FRONT;
       scene.add(this.#pauseMenu.object);
@@ -311,7 +325,7 @@ export class Shell {
 
   #showOptions(): void {
     const { kit, look, settings } = this.#options;
-    const screen = new OptionsScreen(kit, { ...look.menu, headingHeight: look.headingHeight }, settings);
+    const screen = new OptionsScreen(kit, { ...look.menu, headingHeight: look.headingHeight }, settings, this.#options.stickSetting);
     screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
     this.#show(screen, 'options');
   }
@@ -325,7 +339,7 @@ export class Shell {
 
   #showControls(): void {
     const { kit, look, controls, tips } = this.#options;
-    const screen = new ControlsScreen(kit, { ...look.controls, headingHeight: look.headingHeight, menu: look.menu }, controls, tips);
+    const screen = new ControlsScreen(kit, { ...look.controls, headingHeight: look.headingHeight, menu: look.menu }, controls(), tips);
     screen.back.connect(() => queueMicrotask(() => this.#showMenu()));
     this.#show(screen, 'controls');
   }

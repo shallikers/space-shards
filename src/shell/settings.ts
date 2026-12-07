@@ -1,4 +1,7 @@
+import type { ThrustStyle } from '../core/input';
 import { Signal } from '../core/signal';
+
+export type { ThrustStyle };
 import type { ScoreStore } from './scores/highScores';
 
 /** The loudest volume step. Volume runs from 0, silent, to this. */
@@ -9,6 +12,8 @@ interface Saved {
   readonly soundOn: boolean;
   readonly musicOn: boolean;
   readonly volume: number;
+  /** How a phone thrusts. */
+  readonly thrust: ThrustStyle;
 }
 
 /**
@@ -28,7 +33,7 @@ export class Settings {
    */
   constructor(store: ScoreStore, defaultVolume = 7) {
     this.#store = store;
-    const defaults: Saved = { soundOn: true, musicOn: true, volume: defaultVolume };
+    const defaults: Saved = { soundOn: true, musicOn: true, volume: defaultVolume, thrust: 'button' };
     let found: Partial<Record<keyof Saved, unknown>> = {};
     try {
       const parsed: unknown = JSON.parse(store.load() ?? '{}');
@@ -42,6 +47,7 @@ export class Settings {
       soundOn: flag(found.soundOn, defaults.soundOn),
       musicOn: flag(found.musicOn, defaults.musicOn),
       volume: Math.max(0, Math.min(LOUDEST, volume)),
+      thrust: found.thrust === 'button' || found.thrust === 'stick' ? found.thrust : defaults.thrust,
     };
   }
 
@@ -66,6 +72,15 @@ export class Settings {
 
   setMusic(on: boolean): void {
     this.#change({ musicOn: on });
+  }
+
+  /** How a phone thrusts: with a button, or by pushing the stick to its edge. */
+  get thrust(): ThrustStyle {
+    return this.#saved.thrust;
+  }
+
+  setThrust(style: ThrustStyle): void {
+    this.#change({ thrust: style });
   }
 
   /** Set the volume, kept within 0 to LOUDEST. */
