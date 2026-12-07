@@ -101,20 +101,20 @@ test('on a desktop, the wheel turns the ship a small step for each click, down c
   const middle = await playMiddle(page);
   await page.mouse.move(middle.x, middle.y);
   const start = (await state(page)).ship.angle;
-  // Two clicks down: two 3-degree steps clockwise, which lowers the angle.
+  // Two clicks down: two 5-degree steps clockwise, which lowers the angle.
   await page.mouse.wheel(0, 100);
   await page.mouse.wheel(0, 100);
   await page.waitForTimeout(300);
   const turned = ((start - (await state(page)).ship.angle) * 180) / Math.PI;
-  expect(turned).toBeCloseTo(6, 0);
-  // A burst of 20 clicks up, all at once, turns at most 15 degrees back: no more can wait to be done.
+  expect(turned).toBeCloseTo(10, 0);
+  // A burst of 20 clicks up, all at once, turns at most 30 degrees back: no more can wait to be done.
   const before = (await state(page)).ship.angle;
   await page.evaluate(() => {
     for (let i = 0; i < 20; i++) window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, deltaMode: 0, cancelable: true }));
   });
   await page.waitForTimeout(500);
   const back = (((await state(page)).ship.angle - before) * 180) / Math.PI;
-  expect(back).toBeCloseTo(15, 0);
+  expect(back).toBeCloseTo(30, 0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(errors).toEqual([]);
 });

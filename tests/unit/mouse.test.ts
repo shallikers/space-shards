@@ -41,7 +41,7 @@ describe('the mouse wheel', () => {
       frames++;
     }
     expect(turned).toBeCloseTo(mouse.mostDegrees);
-    // At full turn speed, 15 degrees takes a few frames, not one.
+    // At full turn speed, the most that can wait takes a few frames, not one.
     expect(frames).toBe(Math.ceil(mouse.mostDegrees / (turnSpeed * STEP)));
     expect(wheel.take(STEP, turnSpeed)).toBe(0);
   });
