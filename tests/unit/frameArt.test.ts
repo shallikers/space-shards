@@ -17,6 +17,7 @@ function settings(riders: FrameRider[], radii: readonly number[] = tuning.frame.
     rings: { ...look.rings, radii },
     riders,
     driftSpeed: rockDriftSpeed,
+    lives: { makeIcon: () => ({ object: new Object3D(), dispose: () => undefined }), size: 0.5, spacing: 0.6, lean: 30, spinSpeed: { slowest: 0.03, fastest: 0.1 } },
   };
 }
 

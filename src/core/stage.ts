@@ -24,6 +24,8 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Lets scrolling text, such as the credits, be cut off at the edges of a window.
+    this.renderer.localClippingEnabled = true;
     this.scene.background = new Color(0x000000);
 
     this.camera.position.set(0, 0, 50);
@@ -37,6 +39,11 @@ export class Stage {
 
     this.#fitToCanvas();
     new ResizeObserver(() => this.#fitToCanvas()).observe(canvas);
+  }
+
+  /** Turn a point measured from -1 to 1 across the canvas into world units. */
+  toWorld(point: { x: number; y: number }): { x: number; y: number } {
+    return { x: point.x * this.camera.right, y: point.y * this.camera.top };
   }
 
   render(): void {

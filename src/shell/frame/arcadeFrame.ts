@@ -1,5 +1,6 @@
-import { FrameArt, type FrameArtSettings } from './frameArt';
-import { layoutScreen, type Rect, type ScreenSettings } from './screenLayout';
+import { FrameArt, type FrameArtSettings, type FrameCorner, type GateFlight } from './frameArt';
+import { Signal } from '../../core/signal';
+import { layoutScreen, type Rect, type ScreenLayout, type ScreenSettings } from './screenLayout';
 
 /** What the frame shows. A later game in the series passes its own words, colours and riders. */
 export type ArcadeFrameOptions = FrameArtSettings;
@@ -18,6 +19,9 @@ export class ArcadeFrame {
   readonly element: HTMLElement;
   /** The band above the play area, for the lives and level. Empty for now. */
   readonly topInfo: HTMLElement;
+  /** The frame has worked out where everything goes, for a new window size. */
+  readonly fitted = new Signal<ScreenLayout>();
+  #layout: ScreenLayout | undefined;
   readonly #host: HTMLElement;
   readonly #art: FrameArt;
   readonly #playArea: HTMLElement;
@@ -52,6 +56,11 @@ export class ArcadeFrame {
     this.#art.start();
   }
 
+  /** Where everything is now, in CSS pixels. */
+  get layout(): ScreenLayout {
+    return this.#layout ?? layoutScreen(this.#host.clientWidth, this.#host.clientHeight, this.#screen);
+  }
+
   /** Fly the letters in from the edges of the screen, as when the player is told to get ready. */
   flyIn(): void {
     this.#art.flyIn();
@@ -70,6 +79,56 @@ export class ArcadeFrame {
   /** Start or stop the letters' slow pulse, for example while the player is playing. */
   setPulsing(on: boolean): void {
     this.#art.setPulsing(on);
+  }
+
+  /** Show a line of small text in a bottom corner of the frame: the company at the left, the version at the right. */
+  setCornerText(corner: FrameCorner, text: string): void {
+    this.#art.setCornerText(corner, text);
+  }
+
+  /** Roll the score on to a new number. */
+  setScore(score: number): void {
+    this.#art.setScore(score);
+  }
+
+  /** Show a score straight away, with no rolling. */
+  resetScore(score = 0): void {
+    this.#art.resetScore(score);
+  }
+
+  /** Show how many lives the player has, as a row of icons above the right-hand word. */
+  setLives(count: number): void {
+    this.#art.setLives(count);
+  }
+
+  /** Send a ship from the lives counter flying into the play area's top right corner. */
+  launchLife(flight: GateFlight): void {
+    this.#art.launchLife(flight);
+  }
+
+  /** Show PAUSED in place of the level, or the level again. */
+  setPaused(on: boolean): void {
+    this.#art.setPaused(on);
+  }
+
+  /** Roll the level on to a new number. */
+  setLevel(level: number): void {
+    this.#art.setLevel(level);
+  }
+
+  /** Show a level straight away, with no rolling. */
+  resetLevel(level = 1): void {
+    this.#art.resetLevel(level);
+  }
+
+  /** Roll the high score on to a new number. */
+  setHighScore(score: number): void {
+    this.#art.setHighScore(score);
+  }
+
+  /** Show a high score straight away, with no rolling. */
+  resetHighScore(score: number): void {
+    this.#art.resetHighScore(score);
   }
 
   /** True while the letters are still flying in. */
@@ -92,6 +151,8 @@ export class ArcadeFrame {
     place(this.#leftWord, layout.leftWord);
     place(this.#rightWord, layout.rightWord);
     this.#art.resize(screen.width, screen.height);
+    this.#layout = layout;
+    this.fitted.emit(layout);
   }
 }
 
