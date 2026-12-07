@@ -13,15 +13,20 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock sizes | Large, medium and small | Kept: three size bands, each easy to recognise |
 | Hits to split a rock | One | Large 3, medium 2, small 1 |
 | Splitting | A rock is replaced by two smaller rocks | The rock physically breaks along its fault lines. The number of pieces varies |
-| Rock motion | Constant drift | Each hit knocks the rock away. It then eases back to its drift speed |
+| Rock motion | Constant drift. Rocks pass through each other | Each hit knocks the rock away. It then eases back to its drift speed. Rocks that meet bounce apart, the smaller pushed harder, with a soft knock |
 | Rock spin | Flat, or none | Full 3D tumble, sped up by each hit, easing back to a gentle rest spin |
 | Rock appearance | Fixed outlines | Every rock generated from a seed, so no two are the same |
+| Rock materials | One kind of rock | Slate, grey and iron, each with its own colour, hardness and points |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
 | Brake | None | A slow brake on the down arrow |
-| A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and glows gold while it cannot be hurt |
+| A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and shows a faceted shell round it while it cannot be hurt |
 | Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
 | Losing a ship | The ship breaks into lines | A flash, a shock ring, pieces and sparks, and the frame's letters shake |
+| Flying saucers | Saucers cross the screen in straight lines and shoot | Saucers spin and fly smooth circles as they drift across, beeping a morse message as their lights blink. They do not shoot, and steer clear of the ship if they can. They are worth a lot, and leave if not hit |
+| The first levels | Four rocks at full speed from the start | Three rocks on the first level, drifting slower, reaching full speed on level 4 |
+| Hyperspace | A button jumps the ship to a random place | Left out. The player keeps control of where the ship is |
+| Sound | Simple chip sounds | Kept in spirit: every sound is made live in the browser, as the old sound chips made them. A rock's rumble is deeper the bigger it is |
 
 Where a change depends on numbers, such as hits to split, the numbers are tuning values and are confirmed by play-testing.
 
@@ -40,39 +45,34 @@ Each rock is generated, not modelled by hand.
 
 The generated shape must keep the low-poly look set out in the style guardrails.
 
-### 2.2 Structure
+### 2.2 Breaking Apart
 
-A rock is built from its own pieces. The pieces are cut in advance and fitted back together, so the rock can physically fall apart.
+A rock physically breaks apart. It is not swapped for new, smaller models.
 
-- A large rock is made of medium pieces. Each medium piece is made of small pieces.
-- The pieces' faces match exactly, because they were cut from the same shape.
-- When a rock splits, its pieces leave it and join the scene as rocks in their own right.
-- The fault lines between pieces can be shown on the surface, as fine cracks.
-
-This structure is a tree of game objects, in the way Steve knows from Godot.
+- When a rock breaks, its own shape is cut into pieces at that moment, and the pieces fly apart.
+- Each cut is a rough, uneven sheet of triangles, about the same size as the rock's own faces, so the broken faces look like real broken rock rather than clean slices.
+- The cuts always run upright to the screen, never flat across it. This is a 2D game with 3D graphics, so pieces always separate sideways where the player can see them.
+- The first cut runs across the direction of the blow.
+- Freshly broken faces are lighter than the weathered outside, as fresh rock is, and glow hot for a moment as the rock breaks.
+- Pieces too small to keep crumble into puffs of dust in the rock's colour, so every piece that stays is clearly the next size down.
 
 ### 2.3 Size Bands
 
-Every piece falls into one of three size bands: large, medium or small. The player can always tell which band a rock is in.
+Every piece falls into a size band. The player can always tell which band a rock is in.
 
-- The size of each band stays within a predictable range.
-- The number of pieces a rock breaks into varies.
-- The starting values are two or three medium pieces from a large rock, and two to four small pieces from a medium rock.
-- Scores are set by size band, as in the classic game.
+- The bands are large, medium and small. Iron also passes through a large-medium band, between large and medium.
+- The number of pieces a rock breaks into varies: two or three from a large rock, and two to four from a medium rock, unless its material says otherwise.
+- Scores are set by size band, as in the classic game, then changed by the material.
 
-The piece counts, size ranges and scores are tuning values, confirmed by play-testing.
+The piece counts, sizes and scores are tuning values, confirmed by play-testing.
 
 ### 2.4 Hits
 
-Larger rocks take more hits to split. Each hit shows the player progress towards the split.
+Larger rocks take more hits to break. Each hit shows the player it landed.
 
-| Size | Hits to split | First hit | Second hit | Third hit |
-| --- | --- | --- | --- | --- |
-| Large | 3 | The main fault line becomes visible | The cracks glow brighter | The rock splits |
-| Medium | 2 | Its cracks become visible | The rock splits | Not applicable |
-| Small | 1 | The rock bursts into debris | Not applicable | Not applicable |
-
-A piece that breaks away starts fresh. A medium piece from a large rock needs its own two hits, and its cracks stay hidden until it is first hit. This is a starting assumption, to be confirmed by play-testing.
+- Large rocks take 3 hits, medium 2 and small 1, before the material's change.
+- The face a shot strikes glows hot orange, and cools over about a second and a half.
+- A piece that breaks away starts fresh, and needs its own hits.
 
 The number of hits for each size is a tuning value, to be confirmed by play-testing.
 
@@ -101,7 +101,21 @@ When a small rock is destroyed, it bursts into debris.
 
 A finished object is returned to its pool and takes no further part in the game until it is reused.
 
-### 2.7 Tuning
+### 2.7 Materials
+
+Rocks are made of different materials. Each has its own colour, so the player can read how hard a rock is at a glance.
+
+| Material | Colour | Hits | Breaking | Points |
+| --- | --- | --- | --- | --- |
+| Slate | Blue-grey | One fewer | Shatters from large straight into four to six small pieces | Half |
+| Grey | Grey | As the size | Large, then medium, then small, as in the classic game | Normal |
+| Iron | Rust red | One more | Splits into two big pieces each time, so it takes an extra break | Double |
+
+Each rock's colour varies a little within its material, and each face is shaded a little lighter or darker. Pieces keep their rock's material.
+
+For play-testing, a tuning switch (`everyMaterial`) puts all three materials into every level. It is on for now, so all three can be tried. The levelling work (#27) turns it off, so materials arrive level by level.
+
+### 2.8 Tuning
 
 All the numbers that set the feel of the game live in one readable tuning file, separate from the code. A play-test result can then be applied as a one-line change.
 
@@ -168,17 +182,20 @@ The colours, sizes, speeds, ring positions and rock placements are tuning values
 
 ## 4. The Shell
 
-The shell is the menu and its screens, round the game. It is built so later games in the series can reuse it and swap only the game. Everything appears inside the 4:3 play area, with the arcade frame always on screen. Rocks drift slowly behind the menu.
+The shell is the menu and its screens, round the game. It is built so later games in the series can reuse it and swap only the game. Everything appears inside the 4:3 play area, with the arcade frame always on screen.
+
+- **Behind the menu.** The game's own rocks drift slowly behind the menu, in every size and all three materials, wrapping round the edges just as in play. Now and then a saucer passes, blinking its morse silently.
 
 - **Lettering.** All text uses the same chunky gold 3D letters as SPACE and SHARDS, with our own digits and symbols.
-- **Menu:** START, HIGH SCORES, OPTIONS, CREDITS and EXIT. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
-- **Controls.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
+- **Menu:** START, HIGH SCORES, OPTIONS, CONTROLS and CREDITS. There is no EXIT: a browser game is left by closing its tab. The chosen item is full gold, pulses gently and tips towards the player so its bevel catches the light. The others are a dimmer amber and stay still.
+- **Using the menus.** Click an item, or move with the up and down arrows and choose with Space or Return. All input goes through one input layer.
 - **A way back.** Each screen goes back to the menu with Escape or a BACK item. The exceptions are READY PLAYER ONE, which lasts only while the letters fly in, and entering initials, which ends with the third letter or the END item.
-- **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game ends it.
+- **Start.** START shows READY PLAYER ONE while the side letters fly in, then the game begins. Escape during the game pauses it.
 - **High score table.** Ten places, each with three initials and a score. A player who makes the table enters three letters: the arrows change a letter, and Space or Return moves on, or the letters can be clicked. Before anyone plays, the table holds made-up scores from the ShalliGames team, from 50,000 down to 5,000. Scores are saved in the browser on this computer only, with no server.
-- **Options:** SOUND ON or OFF, and BACK. The setting is saved in the browser.
+- **Options:** SOUND ON or OFF, MUSIC ON or OFF, VOLUME from 0 to 10, and BACK. Left and right change the volume; choosing it steps it up, round to 0 after 10. The settings are saved in the browser.
+- **Controls screen:** the keys and the mouse, and what each does, in two columns, then two tips: shoot every rock to clear the level, and what a saucer is worth. With more lines, the lines shrink and close up so the tips still clear BACK. On a phone it shows the touch controls instead.
 - **Credits** scroll slowly upwards: the game's name, ShalliGames, Claude for programming and art, three.js, and a dedication to everyone who played games on a BBC Micro in the 1980s.
-- **Exit** goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
+- **Attract mode.** A menu left untouched for 40 seconds goes to attract mode: the high scores and the credits take turns, with PRESS ANY KEY blinking. Any key or click returns to the menu.
 
 Timings, sizes and colours are tuning values.
 
@@ -188,33 +205,113 @@ Timings, sizes and colours are tuning values.
 
 - The ship flies as in the classic game: it turns left and right, thrusts forwards, drifts in space and wraps round the edges.
 - It has a top speed. With no thrust, a gentle drag lets it coast slowly to a halt.
-- Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape ends the game.
+- Controls: the left and right arrows turn, the up arrow thrusts, Space fires and Escape pauses.
+- **The mouse** works alongside the keys. A left click on the play area fires. Holding the right button thrusts, and the browser's right-click menu never opens over the game. The wheel turns the ship: each click turns it 5 degrees, wheel down clockwise. Clicks stack up, to at most 30 degrees waiting, and the ship works through them at its usual turn speed. A few clicks give a fine nudge, and spinning the wheel keeps it turning. Wheel clicks made while paused, or while no ship is in play, are dropped.
+- **Pause.** Escape pauses the game. Nothing moves, PAUSED shows in the frame's lettering in place of the level, and a pause menu shows in full-size lettering: CARRY ON, SOUND, MUSIC, VOLUME and QUIT. CARRY ON comes first, so a stray Return or Space carries on rather than quitting. Escape also carries on. The pause belongs to the shell, so later games get it too. A ship still flying in cannot be paused.
 - The down arrow is a slow brake, not a sudden stop. This is a change from the classic game, which had none.
 - The ship leans into its turns, rolling about its long axis.
+- The ship crashes when any part of its outline touches a rock as drawn, not only its middle.
+- A bullet hits a rock only where the rock is drawn, not anywhere inside a circle round it.
 - Space fires one bullet per press, from the ship's nose. Bullets fly a set distance and vanish at the play area's edge. Only four can be in flight at once, as in the classic game.
 
 ### 5.2 The Round
 
 - The player has three ships, and gains one every 10,000 points. The waiting ships spin in the top band.
 - **Flying in.** Each ship leaves the lives counter, turns to face its path, and flies nose first through the play area's top right corner into the middle. The handover from the frame to the play area is seamless.
-- **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt, and glows gold to show it.
-- Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in.
+- **Safe arrival.** For three seconds after it arrives, the ship cannot be hurt. A faint, faceted shell round it shows this, breathing gently, and fades away over the last second.
+- Each level starts with large rocks drifting in from beyond the edges, away from the corner where the ship comes in. They start clear of each other, and bump even as they drift in, so rocks never overlap.
 - **Clearing a level.** The ship flies a celebration lap round the screen, banking into the turn, while the new level's number shows and the frame's letters recede and come back. It then spirals into the middle, pointing up, ready to play, as the next level's rocks drift in. The ship stays in play: it does not go back to the frame.
 - **Losing a ship.** The ship explodes in a white-hot flash with a shock ring, breaks into pieces, and throws bursts of sparks. The frame's letters shake. The rock it hit breaks, and still scores. The next ship flies in once the middle is clear; rocks near the middle are pushed gently away.
+- **A level can always be finished.** A rock that stays wholly out of sight for a few seconds is steered back towards the middle, so a level never sticks with nothing left to shoot.
 - **Game over.** After the last ship, GAME OVER shows, then the shell takes over: initials for a high score, then the menu.
 
 The speeds, timings, counts and colours are tuning values.
 
-## 6. Open Questions
+## 6. Sound
+
+Every sound is made in the browser as it plays, from tones and noise, as the sound chips of the classic machines made them. There are no sound files.
+
+- **Shot:** the classic arcade "pew", a short square-wave tone whose pitch falls fast.
+- **Rock hit:** a rumble, made of a low thump with deep noise over it. The bigger the rock, the deeper and longer the rumble. A hit that breaks the rock rumbles louder and longer than one that does not.
+- **Ship explosion:** the longest and deepest rumble.
+- **Music:** slow, mellow space music, made as it plays, so it is original and needs no licence. Soft pads drift through four chords in D minor, each swelling in as the last fades. Now and then a high chime rings out, like a distant star. Everything sits in a long echo, like open space. It plays quietly under the sound effects, on every screen.
+- SOUND turns the sound effects on or off, and MUSIC the music. VOLUME sets how loud both are. All three can be changed from the options screen or the pause menu.
+- Browsers allow sound only after the player presses a key or clicks, so sound starts with the first press.
+
+Pitches, lengths and volumes are tuning values, confirmed by play-testing.
+
+## 7. Levels
+
+Each level brings something new, slowly, so the player learns one thing at a time.
+
+- Each level starts with large rocks drifting in from beyond the edges.
+- **A gentle start.** The first level has three rocks, one fewer than the classic game. Rocks drift at 70% of their full speed on level 1, 80% on level 2 and 90% on level 3, reaching full speed on level 4. A rock's pieces keep its pace.
+- Rock materials arrive as the levels go up. Each new material's share grows over a few levels.
+- A material always appears at least once on the level it arrives, so the player meets it.
+- One extra rock comes every other level, up to a most.
+
+| Level | Rocks | What arrives |
+| --- | --- | --- |
+| 1 | 3 | Grey rock only, as in the classic game. Rocks at 70% speed |
+| 2 | 3 | Saucers. Rocks at 80% speed |
+| 3 | 4 | Slate: brittle, takes one hit fewer, shatters straight into small pieces, half points. Rocks at 90% speed |
+| 4 | 4 | Slate grows more common. Rocks at full speed |
+| 5 | 5 | Iron: hard, takes one hit more, splits into two big pieces, so it takes an extra break, double points |
+| 6 to 8 | 5 to 6 | Iron grows more common |
+| 17 on | 11 | The most rocks a level starts with |
+
+At full strength, about two in three rocks are grey, and slate and iron share the rest. The arrival levels, shares, rock counts and paces are tuning values, confirmed by play-testing.
+
+## 8. Flying Saucers
+
+A flying saucer is a rare, valuable visitor.
+
+- Saucers come from level 2 on, one at a time, every 14 to 24 seconds of play while rocks remain.
+- A saucer comes in past the left or right edge. It spins and flies smooth circles as it drifts across the screen, then leaves past the other edge if nobody shoots it. It takes about 12 seconds to cross.
+- It does not wrap round, and it passes over the rocks.
+- Shooting it scores 1000 points, ten small rocks' worth. The points show where it was hit.
+- **It steers clear of the ship if it can.** It looks three seconds ahead. If its path would come near where the ship is heading, it slides the line it drifts along up or down, easing into and out of the slide. Its circles, speed and rhythm never change, so it always flies the same way. Once clear, it drifts gently back to its own line.
+- If the ship and the saucer do touch, both are destroyed, and the saucer still scores. This mostly happens when the player flies at it: a ship charging straight at it can still catch it.
+- It is always drawn in front of the rocks, never through them.
+- It beeps a morse message, SHARDS, as its rim lights blink in time. The beep comes from its side of the screen.
+- It does not shoot. Whether it should is a decision for later.
+
+The timings, size, circles, dodging and score are tuning values, confirmed by play-testing.
+
+## 9. Hyperspace
+
+There is no hyperspace. The classic game had a button that jumped the ship to a random place, often into a rock. Space Shards leaves it out, because the player should have agency at all times, and a random jump takes it away.
+
+## 10. The Phone Version
+
+The game plays on phones, held sideways. It keeps its look.
+
+- **The screen.** The play area stays 4:3. The frame takes the phone's shape, about 2:1, so the side panels widen. The top and bottom bands are just tall enough for their text.
+- **The words.** SPACE and SHARDS stay full size, but stand close to the play area's edges. The outer part of each side panel is left clear for the thumbs.
+- **Menus.** Each menu item sits on a raised button, in the frame's purple, with a lilac rim that turns gold when chosen. The items are bigger and further apart, so a finger can press them. A tap anywhere on an item's button counts, even beside its words.
+- **Held upright,** the game asks the player to turn the phone sideways.
+- **Controls.** They show only while a game is being played, in the outer bottom corners of the side panels. On a squarer phone they shrink to stay clear of the words.
+    - **The stick,** under the right thumb: an arcade joystick, a gold ball on a steel shaft rising from a round base. It leans with the thumb and springs back when let go. A push is measured from where the thumb lands. A resting thumb does nothing.
+    - **The stick aims.** The ship turns towards where the stick points, at its usual turn speed, easing as it lines up.
+    - **Two ways to thrust, for play-testing,** chosen in OPTIONS or the pause menu as THRUST BUTTON or THRUST STICK. Every phone starts on THRUST BUTTON. In the pause menu it sits before QUIT, so it can be changed mid-game and takes effect when play carries on. The six pause buttons fit at full size. Once Steve has chosen, the other goes.
+    - **Thrust button** (the first choice). The left thumb has two console buttons, set diagonally: a blue thrust button with chevrons above, and a gold fire button with a gunsight below. A thumb on a button presses it. A thumb in the gap between them, or lying across both, presses both. Rocking the thumb from one to the other moves the press with it.
+    - **Thrust stick.** Pushing the stick to its edge thrusts, but only once the ship faces the way it is pushed. A hard push to a new direction turns the ship on the spot first, then moves it. A ring round the stick's base glows gold while it is pushed far enough. Where the phone allows it, a tick of vibration marks getting there. Android phones do. iPhones do not. The left thumb has one larger fire button.
+    - **Gentler thrust.** A thumb cannot dab as lightly as a finger on a key. So on a phone, each thrust starts at 30% strength and builds to full over half a second. A quick dab gives a small push. A long hold flies as the keyboard does.
+    - **Fire.** Each press fires one shot, as Space does. Thrust lasts as long as it is held.
+    - **No brake** on phones.
+    - **Pause.** A tap on the top band, where the scores are, pauses. Another tap carries on. Leaving the game for another app also pauses it.
+- **Full screen.** A tap asks the browser for full screen, held sideways, until it works. Browsers that refuse, such as Safari on iPhone, keep the page as it is.
+- On a desktop, nothing changes.
+
+## 11. Open Questions
 
 These points are to be settled by play-testing or by later decisions.
 
-- How the fault lines look when they are hidden: invisible, or faint cracks from the start.
 - Whether three hits on a large rock feels good in play.
-- Proposed by Claude, not yet decided: a glowing or crystalline look for the cut faces inside a rock.
 - Where the scores go, and what the bottom band holds.
 - The words shown when the player is told to get ready. Classic machines said "PLAYER ONE READY" or "PLAYER 1".
 - When the letters recede during play, for example between levels.
 - Whether bullets wrap round the edges, as in the classic game. The prototype removes them at the edge.
+- Whether saucers shoot at the ship.
 
 Each answer is recorded in this document when it is decided.
