@@ -191,8 +191,19 @@ test('on a phone, the pause menu switches how the phone thrusts, for when play c
   await page.screenshot({ path: 'screenshots/phone-pause-thrust.png' });
   await page.mouse.click(band.x, band.y);
   await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.isPaused === false);
-  // Back in play, the stick thrusts and the blue button has gone.
+  // Back in play, the blue button has gone, and the stick pushed to its edge thrusts.
   await expect(page.locator('#touch-thrust')).toHaveClass(/unused/);
+  await page.waitForTimeout(400);
+  const stick = await middle(page, '#touch-stick');
+  const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
+  // Straight up, the way the ship faces, so it thrusts at once.
+  await finger(page, 'pointerdown', 41, stick.x, stick.y, '#touch-stick');
+  await finger(page, 'pointermove', 41, stick.x, stick.y - reach, '#touch-stick');
+  await expect(page.locator('#touch-stick')).toHaveClass(/thrusting/);
+  await page.waitForTimeout(500);
+  const now = await round(page);
+  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeGreaterThan(1);
+  await finger(page, 'pointerup', 41, stick.x, stick.y - reach, '#touch-stick');
   expect(errors).toEqual([]);
 });
 

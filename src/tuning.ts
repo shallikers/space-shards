@@ -52,7 +52,7 @@ export const tuning = {
      * stick points, at its usual turn speed. Within easeDegrees of the
      * stick's direction it turns more gently, so it lines up without
      * wobbling past. Below deadZone, a resting thumb does nothing.
-     * How it thrusts is chosen in OPTIONS, for play-testing:
+     * How it thrusts is chosen in OPTIONS or the pause menu, for play-testing:
      * - With a button: a blue thrust button above the fire button.
      * - With the stick: pushed past thrustShare of the way to its edge, with
      *   the ship facing within alignDegrees of the way it is pushed. So a

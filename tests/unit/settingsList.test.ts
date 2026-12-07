@@ -110,7 +110,7 @@ describe('SettingsList on a phone', () => {
     screen.dispose();
   });
 
-  it('fits the phone pause menu, with how the phone thrusts, inside the play area at full size', () => {
+  it('fits the phone pause menu, with how the phone thrusts, inside the play area', () => {
     const settings = new Settings(memoryStore());
     const look = { ...tuning.shell.menu, ...tuning.phone.menu, buttons: tuning.phone.buttons };
     const list = new SettingsList<'carry on' | 'quit'>(kit, look, settings, {
