@@ -1,5 +1,6 @@
 import type { Group } from 'three';
 import type { Action } from '../../core/input';
+import { buttonReach } from './buttonPlate';
 import { SelectableList, type ListLook } from './selectableList';
 import type { PlayAreaPoint, ScreenKit } from './screen';
 
@@ -9,18 +10,22 @@ import type { PlayAreaPoint, ScreenKit } from './screen';
  */
 export class BackButton {
   readonly #list: SelectableList<'back'>;
-  readonly #height: number;
+  /** How far the button reaches above its middle. */
+  readonly #reach: number;
 
   constructor(kit: ScreenKit, look: ListLook, parent: Group) {
-    this.#height = look.itemHeight * 0.75;
-    this.#list = new SelectableList(kit, { ...look, itemHeight: this.#height }, [{ id: 'back', label: 'BACK' }]);
-    this.#list.object.position.y = -kit.height / 2 + look.itemHeight * 0.9;
+    const height = look.itemHeight * 0.75;
+    this.#list = new SelectableList(kit, { ...look, itemHeight: height }, [{ id: 'back', label: 'BACK' }]);
+    // On a phone, BACK sits on a raised button, which must clear the play area's bottom edge.
+    const plateReach = look.buttons ? buttonReach(look.itemSpacing * look.buttons.height, look.buttons) : 0;
+    this.#reach = Math.max(height, plateReach);
+    this.#list.object.position.y = -kit.height / 2 + Math.max(look.itemHeight * 0.9, plateReach + height * 0.2);
     parent.add(this.#list.object);
   }
 
   /** Where the button's top edge is, so content can stay above it. */
   get top(): number {
-    return this.#list.object.position.y + this.#height;
+    return this.#list.object.position.y + this.#reach;
   }
 
   update(seconds: number): void {
