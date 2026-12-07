@@ -102,7 +102,7 @@ const frame = new ArcadeFrame(document.body, canvas, {
 const stage = new Stage(canvas);
 // Twinkling stars drift behind everything in the play area, in the game and behind the menus.
 const stars = new Starfield(tuning.stars, seedFromAddress());
-const starsView = new StarfieldView(stars);
+const starsView = new StarfieldView(stars, tuning.stars);
 stage.scene.add(starsView.object);
 const input = new Input(canvas);
 /** The phone's touch controls have just been hidden. */
@@ -269,11 +269,14 @@ if (new URLSearchParams(window.location.search).has('debug')) {
 
 const timer = new Timer();
 const drawingBuffer = new Vector2();
+/** The play area's size, for the stars, kept between frames. */
+const sky = { halfWidth: 1, halfHeight: 1 };
 stage.renderer.setAnimationLoop((time) => {
   timer.update(time);
   const seconds = Math.min(timer.getDelta(), MAX_FRAME_SECONDS);
   shell.update(seconds);
-  const sky = { halfWidth: stage.camera.right, halfHeight: stage.camera.top };
+  sky.halfWidth = stage.camera.right;
+  sky.halfHeight = stage.camera.top;
   stars.update(seconds, sky);
   starsView.update(sky, stage.renderer.getDrawingBufferSize(drawingBuffer).y / PLAYFIELD_HEIGHT);
   // The touch controls show only while a game is being played. As they hide, they let go of everything.

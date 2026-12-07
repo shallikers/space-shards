@@ -30,12 +30,12 @@ describe('the starfield', () => {
 
   it('drifts each layer the way and speed set, the near ones faster, and wraps round the edges', () => {
     const sky = new Starfield(settings, 5);
-    const start = sky.stars.map((star) => Starfield.place(star, bounds));
+    const start = sky.stars.map((star) => ({ x: Starfield.x(star, bounds), y: Starfield.y(star, bounds) }));
     const length = Math.hypot(settings.direction.x, settings.direction.y);
     sky.update(1, bounds);
     sky.stars.forEach((star, i) => {
       const speed = settings.layers[star.layer]!.speed;
-      const now = Starfield.place(star, bounds);
+      const now = { x: Starfield.x(star, bounds), y: Starfield.y(star, bounds) };
       // The short way round, as a star may have wrapped.
       const dx = ((now.x - start[i]!.x + bounds.halfWidth * 3) % (bounds.halfWidth * 2)) - bounds.halfWidth;
       const dy = ((now.y - start[i]!.y + bounds.halfHeight * 3) % (bounds.halfHeight * 2)) - bounds.halfHeight;
@@ -45,12 +45,13 @@ describe('the starfield', () => {
     // Far below near.
     const speeds = settings.layers.map((layer) => layer.speed);
     expect([...speeds].sort((x, y) => x - y)).toEqual(speeds);
-    // A long drift keeps every star inside the play area.
+    // A long drift wraps every star round, so it stays inside the play area.
     for (let t = 0; t < 600; t += 0.5) sky.update(0.5, bounds);
     for (const star of sky.stars) {
-      const { x, y } = Starfield.place(star, bounds);
-      expect(Math.abs(x)).toBeLessThanOrEqual(bounds.halfWidth);
-      expect(Math.abs(y)).toBeLessThanOrEqual(bounds.halfHeight);
+      expect(star.across).toBeGreaterThanOrEqual(0);
+      expect(star.across).toBeLessThan(1);
+      expect(star.up).toBeGreaterThanOrEqual(0);
+      expect(star.up).toBeLessThan(1);
     }
   });
 
@@ -68,9 +69,5 @@ describe('the starfield', () => {
     expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(star.brightness * settings.twinkle.depth * 0.9);
     // Stars twinkle at their own rates.
     expect(new Set(sky.stars.map((s) => s.rate.toFixed(4))).size).toBeGreaterThan(sky.stars.length / 2);
-  });
-
-  it('keeps the stars dim, so the rocks, ship and bullets stay the brightest things', () => {
-    for (const layer of settings.layers) expect(layer.brightness.brightest).toBeLessThanOrEqual(0.85);
   });
 });

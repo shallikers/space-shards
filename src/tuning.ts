@@ -394,7 +394,6 @@ export const tuning = {
     spinSpeed: { slowest: 0.03, fastest: 0.1 },
   },
 
-  /** The rocks drifting slowly behind the menu. */
   /**
    * The stars behind the play area, in the game and behind the menus. They
    * are kept dim and small, so the rocks, ship and bullets stay the
@@ -414,8 +413,17 @@ export const tuning = {
     twinkle: { slowest: 0.15, fastest: 0.6, depth: 0.6 },
     /** Pure white, and a few cool and warm whites. */
     tints: [0xffffff, 0xcfe0ff, 0xdde8ff, 0xfff1d6, 0xffe2c4],
+    /**
+     * The smallest a star is drawn, in pixels. A smaller star is drawn this
+     * size but dimmer, giving the same light, so it does not shimmer as it
+     * drifts between pixels.
+     */
+    smallestPixels: 3,
+    /** How far out from a star's middle its full brightness reaches before fading to its edge, from 0 (all soft glow) to 1 (a hard dot). */
+    core: 0.4,
   },
 
+  /** The rocks drifting slowly behind the menu. */
   menuRocks: {
     /** How many of the game's rocks drift behind the menus. Each is a size its material really passes through in play. */
     count: 11,

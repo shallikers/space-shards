@@ -27,6 +27,10 @@ export interface StarfieldSettings {
   };
   /** The whites a star can be: some warm, some cool. */
   readonly tints: readonly number[];
+  /** The smallest a star is drawn, in pixels. A smaller one is drawn this size but dimmer. */
+  readonly smallestPixels: number;
+  /** How far out from a star's middle its full brightness reaches, from 0 to 1. */
+  readonly core: number;
 }
 
 /** The area the stars fill, measured from its middle. */
@@ -104,9 +108,14 @@ export class Starfield {
     return star.brightness * (1 - this.#settings.twinkle.depth * wave);
   }
 
-  /** Where a star is now, in play-area units from the middle. */
-  static place(star: Star, bounds: StarBounds): { x: number; y: number } {
-    return { x: (star.across - 0.5) * bounds.halfWidth * 2, y: (star.up - 0.5) * bounds.halfHeight * 2 };
+  /** How far across a star is now, in play-area units from the middle. */
+  static x(star: Star, bounds: StarBounds): number {
+    return (star.across - 0.5) * bounds.halfWidth * 2;
+  }
+
+  /** How far up a star is now, in play-area units from the middle. */
+  static y(star: Star, bounds: StarBounds): number {
+    return (star.up - 0.5) * bounds.halfHeight * 2;
   }
 }
 
