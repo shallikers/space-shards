@@ -41,6 +41,22 @@ export interface ControlSpots {
 }
 
 /**
+ * Which of the pair of buttons a thumb at this point presses. A button
+ * catches a thumb on it, or within the slack round it, a share of its size.
+ * The slack of the two meets in the gap between them, so a thumb there, or
+ * lying across both, presses both.
+ */
+export function pairPressed(
+  x: number,
+  y: number,
+  pair: { readonly fire: ControlSpot; readonly thrust: ControlSpot },
+  slack: number,
+): { fire: boolean; thrust: boolean } {
+  const on = (spot: ControlSpot): boolean => Math.hypot(x - spot.x, y - spot.y) <= spot.size * (0.5 + slack);
+  return { fire: on(pair.fire), thrust: on(pair.thrust) };
+}
+
+/**
  * Where the fire button and the stick go: the fire button in the left side
  * panel and the stick in the right, each in the panel's outer bottom corner,
  * clear of the side words' letters. On a squarer phone there is less room

@@ -106,12 +106,12 @@ test('on a phone, the aiming stick turns the ship towards it but never thrusts; 
   await page.mouse.up();
   // The thrust button, held, thrusts the way the ship points.
   const thrust = await middle(page, '#touch-thrust');
-  await finger(page, 'pointerdown', 21, thrust.x, thrust.y, '#touch-thrust');
+  await finger(page, 'pointerdown', 21, thrust.x, thrust.y, '#touch-pad');
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'screenshots/phone-thrust-pressed.png' });
   now = await round(page);
   expect(now.ship.vx).toBeGreaterThan(1);
-  await finger(page, 'pointerup', 21, thrust.x, thrust.y, '#touch-thrust');
+  await finger(page, 'pointerup', 21, thrust.x, thrust.y, '#touch-pad');
   expect(errors).toEqual([]);
 });
 
@@ -193,18 +193,18 @@ test('on a phone, the controls screen explains the touch controls', async ({ pag
 test('on a phone, both thumbs work at once, a second finger on a control is ignored, and letting go stops the stick', async ({ page }) => {
   const errors = await startPhoneGame(page);
   const stick = await middle(page, '#touch-stick');
-  const fire = await middle(page, '#touch-fire');
+  const fire = await middle(page, '#touch-pad');
   const reach = (((await page.locator('#touch-stick').boundingBox())?.width ?? 0) / 1.5) * 0.3;
   // Right thumb pushes the stick left, half way.
   await finger(page, 'pointerdown', 11, stick.x, stick.y, '#touch-stick');
   await finger(page, 'pointermove', 11, stick.x - reach / 2, stick.y, '#touch-stick');
   expect((await aim(page))?.x).toBeCloseTo(-0.5);
   // Left thumb fires while the stick is held.
-  await finger(page, 'pointerdown', 12, fire.x, fire.y, '#touch-fire');
+  await finger(page, 'pointerdown', 12, fire.x, fire.y, '#touch-pad');
   expect((await round(page)).bullets.activeCount).toBe(1);
   expect((await aim(page))?.x).toBeCloseTo(-0.5);
-  // A second finger on the fire button, while the first is still down, does not fire again.
-  await finger(page, 'pointerdown', 13, fire.x + 5, fire.y, '#touch-fire');
+  // A second finger on the buttons, while the first is still down, does not fire again.
+  await finger(page, 'pointerdown', 13, fire.x + 5, fire.y, '#touch-pad');
   expect((await round(page)).bullets.activeCount).toBe(1);
   // A second finger on the stick does not move it.
   await finger(page, 'pointerdown', 14, stick.x, stick.y, '#touch-stick');
@@ -217,11 +217,38 @@ test('on a phone, both thumbs work at once, a second finger on a control is igno
   await page.waitForTimeout(300);
   expect((await round(page)).ship.angle).toBeCloseTo(before, 5);
   // Lifting the first fire finger frees the button for the next press.
-  await finger(page, 'pointerup', 12, fire.x, fire.y, '#touch-fire');
+  await finger(page, 'pointerup', 12, fire.x, fire.y, '#touch-pad');
   // The first shot may have flown its course by now, so count from here.
   const shots = (await round(page)).bullets.activeCount;
-  await finger(page, 'pointerdown', 15, fire.x, fire.y, '#touch-fire');
+  await finger(page, 'pointerdown', 15, fire.x, fire.y, '#touch-pad');
   expect((await round(page)).bullets.activeCount).toBe(shots + 1);
+  expect(errors).toEqual([]);
+});
+
+test('on a phone, the left thumb rocks from fire to thrust, and in the gap presses both', async ({ page }) => {
+  const errors = await startPhoneGame(page, 'aim');
+  const fire = await middle(page, '#touch-fire');
+  const thrust = await middle(page, '#touch-thrust');
+  const pressed = (): Promise<string[]> =>
+    page.evaluate(() => ['#touch-fire', '#touch-thrust'].filter((id) => document.querySelector(id)?.classList.contains('pressed')));
+  await finger(page, 'pointerdown', 41, fire.x, fire.y, '#touch-pad');
+  expect(await pressed()).toEqual(['#touch-fire']);
+  // Rocked into the gap: both.
+  await finger(page, 'pointermove', 41, (fire.x + thrust.x) / 2, (fire.y + thrust.y) / 2, '#touch-pad');
+  expect(await pressed()).toEqual(['#touch-fire', '#touch-thrust']);
+  await page.screenshot({ path: 'screenshots/phone-both-pressed.png' });
+  // On to thrust: thrust only, and the ship thrusts.
+  await finger(page, 'pointermove', 41, thrust.x, thrust.y, '#touch-pad');
+  expect(await pressed()).toEqual(['#touch-thrust']);
+  await page.waitForTimeout(300);
+  const now = await round(page);
+  expect(Math.hypot(now.ship.vx, now.ship.vy)).toBeGreaterThan(1);
+  // Pausing lets go: no thrust is left held behind the pause menu.
+  const band = await middle(page, '#arcade-top-info');
+  await page.mouse.click(band.x, band.y);
+  await page.waitForFunction(() => (window as DebugWindow).spaceShards?.shell.isPaused === true);
+  await page.waitForTimeout(100);
+  expect(await pressed()).toEqual([]);
   expect(errors).toEqual([]);
 });
 

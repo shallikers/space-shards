@@ -1,7 +1,7 @@
 import type { Aim, AimSource, StickStyle } from '../../core/input';
 import { Signal } from '../../core/signal';
 import { stickAim, stickZone, type StickZone, type StickZones } from '../../core/stick';
-import type { ControlSpot, ControlSpots } from './controlSpots';
+import { pairPressed, type ControlSpot, type ControlSpots } from './controlSpots';
 
 /** How the controls respond to a thumb. Set from the tuning file. */
 export interface TouchFeel {
@@ -47,17 +47,31 @@ class TouchButton {
       if (this.#finger !== null) return;
       this.#finger = event.pointerId;
       capture(this.element, event.pointerId);
-      this.element.classList.add('pressed');
-      this.pressed.emit(true);
+      this.set(true);
     }, options);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       this.element.addEventListener(type, (event) => {
-        if (event.pointerId !== this.#finger) return;
-        this.#finger = null;
-        this.element.classList.remove('pressed');
-        this.pressed.emit(false);
+        if (event.pointerId === this.#finger) this.release();
       }, options);
     }
+  }
+
+  /** Whether the button is held down now. */
+  get isPressed(): boolean {
+    return this.element.classList.contains('pressed');
+  }
+
+  /** Press or let go of the button, as the pair's shared pad does. */
+  set(on: boolean): void {
+    if (on === this.isPressed) return;
+    this.element.classList.toggle('pressed', on);
+    this.pressed.emit(on);
+  }
+
+  /** Let go, whichever finger was holding it. */
+  release(): void {
+    this.#finger = null;
+    this.set(false);
   }
 }
 
@@ -66,7 +80,9 @@ class TouchButton {
  * arcade stick, seen from a little in front, for the right.
  *
  * The stick steers in one of two styles. Aiming, the left thumb has a fire
- * button and a blue thrust button. Turning, as the arrow keys do, the left
+ * button and a blue thrust button, with one pad over both: a thumb on a
+ * button presses it, a thumb in the gap or across both presses both, and a
+ * thumb rocking from one to the other moves the press with it. Turning, as the arrow keys do, the left
  * thumb has one larger fire button, and the stick shows its thrust zone at
  * the top, which glows while the thumb is in it. The phone gives a tick of
  * vibration as the thumb enters it, where the phone allows that.
@@ -84,6 +100,9 @@ export class TouchControls implements AimSource {
 
   readonly #fireButton: TouchButton;
   readonly #thrustButton: TouchButton;
+  /** The pad over the pair of buttons, with the aiming stick. */
+  readonly #pad: HTMLElement;
+  #padFinger: number | null = null;
   readonly #stickBase: HTMLElement;
   readonly #shaft: HTMLElement;
   readonly #ball: HTMLElement;
@@ -109,15 +128,34 @@ export class TouchControls implements AimSource {
       if (on) this.fire.emit();
     });
     this.#thrustButton.pressed.connect((on) => this.thrust.emit(on));
+    this.#pad = part('touch-pad', 'button-pad');
 
     this.#stickBase = part('touch-stick', 'stick');
     this.#stickBase.setAttribute('aria-label', 'Steer');
     this.#shaft = part('', 'stick-shaft');
     this.#ball = part('', 'stick-ball');
     this.#stickBase.append(part('', 'stick-thrust-zone'), part('', 'stick-gate'), this.#shaft, this.#ball);
-    host.append(this.#fireButton.element, this.#thrustButton.element, this.#stickBase);
+    host.append(this.#fireButton.element, this.#thrustButton.element, this.#pad, this.#stickBase);
 
     const options = { signal };
+    this.#pad.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (this.#padFinger !== null) return;
+      this.#padFinger = event.pointerId;
+      capture(this.#pad, event.pointerId);
+      this.#pressPair(event);
+    }, options);
+    this.#pad.addEventListener('pointermove', (event) => {
+      if (event.pointerId === this.#padFinger) this.#pressPair(event);
+    }, options);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      this.#pad.addEventListener(type, (event) => {
+        if (event.pointerId !== this.#padFinger) return;
+        this.#padFinger = null;
+        this.#fireButton.set(false);
+        this.#thrustButton.set(false);
+      }, options);
+    }
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       this.#stickBase.addEventListener(type, (event) => this.#releaseStick(event), options);
     }
@@ -135,7 +173,27 @@ export class TouchControls implements AimSource {
     this.#style = style;
     this.#stickBase.classList.toggle('turn-style', style === 'turn');
     this.#thrustButton.element.classList.toggle('unused', style === 'turn');
+    this.#pad.classList.toggle('unused', style === 'turn');
+    this.releaseAll();
     this.#layOut();
+  }
+
+  /**
+   * Let go of everything, as when the controls hide for the pause menu or the
+   * end of the game, so nothing stays held if the browser misses a finger
+   * lifting from a hidden control.
+   */
+  releaseAll(): void {
+    this.#padFinger = null;
+    this.#fireButton.release();
+    this.#thrustButton.release();
+    if (this.#stickFinger !== null) {
+      this.#stickFinger = null;
+      this.#aim = null;
+      this.#setZone('rest');
+      this.#stickBase.classList.remove('held');
+      this.#drawStick(0, 0);
+    }
   }
 
   /** Move the controls to where the frame now has room for them. */
@@ -151,6 +209,7 @@ export class TouchControls implements AimSource {
     this.thrust.clear();
     this.#fireButton.element.remove();
     this.#thrustButton.element.remove();
+    this.#pad.remove();
     this.#stickBase.remove();
   }
 
@@ -161,10 +220,26 @@ export class TouchControls implements AimSource {
     const aiming = this.#style === 'aim';
     put(this.#fireButton.element, aiming ? spots.pair.fire : spots.fire, slack);
     put(this.#thrustButton.element, spots.pair.thrust, slack);
+    // The pad covers both buttons and the slack round them.
+    const { fire, thrust } = spots.pair;
+    const reach = (spot: ControlSpot): number => spot.size * (0.5 + slack);
+    const left = Math.min(fire.x - reach(fire), thrust.x - reach(thrust));
+    const right = Math.max(fire.x + reach(fire), thrust.x + reach(thrust));
+    const top = Math.min(fire.y - reach(fire), thrust.y - reach(thrust));
+    const bottom = Math.max(fire.y + reach(fire), thrust.y + reach(thrust));
+    Object.assign(this.#pad.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
     put(this.#stickBase, spots.stick, slack);
     this.#stickSpot = spots.stick;
     this.#stickBase.style.setProperty('--thrust-degrees', `${this.#stickFeel.thrustDegrees}deg`);
     this.#drawStick(0, 0);
+  }
+
+  /** Press whichever of the pair the pad's thumb is on: one, the other, or both. */
+  #pressPair(event: PointerEvent): void {
+    if (!this.#spots) return;
+    const pressed = pairPressed(event.clientX, event.clientY, this.#spots.pair, this.#feel.slack);
+    this.#fireButton.set(pressed.fire);
+    this.#thrustButton.set(pressed.thrust);
   }
 
   #grabStick(event: PointerEvent): void {

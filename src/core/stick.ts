@@ -25,10 +25,17 @@ export interface StickZones {
   readonly thrustDegrees: number;
 }
 
-/** Which zone the stick is pushed into. */
+/**
+ * Which zone the stick is pushed into. Pushed up, within the thrust zone's
+ * angle, it thrusts once far enough out, and rests until then, so a thumb on
+ * its way to thrust never turns the ship. Pushed down within the same angle,
+ * it rests, as there is no brake. Pushed anywhere else, it turns.
+ */
 export function stickZone(aim: Aim, zones: StickZones): StickZone {
   const pushed = Math.hypot(aim.x, aim.y);
   if (pushed < zones.deadZone) return 'rest';
   const fromUp = (Math.abs(Math.atan2(aim.x, aim.y)) * 180) / Math.PI;
-  return pushed >= zones.thrustShare && fromUp <= zones.thrustDegrees ? 'thrust' : 'turn';
+  if (fromUp <= zones.thrustDegrees) return pushed >= zones.thrustShare ? 'thrust' : 'rest';
+  if (fromUp >= 180 - zones.thrustDegrees) return 'rest';
+  return 'turn';
 }

@@ -16,6 +16,7 @@ import { ArcadeFrame } from './shell/frame/arcadeFrame';
 import { FRAME_HEIGHT } from './shell/frame/frameArt';
 import { browserStore } from './shell/scores/highScores';
 import type { ScreenKit } from './shell/screens/screen';
+import { Signal } from './core/signal';
 import { isPhone, phoneAspect } from './shell/phone';
 import { controlSpots } from './shell/touch/controlSpots';
 import { TouchControls } from './shell/touch/touchControls';
@@ -98,6 +99,8 @@ const frame = new ArcadeFrame(document.body, canvas, {
 });
 const stage = new Stage(canvas);
 const input = new Input(canvas);
+/** The phone's touch controls have just been hidden. */
+const controlsHidden = new Signal();
 const settings = new Settings(browserStore('space-shards.settings'), tuning.sound.defaultVolume);
 
 // On a phone: fire, and thrust with the aiming stick, for the left thumb, and a stick for the right, in the
@@ -120,6 +123,7 @@ if (phone) {
   settings.changed.connect(() => touch.setStyle(settings.stick));
   touch.fire.connect(() => input.press('fire'));
   touch.thrust.connect((on) => input.hold('up', on));
+  controlsHidden.connect(() => touch.releaseAll());
   input.useStick(touch, () => settings.stick);
   frame.topInfo.addEventListener('pointerdown', () => input.press('pause'));
   // A tap goes full screen and holds the phone sideways, where the browser allows it. Browsers only allow it
@@ -252,8 +256,10 @@ const timer = new Timer();
 stage.renderer.setAnimationLoop((time) => {
   timer.update(time);
   shell.update(Math.min(timer.getDelta(), MAX_FRAME_SECONDS));
-  // The touch controls show only while a game is being played.
-  document.body.classList.toggle('playing', shell.screenName === 'game' && !shell.isPaused);
+  // The touch controls show only while a game is being played. As they hide, they let go of everything.
+  const playing = shell.screenName === 'game' && !shell.isPaused;
+  if (!playing && document.body.classList.contains('playing')) controlsHidden.emit();
+  document.body.classList.toggle('playing', playing);
   music.update();
   stage.render();
   canvas.dataset['frames'] = String(Number(canvas.dataset['frames'] ?? 0) + 1);

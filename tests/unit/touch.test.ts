@@ -6,7 +6,7 @@ import { steerByAim, steerByTurn } from '../../src/game/play/aimSteering';
 import { makeShardsGame } from '../../src/game/shardsSetup';
 import { layoutScreen } from '../../src/shell/frame/screenLayout';
 import { phoneAspect } from '../../src/shell/phone';
-import { controlSpots } from '../../src/shell/touch/controlSpots';
+import { controlSpots, pairPressed } from '../../src/shell/touch/controlSpots';
 import { LetterFont } from '../../src/shell/text/letterFont';
 import { tuning } from '../../src/tuning';
 
@@ -34,8 +34,11 @@ describe('the stick worked like the arrow keys', () => {
   it('has a narrow thrust zone at the top, far out, and turns everywhere else', () => {
     expect(stickZone({ x: 0.05, y: 0.1 }, steering)).toBe('rest');
     expect(stickZone({ x: 0, y: 0.9 }, steering)).toBe('thrust');
-    // Up, but not far enough: turning, so a light thumb never thrusts.
-    expect(stickZone({ x: 0, y: steering.thrustShare - 0.05 }, steering)).toBe('turn');
+    // Up, but not far enough: resting, so a light thumb never thrusts, and a thumb on its way to thrust never turns.
+    expect(stickZone({ x: 0, y: steering.thrustShare - 0.05 }, steering)).toBe('rest');
+    expect(stickZone({ x: 0.1, y: 0.45 }, steering)).toBe('rest');
+    // Pulled down: resting, as there is no brake.
+    expect(stickZone({ x: 0.1, y: -0.9 }, steering)).toBe('rest');
     // Far, but outside the cone either side of up.
     const outside = ((steering.thrustDegrees + 5) * Math.PI) / 180;
     expect(stickZone({ x: Math.sin(outside), y: Math.cos(outside) }, steering)).toBe('turn');
@@ -157,5 +160,28 @@ describe('where the touch controls go', () => {
       expect(pair.thrust.y).toBeLessThan(pair.fire.y);
       expect(Math.hypot(pair.fire.x - pair.thrust.x, pair.fire.y - pair.thrust.y)).toBeGreaterThanOrEqual(pair.fire.size);
     }
+  });
+
+  it('presses only the button a thumb is on, anywhere on it, and both from the gap between them', () => {
+    const { pair } = spotsFor(844, 390);
+    const slack = phone.controls.slack;
+    const { fire, thrust } = pair;
+    // Anywhere on fire's face, even its edge nearest thrust: fire only. The same for thrust.
+    for (const [button, other] of [[fire, thrust], [thrust, fire]] as const) {
+      const towards = Math.atan2(other.y - button.y, other.x - button.x);
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        for (const share of [0, 0.25, 0.5]) {
+          const x = button.x + Math.cos(towards + a) * button.size * share;
+          const y = button.y + Math.sin(towards + a) * button.size * share;
+          const pressed = pairPressed(x, y, pair, slack);
+          expect(pressed.fire).toBe(button === fire);
+          expect(pressed.thrust).toBe(button === thrust);
+        }
+      }
+    }
+    // Halfway between their middles, in the gap: both.
+    expect(pairPressed((fire.x + thrust.x) / 2, (fire.y + thrust.y) / 2, pair, slack)).toEqual({ fire: true, thrust: true });
+    // Well away from both: neither.
+    expect(pairPressed(fire.x + fire.size * 2, fire.y, pair, slack)).toEqual({ fire: false, thrust: false });
   });
 });

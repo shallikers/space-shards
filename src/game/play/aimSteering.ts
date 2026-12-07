@@ -33,15 +33,13 @@ export function steerByAim(aim: Aim, shipAngle: number, steering: AimSteering): 
 }
 
 /**
- * The stick works like the arrow keys: pushed into the narrow zone at the
- * top, it thrusts; pushed anywhere else, it turns the ship left or right at
- * full speed, as the arrow keys do. Resting, it does nothing.
+ * The stick works like the arrow keys: pushed far into the narrow zone at
+ * the top, it thrusts; pushed sideways, it turns the ship left or right at
+ * full speed, as the arrow keys do. See stickZone for the zones.
  */
 export function steerByTurn(aim: Aim, steering: AimSteering): StickFlight {
   const zone = stickZone(aim, steering);
   if (zone === 'rest') return STILL;
   if (zone === 'thrust') return { turn: 0, thrust: true };
-  // Pushed straight down, neither way: nothing, as there is no brake on phones.
-  if (Math.abs(aim.x) < steering.deadZone / 2) return STILL;
   return { turn: Math.sign(aim.x), thrust: false };
 }
