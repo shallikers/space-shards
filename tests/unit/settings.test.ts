@@ -52,6 +52,18 @@ describe('Settings', () => {
     expect(new Settings(memoryStore('{"volume":"loud"}')).volume).toBe(7);
   });
 
+  it('remembers how the phone thrusts, with the button at first', () => {
+    const store = memoryStore();
+    const settings = new Settings(store);
+    expect(settings.thrust).toBe('button');
+    settings.setThrust('stick');
+    expect(new Settings(store).thrust).toBe('stick');
+    expect(new Settings(memoryStore('{"thrust":"wobble"}')).thrust).toBe('button');
+    // Version 0.1.0's stick setting is not carried over: everyone starts on the button.
+    expect(new Settings(memoryStore('{"stick":"turn"}')).thrust).toBe('button');
+    expect(new Settings(memoryStore('{"stick":"aim"}')).thrust).toBe('button');
+  });
+
   it('reads settings saved before music and volume existed', () => {
     const settings = new Settings(memoryStore('{"soundOn":false}'));
     expect([settings.soundOn, settings.musicOn, settings.volume]).toEqual([false, true, 7]);

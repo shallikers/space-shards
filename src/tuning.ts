@@ -47,6 +47,48 @@ export const tuning = {
      * Its bevel and corner radius are shares of its height. Roughness and metalness set its sheen.
      */
     buttons: { face: 0x24164f, rim: 0x8f78dc, chosenRim: 0xffc21f, padding: 0.9, height: 0.74, rimWidth: 0.1, bevel: 0.06, corner: 0.22, roughness: 0.55, metalness: 0.08 },
+    /**
+     * How the right thumb's stick steers. The ship turns towards where the
+     * stick points, at its usual turn speed. Within easeDegrees of the
+     * stick's direction it turns more gently, so it lines up without
+     * wobbling past. Below deadZone, a resting thumb does nothing.
+     * How it thrusts is chosen in OPTIONS or the pause menu, for play-testing:
+     * - With a button: a blue thrust button above the fire button.
+     * - With the stick: pushed past thrustShare of the way to its edge, with
+     *   the ship facing within alignDegrees of the way it is pushed. So a
+     *   hard push to a new direction turns the ship first, then moves it. A
+     *   ring round the stick's base glows while pushed that far, and the
+     *   phone gives a tick of vibration lasting thrustTick milliseconds as
+     *   the thumb gets there, where the phone allows it.
+     */
+    stick: { deadZone: 0.2, easeDegrees: 12, thrustShare: 0.85, alignDegrees: 25, thrustTick: 15 },
+    /**
+     * A thumb cannot dab thrust as lightly as a finger on a key, so on a
+     * phone each thrust starts at this share of full strength and builds to
+     * full over this many seconds. A quick dab gives a small push; a long
+     * hold flies as the keyboard does.
+     */
+    thrustRamp: { start: 0.3, seconds: 0.5 },
+    /**
+     * The fire button and the stick, in frame units unless stated.
+     * - size: their width across, where there is room. On a squarer phone they shrink to fit beside the words.
+     * - fill: the most of the clear strip beside the words they may fill, as a share.
+     * - fromBottom: how far above the screen's bottom edge their middles sit.
+     * - bottomGap: the least gap below them, so they never touch the edge.
+     * - reach: how far a thumb moves the stick to push it all the way, as a share of its width.
+     * - slack: a margin round each control, as a share of its width, that still catches a thumb.
+     * - letterHalf: half a side letter's width, as a share of its height, so the controls keep clear of the letters.
+     */
+    controls: {
+      size: 2.3, fill: 0.92, fromBottom: 1.75, bottomGap: 0.2, reach: 0.3, slack: 0.25, letterHalf: 0.45,
+      /**
+       * When a button thrusts, fire and thrust share the left thumb: two
+       * smaller buttons, set diagonally, thrust above. Their size is a share
+       * of the single fire button's, and each is moved from where the single
+       * button sits by these shares of its size, across and up.
+       */
+      pair: { share: 0.62, fire: { across: 0.2, up: -0.18 }, thrust: { across: -0.2, up: 0.5 } },
+    },
   },
 
   /** The frame's artwork. See docs/design.md section 3. Distances are in frame units: the screen is 9 tall. */
@@ -520,6 +562,13 @@ export const tuning = {
 
   /** How the game plays. See docs/design.md section 2 for the rocks and section 5 for the ship. Speeds are in play-area units per second. */
   play: {
+    /**
+     * The mouse, on a desktop: a left click fires, the right button thrusts
+     * while held, and the wheel turns. Each click of the wheel turns the ship
+     * stepDegrees. Clicks stack up, to at most mostDegrees waiting, and the
+     * ship works through them at its usual turn speed.
+     */
+    mouse: { stepDegrees: 5, mostDegrees: 30 },
     ship: {
       /** How fast the ship turns, in degrees per second. */
       turnSpeed: 300,

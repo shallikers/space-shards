@@ -17,6 +17,57 @@
         background: radial-gradient(circle at 50% 45%, #3a1f72, #1d0f45 55%, #07031a); color: #ffc21f;
         font: italic 900 7vw/1.3 system-ui, sans-serif; letter-spacing: 0.08em; text-shadow: 0.06em 0.06em 0 #7a2e0c; padding: 8vw; }
       @media (orientation: portrait) { body.phone #turn-sideways { display: flex; } }
+      /* The phone's touch controls: a console fire button for the left thumb, an arcade stick for the right. Shown only in play. */
+      .fire-button, .stick { display: none; position: absolute; z-index: 5; box-sizing: border-box; touch-action: none; }
+      body.phone.playing .fire-button, body.phone.playing .stick { display: block; }
+      .fire-button::before, .stick::before, .fire-cap, .stick-gate { content: ''; position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; }
+      /* The button's dark bezel with its lilac rim. */
+      .fire-button::before { width: var(--size); height: var(--size); transform: translate(-50%, -50%);
+        background: radial-gradient(circle at 50% 40%, #2a1b55 0 58%, #120a2c 66%, #8f78dc 69% 73%, #3c2a78 76%, #120a2c 100%);
+        box-shadow: 0 calc(var(--size) * 0.05) calc(var(--size) * 0.08) rgba(0, 0, 0, 0.7); }
+      /* The gold dome, which sinks and darkens when pressed. */
+      .fire-cap { width: calc(var(--size) * 0.56); height: calc(var(--size) * 0.56); transform: translate(-50%, -54%);
+        background: radial-gradient(circle at 38% 30%, #fff3b8 0 8%, #ffd54a 22%, #ffc21f 45%, #c76d0e 80%, #7a2e0c 100%);
+        box-shadow: 0 calc(var(--size) * 0.045) 0 #5a1f06, 0 calc(var(--size) * 0.07) calc(var(--size) * 0.05) rgba(0, 0, 0, 0.6);
+        transition: transform 60ms, box-shadow 60ms, filter 60ms; }
+      .fire-button.pressed .fire-cap { transform: translate(-50%, -46%); box-shadow: 0 calc(var(--size) * 0.01) 0 #5a1f06; filter: brightness(1.2); }
+      /* Each button's mark: a gunsight on fire, chevrons on thrust, pressed into the dome. */
+      .fire-cap { display: flex; align-items: center; justify-content: center; color: #7a2e0c; }
+      .button-mark { width: 58%; height: 58%; filter: drop-shadow(0 1px 0 rgba(255, 240, 180, 0.6)); }
+      /* The thrust button: the same button with a blue dome, shown only with the aiming stick. */
+      .fire-cap.thrust-cap { color: #eafaff;
+        background: radial-gradient(circle at 38% 30%, #e9fbff 0 8%, #7fe3ff 22%, #2aa8e0 45%, #135b9a 80%, #0b2f5a 100%);
+        box-shadow: 0 calc(var(--size) * 0.045) 0 #0b2f5a, 0 calc(var(--size) * 0.07) calc(var(--size) * 0.05) rgba(0, 0, 0, 0.6); }
+      .thrust-cap .button-mark { filter: drop-shadow(0 1px 0 #0b2f5a); }
+      .fire-button.pressed .fire-cap.thrust-cap { box-shadow: 0 calc(var(--size) * 0.01) 0 #0b2f5a; }
+      body.phone.playing .fire-button.unused { display: none; }
+      /* The invisible pad over fire and thrust together, with the aiming stick: it finds which the thumb is on. */
+      .button-pad { display: none; position: absolute; z-index: 6; touch-action: none; }
+      body.phone.playing .button-pad { display: block; }
+      body.phone.playing .button-pad.unused { display: none; }
+      /* The stick's round base, with its lilac ring. */
+      .stick::before { width: var(--size); height: var(--size); transform: translate(-50%, -50%);
+        background: radial-gradient(circle at 50% 45%, #2a1b55 0 55%, #170d38 68%, #8f78dc 71% 75%, #3c2a78 78%, #120a2c 100%);
+        box-shadow: 0 calc(var(--size) * 0.05) calc(var(--size) * 0.08) rgba(0, 0, 0, 0.7); }
+      /* When the stick thrusts: a ring round its base, which glows gold while the stick is pushed far enough to thrust. */
+      .stick-thrust-ring { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--size) * 0.94); height: calc(var(--size) * 0.94);
+        transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; box-sizing: border-box;
+        border: calc(var(--size) * 0.035) solid #8f78dc; opacity: 0.8; }
+      .stick.stick-thrusts .stick-thrust-ring { display: block; }
+      .stick.thrusting .stick-thrust-ring { border-color: #ffc21f; opacity: 1; box-shadow: 0 0 calc(var(--size) * 0.06) #ffc21f, inset 0 0 calc(var(--size) * 0.04) #ffc21f; }
+      /* The hole the shaft comes up through. */
+      .stick-gate { width: calc(var(--size) * 0.3); height: calc(var(--size) * 0.3); transform: translate(-50%, -50%);
+        background: radial-gradient(circle, #000 0 55%, #3c2a78 75%, #24164f 100%); }
+      /* The stick: a steel shaft from the hole up to a gold ball top. Both follow the thumb, springing back when let go. */
+      .stick-shaft, .stick-ball { position: absolute; left: 50%; top: 50%; pointer-events: none; transition: transform 90ms ease-out, height 90ms ease-out; }
+      .stick.held .stick-shaft, .stick.held .stick-ball { transition: none; }
+      .stick-shaft { width: calc(var(--size) * 0.11); transform-origin: 50% 0; border-radius: calc(var(--size) * 0.05);
+        background: linear-gradient(90deg, #3a3a4a, #d9d9e6 40%, #8a8a9c 60%, #2b2b38); }
+      .stick-ball { width: calc(var(--size) * 0.32); height: calc(var(--size) * 0.32); border-radius: 50%;
+        background: radial-gradient(circle at 36% 30%, #fff3b8 0 8%, #ffd54a 22%, #ffc21f 45%, #c76d0e 80%, #7a2e0c 100%);
+        box-shadow: 0 calc(var(--size) * 0.06) calc(var(--size) * 0.07) rgba(0, 0, 0, 0.65); }
+      /* The top band pauses on a phone. */
+      body.phone #arcade-top-info { touch-action: none; }
     </style>
   </head>
   <body>

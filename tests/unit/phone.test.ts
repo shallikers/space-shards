@@ -32,8 +32,7 @@ describe('the phone layout', () => {
     const aspect = phoneAspect(844, 390, phone.narrowest, phone.widest);
     const frameHeight = 9;
     const layout = layoutScreen(frameHeight * aspect, frameHeight, { ...tuning.screen, aspect, bandHeight: phone.bandHeight });
-    // A letter is about two thirds as wide as it is tall.
-    const letterHalf = tuning.frame.letters.height * 0.4;
+    const letterHalf = tuning.frame.letters.height * phone.controls.letterHalf;
     const clear = layout.leftWord.width - phone.wordInset - letterHalf;
     // At least a thumb's worth: a third of the screen's height.
     expect(clear).toBeGreaterThan(frameHeight / 3);
