@@ -19,6 +19,7 @@ Space Shards honours the classic rock-shooting game and is not ruled by it. The 
 | Rock materials | One kind of rock | Slate, grey and iron, each with its own colour, hardness and points |
 | Destruction | The rock vanishes | The smallest rocks burst into debris that fades out |
 | Graphics | Vector or bitmap | Low-poly 3D on a 2D backdrop, with shader effects |
+| Behind the rocks | Plain black | A dim starfield that twinkles and drifts slowly, the near stars faster than the far ones, for depth |
 | Brake | None | A slow brake on the down arrow |
 | A new ship | Appears in the middle, blinking while safe | Flies in from the lives counter, nose first, and shows a faceted shell round it while it cannot be hurt |
 | Clearing a level | The next wave appears | The ship flies a celebration lap round the screen as the level number shows |
@@ -150,6 +151,8 @@ The screen is framed to look like an arcade machine. The aim is 1980s arcade nos
 - The game is always shown in landscape. On a phone, it locks the screen to landscape where the browser allows. Where it does not, the game draws itself sideways along the phone's long edge, so the player turns the phone to play.
 
 The 4:3 play area, the 16:9 screen and the 8% bands are tuning values.
+
+- **The starfield.** Behind everything in the play area, in the game and behind the menus, a sky of small stars replaces plain black. There are three depths. The far stars are many, tiny and dim. The near ones are few, a little larger and brighter. Each is a white with a hint of warm or cool, and twinkles at its own slow rate, so no two pulse together. The whole sky drifts slowly leftwards and a little down, the near stars faster than the far ones, which gives depth. Stars wrap round the edges, as the rocks do. They keep drifting and twinkling while the game is paused, as the frame's stars keep twinkling. However small the screen, a star is drawn at least a few pixels across, dimmed to match, so it never shimmers as it drifts. The stars stay small and dim, so the rocks, ship and bullets are always the brightest things in the play area. The numbers are in the tuning file.
 
 ### 3.1 The Frame Artwork
 
