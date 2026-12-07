@@ -34,8 +34,7 @@ export class Settings {
   constructor(store: ScoreStore, defaultVolume = 7) {
     this.#store = store;
     const defaults: Saved = { soundOn: true, musicOn: true, volume: defaultVolume, thrust: 'button' };
-    // 'stick' is the older name for how a phone thrusts, from version 0.1.0.
-    let found: Partial<Record<keyof Saved | 'stick', unknown>> = {};
+    let found: Partial<Record<keyof Saved, unknown>> = {};
     try {
       const parsed: unknown = JSON.parse(store.load() ?? '{}');
       if (typeof parsed === 'object' && parsed !== null) found = parsed;
@@ -48,7 +47,7 @@ export class Settings {
       soundOn: flag(found.soundOn, defaults.soundOn),
       musicOn: flag(found.musicOn, defaults.musicOn),
       volume: Math.max(0, Math.min(LOUDEST, volume)),
-      thrust: found.thrust === 'button' || found.thrust === 'stick' ? found.thrust : found.stick === 'turn' ? 'stick' : defaults.thrust,
+      thrust: found.thrust === 'button' || found.thrust === 'stick' ? found.thrust : defaults.thrust,
     };
   }
 
